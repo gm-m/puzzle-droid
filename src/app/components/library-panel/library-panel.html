@@ -376,9 +376,14 @@
                                 </div>
                               }
                               @if (filteredGameEntries(item).length === 0) {
-                                <p class="game-filter-empty">
+                                <div class="game-filter-empty">
                                   Nessuna partita corrisponde ai filtri.
-                                </p>
+                                  @if (activeAdvancedFilterCount(item.id) > 0) {
+                                    <button type="button" class="ui-btn subtle" (click)="clearAdvancedFilters(item.id)">
+                                      Azzera filtri avanzati
+                                    </button>
+                                  }
+                                </div>
                               }
                               @if (hiddenGameEntriesCount(item) > 0) {
                                 <button type="button" class="ui-btn subtle show-more"
@@ -421,38 +426,36 @@
                             <div class="sheet-fields">
                               @for (field of metadataFields(filterItem); track field.tag) {
                                 @let selected = metadataFilterValues(filterItem.id, field.tag);
-                                @if (field.options.length > 100) {
-                                  <app-searchable-metadata-filter [tag]="field.tag" [options]="field.options"
-                                    [selected]="selected.at(0) ?? ''"
-                                    (chosen)="setMetadataFilter(filterItem.id, field.tag, $event)" />
-                                } @else if (field.tag === 'Result') {
+                                @if (field.tag === 'Result' && field.options.length <= 100) {
                                   <fieldset>
                                     <legend>{{ field.tag }}</legend>
                                     <div class="chip-row">
                                       @for (value of field.options; track value) {
                                         <button type="button" class="ui-pill" [class.active]="selected.includes(value)"
                                           [attr.aria-pressed]="selected.includes(value)"
-                                          (click)="setMetadataFilter(filterItem.id, field.tag, value, true)">{{ value }}</button>
+                                          (click)="toggleMetadataValue(filterItem.id, field.tag, value)">{{ value }}</button>
                                       }
                                     </div>
                                   </fieldset>
                                 } @else {
-                                  <label>
-                                    {{ field.tag }}
-                                    <select #choice (change)="setMetadataFilter(filterItem.id, field.tag, choice.value)">
-                                      <option value="">Tutti</option>
-                                      @for (value of field.options; track value) {
-                                        <option [value]="value" [selected]="selected.includes(value)">{{ value }}</option>
-                                      }
-                                    </select>
-                                  </label>
+                                  <app-searchable-metadata-filter [tag]="field.tag" [options]="field.options"
+                                    [selected]="selected" (chosen)="toggleMetadataValue(filterItem.id, field.tag, $event)" />
                                 }
                               } @empty {
                                 <p class="sheet-hint">Nessun tag PGN disponibile per questa raccolta.</p>
                               }
                             </div>
+                            @let matchCount = filteredGameEntries(filterItem).length;
+                            @if (matchCount === 0) {
+                              <p class="sheet-hint" role="status">Nessuna partita corrisponde ai filtri.</p>
+                            }
+                            @if (activeAdvancedFilterCount(filterItem.id) > 0) {
+                              <button type="button" class="ui-btn subtle" (click)="clearAdvancedFilters(filterItem.id)">
+                                Azzera filtri avanzati
+                              </button>
+                            }
                             <button type="button" class="ui-btn ink sheet-apply" (click)="closeSheet()">
-                              Mostra {{ filteredGameEntries(filterItem).length }} partite
+                              {{ matchCount === 0 ? 'Chiudi' : matchCount === 1 ? 'Mostra 1 partita' : 'Mostra ' + matchCount + ' partite' }}
                             </button>
                           }
                         }

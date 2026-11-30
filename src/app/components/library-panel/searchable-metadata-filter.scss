@@ -8,7 +8,7 @@
   overflow-wrap: anywhere;
 }
 
-button, input {
+button, input[type='search'] {
   min-height: 44px;
   min-width: 0;
   padding: 8px 12px;
@@ -18,7 +18,7 @@ button, input {
   text-align: start;
 }
 
-input, .trigger, .options {
+input[type='search'], .trigger, .options {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
@@ -47,6 +47,15 @@ input, .trigger, .options {
   overflow-y: auto;
   overscroll-behavior: contain;
   button { border: 0; }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    cursor: pointer;
+    color: var(--ink);
+  }
   [aria-pressed='true'] { background: var(--surface-2n); font-weight: 700; }
   p { margin: 8px 12px; }
 }

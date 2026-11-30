@@ -11,11 +11,16 @@ const PAGE_SIZE = 100;
 export class SearchableMetadataFilterComponent {
   readonly tag = input.required<string>();
   readonly options = input.required<string[]>();
-  readonly selected = input.required<string>();
+  readonly selected = input.required<readonly string[]>();
   readonly chosen = output<string>();
   protected readonly expanded = signal(false);
   protected readonly query = signal('');
   protected readonly limit = signal(PAGE_SIZE);
+  protected readonly searchable = computed(() => this.options().length > PAGE_SIZE);
+  protected readonly summary = computed(() => {
+    const values = this.selected();
+    return values.length > 1 ? values.length + ' selezionati' : values[0] ?? 'Tutti';
+  });
   protected readonly matches = computed(() => {
     const query = this.query().trim().toLowerCase();
     return query ? this.options().filter(value => value.toLowerCase().includes(query)) : this.options();
@@ -36,9 +41,4 @@ export class SearchableMetadataFilterComponent {
     this.expanded.update(open => !open);
   }
 
-  protected choose(value: string, trigger: HTMLButtonElement): void {
-    this.chosen.emit(value);
-    this.expanded.set(false);
-    trigger.focus();
-  }
 }

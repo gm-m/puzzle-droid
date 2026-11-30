@@ -241,13 +241,36 @@ describe('LibraryPanelComponent', () => {
       mode: 'view' as const,
       games: pgnParser.parsePgnGames('[White "Carlsen"]\n\n1. e4 *\n\n[White "Kasparov"]\n\n1. d4 *', 'pgn-1'),
     };
-    component.setMetadataFilter(item.id, 'White', 'Carlsen');
+    component.toggleMetadataValue(item.id, 'White', 'Carlsen');
 
     expect(component.itemGameFilter(item.id)).toBe('');
     expect(component.filteredGameEntries(item).map((entry) => entry.game.white)).toEqual(['Carlsen']);
   });
 
   describe('game list', () => {
+    function pickerFor(tag: string): HTMLElement {
+      const root = fixture.nativeElement as HTMLElement;
+      return Array.from(root.querySelectorAll<HTMLElement>('app-searchable-metadata-filter'))
+        .find(picker => picker.querySelector('span')?.textContent?.trim() === tag)!;
+    }
+
+    function openPicker(tag: string): HTMLElement {
+      const picker = pickerFor(tag);
+      const trigger = picker.querySelector<HTMLButtonElement>('.trigger')!;
+      if (trigger.getAttribute('aria-expanded') === 'false') {
+        trigger.click();
+        fixture.detectChanges();
+      }
+      return picker;
+    }
+
+    function toggleChoice(tag: string, value: string): void {
+      const picker = openPicker(tag);
+      const label = Array.from(picker.querySelectorAll('label')).find(label => label.textContent?.trim() === value)!;
+      label.querySelector('input')!.click();
+      fixture.detectChanges();
+    }
+
     it('uses the original names of populated PGN tags from the entire opened collection', () => {
       const collection = (id: string, pgn: string) => ({
         id, name: id, pgn, mode: 'view' as const, games: pgnParser.parsePgnGames(pgn, id),
@@ -260,18 +283,15 @@ describe('LibraryPanelComponent', () => {
       component.openSheet('filters');
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
-      const tags = () => Array.from(root.querySelectorAll('.sheet-fields label, .sheet-fields legend'),
-        label => label.firstChild?.textContent?.trim());
+      const tags = () => Array.from(root.querySelectorAll('app-searchable-metadata-filter > span, .sheet-fields legend'),
+        label => label.textContent?.trim());
 
       expect(tags()).toEqual(['My_Motif']);
 
       fixture.componentRef.setInput('openedItemId', mixed.id);
       fixture.detectChanges();
       expect(tags()).toEqual(['Black', 'Event']);
-      const black = root.querySelector<HTMLSelectElement>('.sheet-fields select')!;
-      black.value = 'Verdi';
-      black.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
+      toggleChoice('Black', 'Verdi');
       expect(root.querySelectorAll('.game-row')).toHaveLength(1);
       expect(tags()).toEqual(['Black', 'Event']);
       fixture.componentRef.setInput('openedItemId', untagged.id);
@@ -296,22 +316,17 @@ describe('LibraryPanelComponent', () => {
       expect(badge()).toBeUndefined();
       open.click();
       fixture.detectChanges();
-      const selectFor = (tag: string) => Array.from(root.querySelectorAll('.sheet-fields label'))
-        .find(label => label.textContent?.trim().startsWith(tag))!.querySelector('select')!;
-      const choose = (tag: string, value: string) => {
-        const select = selectFor(tag);
-        select.value = value;
-        select.dispatchEvent(new Event('change'));
-        fixture.detectChanges();
-      };
-
-      expect(Array.from(selectFor('Difficulty').options, option => option.value)).toEqual(['', '2', '12']);
-      choose('Difficulty', '2');
+      expect(Array.from(openPicker('Difficulty').querySelectorAll('label'), label => label.textContent?.trim())).toEqual(['2', '12']);
+      toggleChoice('Difficulty', '2');
       expect(badge()).toBe('1');
       expect(open.getAttribute('aria-label')).toContain('1 filtro attivo');
       expect(root.querySelectorAll('.game-row')).toHaveLength(2);
       expect(open.classList.contains('active')).toBe(true);
-      choose('Motif', '1.1.2 Decoy');
+      toggleChoice('Difficulty', '12');
+      expect(root.querySelectorAll('.game-row')).toHaveLength(3);
+      expect(badge()).toBe('1');
+      toggleChoice('Difficulty', '12');
+      toggleChoice('Motif', '1.1.2 Decoy');
       expect(root.querySelector('.game-n')?.textContent?.trim()).toBe('2');
       root.querySelector<HTMLButtonElement>('.sheet-apply')!.click();
       fixture.detectChanges();
@@ -319,15 +334,15 @@ describe('LibraryPanelComponent', () => {
       expect(open.getAttribute('aria-label')).toContain('2 filtri attivi');
       open.click();
       fixture.detectChanges();
-      expect(selectFor('Motif').value).toBe('1.1.2 Decoy');
+      expect(openPicker('Motif').querySelector('input:checked')).not.toBeNull();
       const win = Array.from(root.querySelectorAll<HTMLButtonElement>('.chip-row button'))
         .find(button => button.textContent?.trim() === '1-0')!;
       win.click();
       fixture.detectChanges();
       expect(root.querySelectorAll('.game-row')).toHaveLength(0);
-      choose('Motif', '');
+      toggleChoice('Motif', '1.1.2 Decoy');
       expect(root.querySelector('.game-n')?.textContent?.trim()).toBe('3');
-      choose('White', 'Rossi');
+      toggleChoice('White', 'Rossi');
       expect(root.querySelectorAll('.game-row')).toHaveLength(0);
       const unfinished = Array.from(root.querySelectorAll<HTMLButtonElement>('.chip-row button'))
         .find(button => button.textContent?.trim() === '*')!;
@@ -339,7 +354,7 @@ describe('LibraryPanelComponent', () => {
       expect(root.querySelector('.game-n')?.textContent?.trim()).toBe('2');
     });
 
-    it('browses and searches long metadata lists, applying only the chosen value', () => {
+    it('browses long lists and keeps selections across searches until cleared', () => {
       const pgn = Array.from({ length: 120 }, (_, i) => '[Motif "Tactic ' + i + '"]\n\n1. e4 *').join('\n\n');
       const item = { id: 'large', name: 'Puzzle', pgn, mode: 'puzzle' as const, games: pgnParser.parsePgnGames(pgn, 'large') };
       fixture.componentRef.setInput('items', [item]);
@@ -352,7 +367,7 @@ describe('LibraryPanelComponent', () => {
         fixture.detectChanges();
       };
       const search = (value: string) => {
-        const input = picker.querySelector('input')!;
+        const input = picker.querySelector<HTMLInputElement>('input[type="search"]')!;
         input.value = value;
         input.dispatchEvent(new Event('input'));
         fixture.detectChanges();
@@ -364,15 +379,47 @@ describe('LibraryPanelComponent', () => {
       expect(picker.textContent).toContain('Tactic 119');
       expect(picker.textContent).not.toContain('Tactic 23');
       expect(component.filteredGameEntries(item)).toHaveLength(120);
-      click('Tactic 11');
+      toggleChoice('Motif', 'Tactic 11');
       expect(component.filteredGameEntries(item).map(entry => entry.index)).toEqual([11]);
-      click('Tactic 11');
+      search('tactic 23');
+      toggleChoice('Motif', 'Tactic 23');
+      expect(component.filteredGameEntries(item).map(entry => entry.index)).toEqual([11, 23]);
       search('inesistente');
       expect(picker.querySelector('[role=status]')?.textContent).toContain('Nessun valore');
-      expect(component.filteredGameEntries(item)).toHaveLength(1);
+      expect(component.filteredGameEntries(item)).toHaveLength(2);
       click('Tutti');
       expect(component.filteredGameEntries(item)).toHaveLength(120);
       expect((fixture.nativeElement as HTMLElement).querySelector('.filter-count')).toBeNull();
+    });
+
+    it('clears advanced filters from the sheet or empty list while preserving search and other collections', () => {
+      const pgn = '[White "Rossi"]\n[Difficulty "2"]\n\n1. e4 *\n\n[White "Verdi"]\n[Difficulty "12"]\n\n1. d4 *';
+      const item = { id: 'a', name: 'Puzzle', pgn, mode: 'puzzle' as const, games: pgnParser.parsePgnGames(pgn, 'a') };
+      fixture.componentRef.setInput('items', [item, { ...item, id: 'b' }]);
+      fixture.componentRef.setInput('openedItemId', item.id);
+      component.toggleMetadataValue('b', 'Difficulty', '2');
+      component.applyItemGameFilter(item.id, 'rossi');
+      component.openSheet('filters');
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const resetFrom = (container: string) => {
+        const buttons = root.querySelectorAll<HTMLButtonElement>(container + ' button');
+        Array.from(buttons).find(button => button.textContent?.trim() === 'Azzera filtri avanzati')!.click();
+        fixture.detectChanges();
+        expect(root.querySelector('.filter-count')).toBeNull();
+        expect(root.querySelectorAll('.game-row')).toHaveLength(1);
+        expect(root.querySelector<HTMLInputElement>('.games-toolbar input')!.value).toBe('rossi');
+        expect(component.metadataFilterValues('b', 'Difficulty')).toEqual(['2']);
+      };
+      toggleChoice('White', 'Rossi');
+      toggleChoice('Difficulty', '12');
+      expect(root.querySelectorAll('.game-row')).toHaveLength(0);
+      resetFrom('[role="dialog"]');
+      expect(root.querySelector('.sheet-fields input:checked')).toBeNull();
+      toggleChoice('Difficulty', '12');
+      root.querySelector<HTMLButtonElement>('.sheet-apply')!.click();
+      fixture.detectChanges();
+      resetFrom('.game-filter-empty');
     });
 
     const makeItem = (gameCount: number) => ({
