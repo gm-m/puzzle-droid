@@ -147,14 +147,25 @@
 }
 
 .filter-btn {
-  width: 46px;
-  padding: 0;
+  min-width: 46px;
+  padding: 0 10px;
 
   &.active {
     border-color: var(--ink);
     background: var(--ink);
     color: var(--bg);
   }
+}
+
+.filter-count {
+  min-width: 1.5em;
+  padding: 0 0.35em;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .bookmark-sort select {

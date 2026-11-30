@@ -466,8 +466,8 @@ export class LibraryPanelComponent {
 
   /* ---------- Filters sheet ---------- */
 
-  hasActiveAdvancedFilters(itemId: string): boolean {
-    return !!this.metadataFiltersByItem.get(itemId)?.size;
+  activeAdvancedFilterCount(itemId: string): number {
+    return this.metadataFiltersByItem.get(itemId)?.size ?? 0;
   }
 
   metadataFields(item: PgnLibraryItem): MetadataField[] {

@@ -292,6 +292,8 @@ describe('LibraryPanelComponent', () => {
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
       const open = root.querySelector<HTMLButtonElement>('.filter-btn')!;
+      const badge = () => open.querySelector('.filter-count')?.textContent?.trim();
+      expect(badge()).toBeUndefined();
       open.click();
       fixture.detectChanges();
       const selectFor = (tag: string) => Array.from(root.querySelectorAll('.sheet-fields label'))
@@ -305,12 +307,16 @@ describe('LibraryPanelComponent', () => {
 
       expect(Array.from(selectFor('Difficulty').options, option => option.value)).toEqual(['', '2', '12']);
       choose('Difficulty', '2');
+      expect(badge()).toBe('1');
+      expect(open.getAttribute('aria-label')).toContain('1 filtro attivo');
       expect(root.querySelectorAll('.game-row')).toHaveLength(2);
       expect(open.classList.contains('active')).toBe(true);
       choose('Motif', '1.1.2 Decoy');
       expect(root.querySelector('.game-n')?.textContent?.trim()).toBe('2');
       root.querySelector<HTMLButtonElement>('.sheet-apply')!.click();
       fixture.detectChanges();
+      expect(badge()).toBe('2');
+      expect(open.getAttribute('aria-label')).toContain('2 filtri attivi');
       open.click();
       fixture.detectChanges();
       expect(selectFor('Motif').value).toBe('1.1.2 Decoy');
@@ -329,6 +335,7 @@ describe('LibraryPanelComponent', () => {
       fixture.detectChanges();
       expect(win.getAttribute('aria-pressed')).toBe('true');
       expect(unfinished.getAttribute('aria-pressed')).toBe('true');
+      expect(badge()).toBe('3');
       expect(root.querySelector('.game-n')?.textContent?.trim()).toBe('2');
     });
 
@@ -365,7 +372,7 @@ describe('LibraryPanelComponent', () => {
       expect(component.filteredGameEntries(item)).toHaveLength(1);
       click('Tutti');
       expect(component.filteredGameEntries(item)).toHaveLength(120);
-      expect(component.hasActiveAdvancedFilters(item.id)).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.filter-count')).toBeNull();
     });
 
     const makeItem = (gameCount: number) => ({

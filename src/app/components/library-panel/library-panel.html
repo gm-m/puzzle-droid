@@ -342,9 +342,14 @@
                                 (input)="onItemGameFilterInput(item.id, $event)"
                                 (change)="applyItemGameFilter(item.id, gameFilterInput.value)" #gameFilterInput />
                               </label>
-                              <button type="button" class="filter-btn" [class.active]="hasActiveAdvancedFilters(item.id)"
-                                aria-label="Filtri avanzati" (click)="openSheet('filters')">
+                              @let filterCount = activeAdvancedFilterCount(item.id);
+                              <button type="button" class="filter-btn" [class.active]="filterCount > 0"
+                                [attr.aria-label]="filterCount === 0 ? 'Filtri avanzati' : 'Filtri avanzati, ' + filterCount + (filterCount === 1 ? ' filtro attivo' : ' filtri attivi')"
+                                (click)="openSheet('filters')">
                                 <app-icon name="filter"></app-icon>
+                                @if (filterCount > 0) {
+                                  <span class="filter-count" aria-hidden="true">{{ filterCount }}</span>
+                                }
                               </button>
                             </div>
                             <div class="game-list">
