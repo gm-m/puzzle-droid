@@ -247,6 +247,10 @@ export class LibraryPanelComponent {
     this.sheetItem.set(null);
   }
 
+  collectionTitle(name: string): string {
+    return name.replace(/\.pgn$/i, '') || name;
+  }
+
   sheetTitle(): string {
     switch (this.activeSheet()) {
       case 'sort':
@@ -256,7 +260,7 @@ export class LibraryPanelComponent {
       case 'options':
         return 'Opzioni puzzle';
       case 'file':
-        return this.sheetItem()?.name ?? 'File';
+        return this.collectionTitle(this.sheetItem()?.name ?? 'File');
       default:
         return '';
     }
