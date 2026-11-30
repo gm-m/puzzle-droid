@@ -1,9 +1,15 @@
 import { vi } from 'vitest';
+import { Location } from '@angular/common';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 
 import { LibraryPanelComponent } from './library-panel';
+import { NativeShellService } from '../../services/native-shell.service';
 import { pgnParser } from '../../utils/pgn-parser';
+
+vi.mock('@capacitor/app', () => ({ App: { addListener: vi.fn(), minimizeApp: vi.fn() } }));
 
 describe('LibraryPanelComponent', () => {
   afterEach(() => {
@@ -298,6 +304,35 @@ describe('LibraryPanelComponent', () => {
       fixture.detectChanges();
       expect(tags()).toEqual([]);
       expect(root.querySelector('.sheet-fields')?.textContent).toContain('Nessun tag PGN');
+    });
+
+    it('closes the advanced filters before navigating back on Android', () => {
+      vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+      const addListener = vi.mocked(App.addListener);
+      addListener.mockResolvedValue({ remove: async () => {} });
+      const back = vi.spyOn(TestBed.inject(Location), 'back');
+      TestBed.runInInjectionContext(() => TestBed.inject(NativeShellService).init());
+      const [, onBack] = addListener.mock.lastCall!;
+
+      const id = 'advanced-filters-back';
+      const pgn = '[Event "Finale"]\n\n1. e4 *';
+      fixture.componentRef.setInput('items', [{ id, name: id, mode: 'view', pgn, games: pgnParser.parsePgnGames(pgn, id) }]);
+      fixture.componentRef.setInput('openedItemId', id);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const filter = root.querySelector<HTMLButtonElement>('.filter-btn')!;
+      filter.click();
+      fixture.detectChanges();
+      expect(root.querySelector('.sheet-backdrop')).not.toBeNull();
+
+      onBack({ canGoBack: true });
+      fixture.detectChanges();
+      expect(root.querySelector('.sheet-backdrop')).toBeNull();
+      expect(root.contains(filter)).toBe(true);
+      expect(back).not.toHaveBeenCalled();
+
+      onBack({ canGoBack: true });
+      expect(back).toHaveBeenCalledTimes(1);
     });
 
     it('combines metadata from across the collection with result and player filters', () => {
