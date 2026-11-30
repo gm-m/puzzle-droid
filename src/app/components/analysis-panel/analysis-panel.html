@@ -74,15 +74,15 @@
             }
             @if (lines.length > 0) {
               <ol [id]="instanceId + '-engine-variations'" [class.expanded]="isEngineLinesExpanded">
-                @for (line of lines; track line.multipv) {
+                @for (variation of lines; track variation.line.multipv) {
                   <li>
-                    <p class="line-header">{{ lineHeader(line) }}</p>
+                    <p class="line-header">{{ lineHeader(variation.line) }}</p>
                     <div class="line-moves">
-                      @for (move of line.pv; track $index; let moveIndex = $index) {
+                      @for (move of variation.sanMoves; track $index; let moveIndex = $index) {
                         <button
                           type="button"
                           class="line-button"
-                          (click)="selectLineMove(line, moveIndex)"
+                          (click)="selectLineMove(variation.line, moveIndex)"
                           >
                           {{ move }}
                         </button>

@@ -90,7 +90,7 @@
         <app-analysis-panel
           class="analysis-workspace-panel"
           [isAnalyzing]="isAnalyzing()"
-          [bestMove]="bestMove()"
+          [bestMove]="bestMoveSan()"
           [evalLabel]="evalLabel()"
           [fen]="currentFen()"
           [fenInputValue]="currentFen()"
@@ -99,7 +99,7 @@
           [multiPv]="multiPv()"
           [skillLevel]="skillLevel()"
           [showEvalBar]="showEvalBar()"
-          [lines]="lines()"
+          [lines]="analysisLines()"
           [libraryGameTitle]="currentLibraryGameTitle()"
           [showGameContext]="!isPuzzleMode()"
           [canGoBack]="canGoBack()"

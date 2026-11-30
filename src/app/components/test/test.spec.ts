@@ -24,6 +24,7 @@ describe('ChessWorkspaceComponent', () => {
   let fixture: ComponentFixture<ChessWorkspaceComponent>;
   let routerNavigateSpy: Mock<Router['navigate']>;
   let routerNavigateByUrlSpy: Mock<Router['navigateByUrl']>;
+  let setEngineListener: Mock<StockfishService['setListener']>;
   let evaluateMovesSpy: Mock<StockfishService['evaluateMoves']>;
   let recordAttempt: Mock<WoodpeckerAnalyticsService['recordAttempt']>;
   let settingsValue: Record<string, unknown>;
@@ -32,9 +33,10 @@ describe('ChessWorkspaceComponent', () => {
     const routeParamMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({ view: 'analysis' }));
     const routeQueryParamMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
 
+    setEngineListener = vi.fn<StockfishService['setListener']>();
     evaluateMovesSpy = vi.fn<StockfishService['evaluateMoves']>().mockResolvedValue(null);
     const stockfishMock: Pick<StockfishService, 'setListener' | 'init' | 'analyze' | 'stop' | 'destroy' | 'evaluateMoves'> = {
-      setListener: vi.fn().mockName('setListener'),
+      setListener: setEngineListener,
       init: vi.fn().mockName('init'),
       analyze: vi.fn().mockName('analyze').mockReturnValue(true),
       stop: vi.fn().mockName('stop'),
@@ -113,6 +115,33 @@ describe('ChessWorkspaceComponent', () => {
     const panels = fixture.nativeElement.querySelectorAll('app-analysis-panel');
 
     expect(panels.length).toBe(1);
+  });
+
+  it('should show engine moves in SAN from the current position and play the selected variation', () => {
+    component.applyFen('r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 12');
+    const emitEngineEvent = setEngineListener.mock.lastCall![0];
+    const firstVariation = ['e8g8', 'e1c1', 'f8f1'];
+    emitEngineEvent({
+      type: 'line',
+      lines: [
+        { multipv: 1, depth: 14, score: { type: 'cp', value: -30 }, pv: firstVariation },
+        { multipv: 2, depth: 14, score: { type: 'cp', value: 20 }, pv: ['e8c8', 'e1g1'] },
+      ],
+    });
+    emitEngineEvent({ type: 'bestmove', bestMove: firstVariation[0] });
+    fixture.detectChanges();
+
+    const panel = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>('.line-button'));
+    expect(buttons.map((button) => button.textContent.trim())).toEqual([
+      'O-O', 'O-O-O', 'Rf1', 'O-O-O', 'O-O',
+    ]);
+    expect(panel.querySelector('.engine-overview span:nth-child(2) strong')?.textContent).toBe('O-O');
+
+    buttons[2].click();
+
+    expect(component.moveHistory()).toEqual(firstVariation);
+    expect(component.moveHistorySan()).toEqual(['O-O', 'O-O-O', 'Rf1']);
   });
 
   it('should save a position bookmark with title, note and current fen', () => {

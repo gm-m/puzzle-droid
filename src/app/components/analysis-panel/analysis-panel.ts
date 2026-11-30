@@ -4,6 +4,11 @@ import type { PuzzlePlayerColor } from '../../models/library.models';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
 
+export interface AnalysisLine {
+  line: EngineLine;
+  sanMoves: string[];
+}
+
 export interface LineMoveSelection {
   line: EngineLine;
   moveIndex: number;
@@ -55,13 +60,7 @@ export class AnalysisPanelComponent {
   @Input() isSettingsOpen = false;
   isEngineLinesExpanded = false;
 
-  get lines(): EngineLine[] {
-    return this._lines;
-  }
-  @Input('lines') set lines(value: EngineLine[]) {
-    this._lines = value;
-  }
-  private _lines: EngineLine[] = [];
+  @Input() lines: AnalysisLine[] = [];
   @Input() libraryGameTitle = '';
   @Input() showGameContext = true;
   @Input() canGoBack = false;
