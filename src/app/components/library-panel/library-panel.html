@@ -156,7 +156,7 @@
               <span class="hero-pct">{{ sessionProgressPercent(hero) }}%</span>
             </div>
             <div class="hero-body">
-              <h2>{{ hero.name }}</h2>
+              <h2>{{ collectionTitle(hero.name) }}</h2>
               <p>Puzzle {{ (resumePuzzleIndexForItem(hero) ?? 0) + 1 }} di {{ hero.games.length }}</p>
             </div>
             <div class="hero-bar"><i [style.width.%]="sessionProgressPercent(hero)"></i></div>
@@ -176,11 +176,12 @@
           <section class="file-list">
             <p class="ui-kicker file-list-kicker">FILE · {{ displayedItems().length }}</p>
             @for (item of displayedItems(); track trackByItem($index, item)) {
+              @let title = collectionTitle(item.name);
               <div class="file-row ui-card">
                 <button type="button" class="file-open" (click)="onOpenItem(item.id)">
                   <span class="file-glyph" aria-hidden="true">{{ itemGlyph(item) }}</span>
                   <span class="file-copy">
-                    <strong [title]="item.name">{{ item.name }}</strong>
+                    <strong [title]="title">{{ title }}</strong>
                     <small>{{ rowMeta(item) }}</small>
                     @if (resumePuzzleIndexForItem(item) !== null) {
                       <span class="file-progress">
@@ -190,7 +191,7 @@
                     }
                   </span>
                 </button>
-                <button type="button" class="file-more" aria-label="Azioni su {{ item.name }}" (click)="openSheet('file', item)">
+                <button type="button" class="file-more" aria-label="Azioni su {{ title }}" (click)="openSheet('file', item)">
                   <app-icon name="more"></app-icon>
                 </button>
               </div>
@@ -238,7 +239,7 @@
             </div>
           </header>
           <div class="detail-title">
-            <h2 class="ui-display">{{ item.name }}</h2>
+            <h2 class="ui-display">{{ collectionTitle(item.name) }}</h2>
             <p>{{ item.games.length }} partite · {{ detailSessionLabel(item.id) }}</p>
           </div>
           <div class="ui-seg mode-seg" role="group" aria-label="Modalità">

@@ -210,7 +210,7 @@ describe('LibraryPanelComponent', () => {
     fixture.componentRef.setInput('items', [
       {
         id: 'pgn-1',
-        name: 'Allenamento.pgn',
+        name: 'Allenamento.PGN',
         pgn: '',
         mode: 'view',
         games: [],
@@ -221,7 +221,7 @@ describe('LibraryPanelComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const primaryAction = compiled.querySelector<HTMLButtonElement>('.file-open');
 
-    expect(primaryAction?.textContent).toContain('Allenamento.pgn');
+    expect(primaryAction?.querySelector('strong')?.textContent).toBe('Allenamento');
     expect(compiled.querySelector('.hero-resume')).toBeNull();
   });
 
