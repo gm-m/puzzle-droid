@@ -343,6 +343,29 @@ describe('LibraryPanelComponent', () => {
       expect(other.isPuzzleAutoRotate('pgn-puzzle')).toBe(true);
     });
 
+    it('should let the user turn off automatic rotation in view mode', () => {
+      const item = { ...makeItem(1), mode: 'view' as const };
+      fixture.componentRef.setInput('items', [item]);
+      fixture.componentRef.setInput('openedItemId', item.id);
+      fixture.detectChanges();
+
+      const detail = (fixture.nativeElement as HTMLElement).querySelector('.detail-settings');
+      const rotationLabel = Array.from(detail?.querySelectorAll('label') ?? []).find((label) =>
+        label.textContent?.includes('Ruota la scacchiera'),
+      );
+      const rotationSwitch = rotationLabel?.querySelector('input');
+      expect(rotationSwitch?.checked).toBe(true);
+
+      rotationSwitch?.click();
+      const selectionSpy = vi.spyOn(component.gameSelected, 'emit');
+      component.onStartItem(item);
+
+      expect(selectionSpy).toHaveBeenCalledWith(expect.objectContaining({
+        mode: 'view',
+        autoRotateBoardOnTurn: false,
+      }));
+    });
+
     it('should keep the batch range within bounds and ordered', () => {
       const item = makeItem(20);
 
