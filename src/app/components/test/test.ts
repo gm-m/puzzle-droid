@@ -932,6 +932,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.puzzleMessage.set('Puzzle avviato.');
       this.puzzleAttemptStartedAt = null;
     } else {
+      if (selection.autoRotateBoardOnTurn) {
+        this.boardOrientation.set(initialSideToMove);
+      }
       this.puzzleClockStartedAt.set(null);
       this.isPuzzleMode.set(false);
       this.isPuzzleSurrendered.set(false);

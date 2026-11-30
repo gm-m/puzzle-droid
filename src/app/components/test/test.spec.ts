@@ -214,6 +214,31 @@ describe('ChessWorkspaceComponent', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
+    it('should orient view mode by the starting turn and keep that orientation through moves', () => {
+      component.onLibraryGameSelected(buildSelection({
+        mode: 'view',
+        initialFen: '4k3/8/8/8/8/8/8/4K3 b - - 0 1',
+        fullUciHistory: ['e8d8'],
+        autoPlayFirstMove: true,
+      }));
+
+      expect(component.moveCursor()).toBe(0);
+      expect(component.boardOrientation()).toBe('black');
+
+      component.nextMove();
+
+      expect(component.turnColor()).toBe('white');
+      expect(component.boardOrientation()).toBe('black');
+    });
+
+    it('should preserve the board orientation in view mode when automatic rotation is off', () => {
+      component.rotateBoard();
+      component.onLibraryGameSelected(buildSelection({ mode: 'view', autoRotateBoardOnTurn: false }));
+
+      expect(component.turnColor()).toBe('white');
+      expect(component.boardOrientation()).toBe('black');
+    });
+
     it('should let the user play white by default', () => {
       component.onLibraryGameSelected(buildSelection());
       vi.advanceTimersByTime(1000);

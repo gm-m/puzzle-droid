@@ -257,6 +257,15 @@
                 <span class="opt-count">{{ puzzleOptionsActiveCount(item.id) }}/4</span>
                 <app-icon name="chevron-right" class="ui-row-trail"></app-icon>
               </button>
+            } @else {
+              <label class="ui-row">
+                <span class="ui-row-copy">
+                  <span class="ui-row-title">Ruota la scacchiera</span>
+                  <span class="ui-row-sub">In base al tratto</span>
+                </span>
+                <input type="checkbox" class="ui-switch" [checked]="isPuzzleAutoRotate(item.id)"
+                  (change)="onPuzzleAutoRotateChange(item.id, $event)" />
+              </label>
             }
             <label class="ui-row" [class.disabled]="item.mode !== 'puzzle'">
               <span class="ui-row-copy">
