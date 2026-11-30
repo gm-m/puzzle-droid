@@ -4,6 +4,9 @@ import { Chess } from 'chess.js';
 import type { Key } from 'chessground/types';
 import { ChessBoardComponent, type BoardMove } from '../chess-board/chess-board';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
+import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
+import { MetadataFilterFieldsComponent } from '../library-panel/metadata-filter-fields';
+import { buildMetadataFields, matchesMetadata, NO_METADATA_FILTERS, toggleMetadataFilter, type MetadataFilters } from '../../utils/metadata-filters';
 import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 import { LoadingIndicatorComponent } from '../ui/loading-indicator/loading-indicator';
 import {
@@ -39,7 +42,7 @@ const LOW_TIME_MS = 15_000;
 
 @Component({
   selector: 'app-puzzle-rush',
-  imports: [RouterLink, ChessBoardComponent, AppIconComponent, EmptyStateComponent, LoadingIndicatorComponent, PuzzleRushReviewComponent],
+  imports: [RouterLink, ChessBoardComponent, AppIconComponent, AppBottomSheetComponent, MetadataFilterFieldsComponent, EmptyStateComponent, LoadingIndicatorComponent, PuzzleRushReviewComponent],
   templateUrl: './puzzle-rush.html',
   styleUrl: './puzzle-rush.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,10 +71,20 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
     const playable = this.playableCollections();
     return playable.find((collection) => collection.id === this.preferredCollectionId()) ?? playable.at(0) ?? null;
   });
+  readonly filtersOpen = signal(false);
+  readonly filterFields = computed(() => buildMetadataFields(this.selectedCollection()?.puzzles ?? []));
+  readonly selectedFilters = computed(() => {
+    const collection = this.selectedCollection();
+    return collection ? this.records.filtersFor(collection.id) : NO_METADATA_FILTERS;
+  });
+  readonly filteredPuzzles = computed(() => {
+    const puzzles = this.selectedCollection()?.puzzles ?? [];
+    const filters = this.selectedFilters();
+    return filters.length ? puzzles.filter(puzzle => matchesMetadata(puzzle, filters)) : puzzles;
+  });
   readonly selectedBest = computed(() => {
     const collection = this.selectedCollection();
-    this.recordsVersion();
-    return collection ? this.records.best(collection.id, this.mode()) : null;
+    return collection ? this.bestFor(collection.id) : null;
   });
 
   readonly fen = signal(new Chess().fen());
@@ -108,9 +121,9 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   private readonly reviewPanel = viewChild(PuzzleRushReviewComponent);
   private readonly reviewHeading = viewChild<ElementRef<HTMLElement>>('reviewHeading');
   private readonly summaryHeading = viewChild<ElementRef<HTMLElement>>('summaryHeading');
-  private readonly recordsVersion = signal(0);
   private run: PuzzleRushRun | null = null;
   private runCollection: RushCollection | null = null;
+  private runFilters: MetadataFilters = NO_METADATA_FILTERS;
   private startedAt = 0;
   private endsAt: number | null = null;
   private clockTimer: ReturnType<typeof setInterval> | null = null;
@@ -143,13 +156,22 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   }
 
   bestFor(collectionId: string): RushBest | null {
-    this.recordsVersion();
-    return this.records.best(collectionId, this.mode());
+    return this.records.best(collectionId, this.mode(), this.records.filtersFor(collectionId));
+  }
+
+  toggleFilter(collectionId: string, tag: string, value: string): void {
+    this.records.setFilters(collectionId, toggleMetadataFilter(this.records.filtersFor(collectionId), tag, value));
+    this.haptics.tap();
+  }
+
+  clearFilters(collectionId: string): void {
+    this.records.setFilters(collectionId, NO_METADATA_FILTERS);
   }
 
   start(): void {
     const collection = this.selectedCollection();
-    if (!collection) {
+    const puzzles = this.filteredPuzzles();
+    if (!collection || !puzzles.length) {
       return;
     }
 
@@ -157,7 +179,8 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
     const config = RUSH_MODES[this.mode()];
     this.review.clear();
     this.runCollection = collection;
-    this.run = new PuzzleRushRun(orderRushPuzzles(collection.puzzles), {
+    this.runFilters = this.selectedFilters();
+    this.run = new PuzzleRushRun(orderRushPuzzles(puzzles), {
       opponentMovesFirst: this.opponentMovesFirst(),
       maxStrikes: config.maxStrikes,
     });
@@ -380,13 +403,13 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
             collectionId: collection.id,
             collectionName: collection.name,
             mode: this.mode(),
+            filters: this.runFilters,
             score: run.score,
             mistakes: run.strikes,
             durationMs,
             at: Date.now(),
           })
-        : { isNewBest: false, previousBest: this.records.best(collection.id, this.mode()) };
-    this.recordsVersion.update((version) => version + 1);
+        : { isNewBest: false, previousBest: this.records.best(collection.id, this.mode(), this.runFilters) };
 
     this.summary.set({
       score: run.score,

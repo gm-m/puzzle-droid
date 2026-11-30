@@ -11,7 +11,8 @@ import { LoadingIndicatorComponent } from '../ui/loading-indicator/loading-indic
 import { StatusBadgeComponent, type StatusBadgeTone } from '../ui/status-badge/status-badge';
 import { SettingsService } from '../../services/settings.service';
 import { HapticsService } from '../../services/haptics.service';
-import { SearchableMetadataFilterComponent } from './searchable-metadata-filter';
+import { MetadataFilterFieldsComponent } from './metadata-filter-fields';
+import { buildMetadataFields, matchesMetadata, NO_METADATA_FILTERS, toggleMetadataFilter, type MetadataField, type MetadataFilters } from '../../utils/metadata-filters';
 
 export interface LibraryModeChange {
   id: string;
@@ -130,11 +131,6 @@ const COMPACT_LAYOUT_QUERY = '(max-width: 767px)';
 const GAME_LIST_PAGE_SIZE = 100;
 const SEARCH_DEBOUNCE_MS = 150;
 
-interface MetadataField {
-  tag: string;
-  options: string[];
-}
-
 interface GameSearchIndex {
   entries: LibraryFilteredGameEntry[];
   searchTexts: string[];
@@ -143,7 +139,7 @@ const DEFAULT_WOODPECKER_TARGET_DAYS = 28;
 
 @Component({
   selector: 'app-library-panel',
-  imports: [CommonModule, AppIconComponent, AppDialogComponent, AppBottomSheetComponent, EmptyStateComponent, LoadingIndicatorComponent, StatusBadgeComponent, SearchableMetadataFilterComponent],
+  imports: [CommonModule, AppIconComponent, AppDialogComponent, AppBottomSheetComponent, EmptyStateComponent, LoadingIndicatorComponent, StatusBadgeComponent, MetadataFilterFieldsComponent],
   templateUrl: './library-panel.html',
   styleUrl: './library-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -194,7 +190,7 @@ export class LibraryPanelComponent {
   readonly isCompactLayout = signal(false);
   private readonly puzzleOptionsByItem = new Map<string, PuzzleItemOptions>(loadPersistedPuzzleOptions());
   private readonly gameFilterByItem = new Map<string, string>();
-  private readonly metadataFiltersByItem = new Map<string, Map<string, string[]>>();
+  private readonly metadataFiltersByItem = new Map<string, MetadataFilters>();
   private readonly metadataFieldsByGames = new WeakMap<PgnLibraryGame[], MetadataField[]>();
   private readonly visibleLimitByItem = new Map<string, number>();
   /** Bumped on every filter/paging change so OnPush templates re-render after debounced updates. */
@@ -467,49 +463,24 @@ export class LibraryPanelComponent {
   /* ---------- Filters sheet ---------- */
 
   activeAdvancedFilterCount(itemId: string): number {
-    return this.metadataFiltersByItem.get(itemId)?.size ?? 0;
+    return this.metadataFilters(itemId).length;
   }
 
   metadataFields(item: PgnLibraryItem): MetadataField[] {
     const cached = this.metadataFieldsByGames.get(item.games);
     if (cached) return cached;
 
-    const valuesByTag = new Map<string, Set<string>>();
-    for (const game of item.games) {
-      for (const [tag, rawValue] of Object.entries(game.headers ?? {})) {
-        const value = rawValue.trim();
-        if (!value) continue;
-        let options = valuesByTag.get(tag);
-        if (!options) {
-          options = new Set();
-          valuesByTag.set(tag, options);
-        }
-        options.add(value);
-      }
-    }
-
-    const collator = new Intl.Collator('it', { numeric: true });
-    const fields = Array.from(valuesByTag, ([tag, values]) => ({
-      tag,
-      options: [...values].sort(collator.compare),
-    })).sort((a, b) => collator.compare(a.tag, b.tag));
+    const fields = buildMetadataFields(item.games);
     this.metadataFieldsByGames.set(item.games, fields);
     return fields;
   }
 
-  metadataFilterValues(itemId: string, tag: string): readonly string[] {
-    return this.metadataFiltersByItem.get(itemId)?.get(tag) ?? [];
+  metadataFilters(itemId: string): MetadataFilters {
+    return this.metadataFiltersByItem.get(itemId) ?? NO_METADATA_FILTERS;
   }
 
   toggleMetadataValue(itemId: string, tag: string, value: string): void {
-    const filters = this.metadataFiltersByItem.get(itemId) ?? new Map<string, string[]>();
-    const selected = new Set(filters.get(tag));
-    if (!value) selected.clear();
-    else if (selected.has(value)) selected.delete(value);
-    else selected.add(value);
-    if (selected.size) filters.set(tag, [...selected]);
-    else filters.delete(tag);
-    this.metadataFiltersByItem.set(itemId, filters);
+    this.metadataFiltersByItem.set(itemId, toggleMetadataFilter(this.metadataFilters(itemId), tag, value));
     this.onFiltersChanged(itemId);
     this.haptics.tap();
   }
@@ -735,12 +706,12 @@ export class LibraryPanelComponent {
     if (cached?.games === item.games) return cached.entries;
 
     const query = this.itemGameFilter(item.id).trim().toLowerCase();
-    const criteria = Array.from(this.metadataFiltersByItem.get(item.id) ?? []);
+    const criteria = this.metadataFilters(item.id);
 
     const index = this.searchIndex(item);
     const entries = index.entries.filter((entry, position) =>
       (!query || index.searchTexts[position].includes(query)) &&
-      criteria.every(([tag, values]) => values.includes(entry.game.headers?.[tag]?.trim() ?? '')),
+      matchesMetadata(entry.game, criteria),
     );
 
     this.filteredEntriesCache.set(item.id, { games: item.games, entries });

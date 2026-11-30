@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { NO_METADATA_FILTERS, type MetadataFilters } from '../utils/metadata-filters';
 import { RUSH_MODES, type RushBest, type RushMode, type RushPrefs, type RushRunSummary } from '../models/puzzle-rush.models';
 
 const STORAGE_KEY = 'puzzle-droid-puzzle-rush-v1';
@@ -6,13 +7,14 @@ const HISTORY_LIMIT = 50;
 
 interface RushStore {
   prefs: RushPrefs;
+  filtersByCollection: Record<string, MetadataFilters>;
   best: Record<string, RushBest>;
   history: RushRunSummary[];
 }
 
 const DEFAULT_PREFS: RushPrefs = { collectionId: null, mode: 'blitz3', opponentMovesFirst: false };
 
-/** Personal bests (per collection and mode), recent runs and setup preferences for Puzzle Rush. */
+/** Personal bests per collection, mode and filter selection, plus recent runs and setup preferences. */
 @Injectable({ providedIn: 'root' })
 export class PuzzleRushRecordsService {
   private readonly store = signal<RushStore>(readStore());
@@ -23,8 +25,21 @@ export class PuzzleRushRecordsService {
     this.write({ ...this.store(), prefs: { ...this.store().prefs, ...partial } });
   }
 
-  best(collectionId: string, mode: RushMode): RushBest | null {
-    return this.store().best[recordKey(collectionId, mode)] ?? null;
+  filtersFor(collectionId: string): MetadataFilters {
+    const filters = this.store().filtersByCollection;
+    return Object.hasOwn(filters, collectionId) ? filters[collectionId] : NO_METADATA_FILTERS;
+  }
+
+  setFilters(collectionId: string, filters: MetadataFilters): void {
+    const current = this.store();
+    const filtersByCollection = { ...current.filtersByCollection };
+    if (filters.length) filtersByCollection[collectionId] = filters;
+    else delete filtersByCollection[collectionId];
+    this.write({ ...current, filtersByCollection });
+  }
+
+  best(collectionId: string, mode: RushMode, filters: MetadataFilters = NO_METADATA_FILTERS): RushBest | null {
+    return this.store().best[recordKey(collectionId, mode, filters)] ?? null;
   }
 
   history(collectionId?: string): RushRunSummary[] {
@@ -34,7 +49,7 @@ export class PuzzleRushRecordsService {
 
   /** Saves a finished run and tells whether it beat the previous best. */
   recordRun(run: RushRunSummary): { isNewBest: boolean; previousBest: RushBest | null } {
-    const key = recordKey(run.collectionId, run.mode);
+    const key = recordKey(run.collectionId, run.mode, run.filters);
     const current = this.store();
     const previousBest = current.best[key] ?? null;
     const isNewBest = run.score > 0 && run.score > (previousBest?.score ?? 0);
@@ -58,8 +73,18 @@ export class PuzzleRushRecordsService {
   }
 }
 
-function recordKey(collectionId: string, mode: RushMode): string {
-  return `${collectionId}|${mode}`;
+function recordKey(collectionId: string, mode: RushMode, filters: MetadataFilters = NO_METADATA_FILTERS): string {
+  if (!filters.length) return `${collectionId}|${mode}`;
+  const valuesByTag = new Map(filters);
+  const sorted = [...valuesByTag.keys()].sort().map(tag => [tag, [...valuesByTag.get(tag)!].sort()]);
+  return JSON.stringify([collectionId, mode, sorted]);
+}
+
+function isMetadataFilters(value: unknown): value is MetadataFilters {
+  return Array.isArray(value) && value.every(entry =>
+    Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string' &&
+    Array.isArray(entry[1]) && entry[1].length > 0 && entry[1].every(value => typeof value === 'string' && value.length > 0),
+  );
 }
 
 function isMode(value: unknown): value is RushMode {
@@ -67,7 +92,7 @@ function isMode(value: unknown): value is RushMode {
 }
 
 function readStore(): RushStore {
-  const empty: RushStore = { prefs: { ...DEFAULT_PREFS }, best: {}, history: [] };
+  const empty: RushStore = { prefs: { ...DEFAULT_PREFS }, filtersByCollection: {}, best: {}, history: [] };
   if (typeof localStorage === 'undefined') return empty;
 
   try {
@@ -90,6 +115,9 @@ function readStore(): RushStore {
         mode: isMode(prefs.mode) ? prefs.mode : DEFAULT_PREFS.mode,
         opponentMovesFirst: prefs.opponentMovesFirst === true,
       },
+      filtersByCollection: Object.fromEntries(
+        Object.entries(raw.filtersByCollection ?? {}).filter(([, filters]) => isMetadataFilters(filters)),
+      ),
       best,
       history: history.slice(0, HISTORY_LIMIT),
     };
