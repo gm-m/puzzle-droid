@@ -3,6 +3,7 @@ import type { Move as ChessMove } from 'chess.js';
 import type { PgnLibraryGame, PgnLibraryPosition } from '../models/library.models';
 
 export const STARTING_FEN = new Chess().fen();
+const PGN_HEADER_LINE = /^[ \t]*\[[ \t]*([A-Za-z0-9_+#=:-]+)[ \t]+"((?:\\[^\r\n]|[^"\\\r\n])*)"[ \t]*\][ \t]*$/;
 
 /** Bundled PGN collections shown in the library as "Tattiche famose" (served from public/assets/pgn). */
 export const FAMOUS_TACTICS_ASSETS = ['tattiche-vol-1.pgn'];
@@ -48,7 +49,7 @@ export class PgnParser {
 
     for (const line of lines) {
       const trimmed = line.trim();
-      const isHeaderLine = /^\[[^\]]+\]$/.test(trimmed);
+      const isHeaderLine = PGN_HEADER_LINE.test(line);
 
       if (isHeaderLine && hasHeader && hasMovetext && currentGame.length > 0) {
         const gameText = currentGame.join('\n').trim();
@@ -100,6 +101,7 @@ export class PgnParser {
 
     return {
       id: `${itemId}-g${gameIndex + 1}`,
+      headers,
       event: headers['Event'],
       white: headers['White'],
       black: headers['Black'],
@@ -120,7 +122,7 @@ export class PgnParser {
     let movetext = pgn
       .replace(/\r\n?/g, '\n')
       .split('\n')
-      .filter((line) => !/^\s*\[[^\]]*\]\s*$/.test(line) && !line.trimStart().startsWith('%'))
+      .filter((line) => !PGN_HEADER_LINE.test(line) && !line.trimStart().startsWith('%'))
       .join(' ')
       .replace(/\{[^}]*\}/g, ' ')
       .replace(/;[^\n]*/g, ' ');
@@ -175,8 +177,8 @@ export class PgnParser {
     const normalized = pgn.replace(/\r\n?/g, '\n');
     const lines = normalized.split('\n');
 
-    const headerLines = lines.filter((line) => /^\[[^\]]+\]$/.test(line.trim()));
-    const movetextLines = lines.filter((line) => !/^\[[^\]]+\]$/.test(line.trim()));
+    const headerLines = lines.filter((line) => PGN_HEADER_LINE.test(line));
+    const movetextLines = lines.filter((line) => !PGN_HEADER_LINE.test(line));
 
     let movetext = movetextLines.join(' ');
     movetext = movetext.replace(/\{[^}]*\}/g, ' ');
@@ -270,13 +272,13 @@ export class PgnParser {
   }
 
   parsePgnHeaders(pgn: string): Record<string, string> {
-    const headers: Record<string, string> = {};
-    const headerRegex = /^\[(\w+)\s+"([^"]*)"\]$/gm;
-
-    let match = headerRegex.exec(pgn);
-    while (match) {
-      headers[match[1]] = match[2];
-      match = headerRegex.exec(pgn);
+    const headers: Record<string, string> = Object.create(null);
+    for (const line of pgn.split(/\r\n?|\n/)) {
+      if (!line.trim()) continue;
+      const match = PGN_HEADER_LINE.exec(line);
+      if (match) {
+        headers[match[1]] = match[2].replace(/\\(["\\])/g, '$1');
+      }
     }
 
     return headers;

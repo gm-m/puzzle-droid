@@ -3,6 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { LibraryPanelComponent } from './library-panel';
+import { pgnParser } from '../../utils/pgn-parser';
 
 describe('LibraryPanelComponent', () => {
   afterEach(() => {
@@ -238,21 +239,135 @@ describe('LibraryPanelComponent', () => {
       name: 'Allenamento.pgn',
       pgn: '',
       mode: 'view' as const,
-      games: [
-        { id: 'game-1', initialFen: '', uciMoves: [], positions: [], white: 'Carlsen', black: 'Nakamura', result: '1-0' },
-        { id: 'game-2', initialFen: '', uciMoves: [], positions: [], white: 'Kasparov', black: 'Karpov', result: '0-1' },
-      ],
+      games: pgnParser.parsePgnGames('[White "Carlsen"]\n\n1. e4 *\n\n[White "Kasparov"]\n\n1. d4 *', 'pgn-1'),
     };
-    const input = document.createElement('input');
-    input.value = 'Carlsen';
-
-    component.onHeaderFilterInput(item.id, 'white', { target: input } as unknown as Event);
+    component.setMetadataFilter(item.id, 'White', 'Carlsen');
 
     expect(component.itemGameFilter(item.id)).toBe('');
-    expect(component.filteredGameEntries(item).map((entry) => entry.game.id)).toEqual(['game-1']);
+    expect(component.filteredGameEntries(item).map((entry) => entry.game.white)).toEqual(['Carlsen']);
   });
 
   describe('game list', () => {
+    it('uses the original names of populated PGN tags from the entire opened collection', () => {
+      const collection = (id: string, pgn: string) => ({
+        id, name: id, pgn, mode: 'view' as const, games: pgnParser.parsePgnGames(pgn, id),
+      });
+      const puzzles = collection('puzzles', '[My_Motif "Decoy"]\n[White "  "]\n\n1. e4 *');
+      const mixed = collection('mixed', '[Event "Finale"]\n\n1. e4 *\n\n[Black "Verdi"]\n\n1. d4 *');
+      const untagged = collection('untagged', '1. e4 *');
+      fixture.componentRef.setInput('items', [puzzles, mixed, untagged]);
+      fixture.componentRef.setInput('openedItemId', puzzles.id);
+      component.openSheet('filters');
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const tags = () => Array.from(root.querySelectorAll('.sheet-fields label, .sheet-fields legend'),
+        label => label.firstChild?.textContent?.trim());
+
+      expect(tags()).toEqual(['My_Motif']);
+
+      fixture.componentRef.setInput('openedItemId', mixed.id);
+      fixture.detectChanges();
+      expect(tags()).toEqual(['Black', 'Event']);
+      const black = root.querySelector<HTMLSelectElement>('.sheet-fields select')!;
+      black.value = 'Verdi';
+      black.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(root.querySelectorAll('.game-row')).toHaveLength(1);
+      expect(tags()).toEqual(['Black', 'Event']);
+      fixture.componentRef.setInput('openedItemId', untagged.id);
+      fixture.detectChanges();
+      expect(tags()).toEqual([]);
+      expect(root.querySelector('.sheet-fields')?.textContent).toContain('Nessun tag PGN');
+    });
+
+    it('combines metadata from across the collection with result and player filters', () => {
+      const games = pgnParser.parsePgnGames([
+        '[White "Rossi"]\n[Difficulty "12"]\n[Result "*"]\n\n1. e4 *',
+        '[White "Rossi"]\n[Difficulty "2"]\n[Motif "1.1.2 Decoy"]\n[Result "*"]\n\n1. d4 *',
+        '[White "Verdi"]\n[Difficulty "2"]\n[Result "1-0"]\n\n1. c4 1-0',
+      ].join('\n\n'), 'decoy');
+      const item = { id: 'decoy', name: 'Motivi.pgn', pgn: '', mode: 'puzzle', games };
+      fixture.componentRef.setInput('items', [item]);
+      fixture.componentRef.setInput('openedItemId', item.id);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const open = root.querySelector<HTMLButtonElement>('.filter-btn')!;
+      open.click();
+      fixture.detectChanges();
+      const selectFor = (tag: string) => Array.from(root.querySelectorAll('.sheet-fields label'))
+        .find(label => label.textContent?.trim().startsWith(tag))!.querySelector('select')!;
+      const choose = (tag: string, value: string) => {
+        const select = selectFor(tag);
+        select.value = value;
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      };
+
+      expect(Array.from(selectFor('Difficulty').options, option => option.value)).toEqual(['', '2', '12']);
+      choose('Difficulty', '2');
+      expect(root.querySelectorAll('.game-row')).toHaveLength(2);
+      expect(open.classList.contains('active')).toBe(true);
+      choose('Motif', '1.1.2 Decoy');
+      expect(root.querySelector('.game-n')?.textContent?.trim()).toBe('2');
+      root.querySelector<HTMLButtonElement>('.sheet-apply')!.click();
+      fixture.detectChanges();
+      open.click();
+      fixture.detectChanges();
+      expect(selectFor('Motif').value).toBe('1.1.2 Decoy');
+      const win = Array.from(root.querySelectorAll<HTMLButtonElement>('.chip-row button'))
+        .find(button => button.textContent?.trim() === '1-0')!;
+      win.click();
+      fixture.detectChanges();
+      expect(root.querySelectorAll('.game-row')).toHaveLength(0);
+      choose('Motif', '');
+      expect(root.querySelector('.game-n')?.textContent?.trim()).toBe('3');
+      choose('White', 'Rossi');
+      expect(root.querySelectorAll('.game-row')).toHaveLength(0);
+      const unfinished = Array.from(root.querySelectorAll<HTMLButtonElement>('.chip-row button'))
+        .find(button => button.textContent?.trim() === '*')!;
+      unfinished.click();
+      fixture.detectChanges();
+      expect(win.getAttribute('aria-pressed')).toBe('true');
+      expect(unfinished.getAttribute('aria-pressed')).toBe('true');
+      expect(root.querySelector('.game-n')?.textContent?.trim()).toBe('2');
+    });
+
+    it('browses and searches long metadata lists, applying only the chosen value', () => {
+      const pgn = Array.from({ length: 120 }, (_, i) => '[Motif "Tactic ' + i + '"]\n\n1. e4 *').join('\n\n');
+      const item = { id: 'large', name: 'Puzzle', pgn, mode: 'puzzle' as const, games: pgnParser.parsePgnGames(pgn, 'large') };
+      fixture.componentRef.setInput('items', [item]);
+      fixture.componentRef.setInput('openedItemId', item.id);
+      component.openSheet('filters');
+      fixture.detectChanges();
+      const picker = (fixture.nativeElement as HTMLElement).querySelector('app-searchable-metadata-filter')!;
+      const click = (label: string) => {
+        Array.from(picker.querySelectorAll('button')).find(button => button.textContent?.trim() === label)!.click();
+        fixture.detectChanges();
+      };
+      const search = (value: string) => {
+        const input = picker.querySelector('input')!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      };
+      click('Tutti');
+      click('Mostra altri valori');
+      expect(picker.textContent).toContain('Tactic 119');
+      search('TIC 11');
+      expect(picker.textContent).toContain('Tactic 119');
+      expect(picker.textContent).not.toContain('Tactic 23');
+      expect(component.filteredGameEntries(item)).toHaveLength(120);
+      click('Tactic 11');
+      expect(component.filteredGameEntries(item).map(entry => entry.index)).toEqual([11]);
+      click('Tactic 11');
+      search('inesistente');
+      expect(picker.querySelector('[role=status]')?.textContent).toContain('Nessun valore');
+      expect(component.filteredGameEntries(item)).toHaveLength(1);
+      click('Tutti');
+      expect(component.filteredGameEntries(item)).toHaveLength(120);
+      expect(component.hasActiveAdvancedFilters(item.id)).toBe(false);
+    });
+
     const makeItem = (gameCount: number) => ({
       id: 'pgn-big',
       name: 'Grande.pgn',

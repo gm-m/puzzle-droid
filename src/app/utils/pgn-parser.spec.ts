@@ -65,4 +65,11 @@ describe('PgnParser', () => {
     expect(game.uciMoves).toEqual([]);
     expect(game.positions.length).toBe(1);
   });
+
+  it('preserves custom tags and decodes quoted PGN strings without loading moves', () => {
+    const load = vi.spyOn(parser, 'loadPgnWithFallback');
+    const [game] = parse('[Event "Uno"]\n[Motif "A \\"decoy\\" [fork]"]\n  [Difficulty "2"]  \n\n1. e4 *');
+    expect(game.headers).toEqual({ Event: 'Uno', Motif: 'A "decoy" [fork]', Difficulty: '2' });
+    expect(load).not.toHaveBeenCalled();
+  });
 });
