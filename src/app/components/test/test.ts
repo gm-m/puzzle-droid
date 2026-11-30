@@ -1,10 +1,10 @@
-import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, effect, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Chess } from 'chess.js';
 import type { Move as ChessMove } from 'chess.js';
 import type { Key } from 'chessground/types';
 import { Subscription } from 'rxjs';
-import { AnalysisPanelComponent, type LineMoveSelection, type PositionBookmark } from '../analysis-panel/analysis-panel';
+import { AnalysisPanelComponent, type AnalysisLine, type LineMoveSelection, type PositionBookmark } from '../analysis-panel/analysis-panel';
 import { ChessBoardComponent, type BoardMove } from '../chess-board/chess-board';
 import { EvalBarComponent } from '../eval-bar/eval-bar';
 import {
@@ -77,6 +77,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly evalLabel = signal('-');
   readonly isAnalyzing = signal(false);
   readonly lines = signal<EngineLine[]>([]);
+  readonly analysisLines = computed<AnalysisLine[]>(() => {
+    const fen = this.currentFen();
+    return this.lines().map((line) => ({ line, sanMoves: this.toSanHistory(fen, line.pv) }));
+  });
+  readonly bestMoveSan = computed(() => {
+    const move = this.bestMove();
+    return move === '-' ? move : this.toSanHistory(this.currentFen(), [move])[0];
+  });
   readonly primaryScore = signal<EngineScore | null>(null);
 
   readonly depth = signal(14);
@@ -3496,8 +3504,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         continue;
       }
 
-      const result = replay.move(parsedMove);
-      sanMoves.push(result?.san ?? uci);
+      try {
+        sanMoves.push(replay.move(parsedMove).san);
+      } catch {
+        return sanMoves.concat(uciHistory.slice(sanMoves.length));
+      }
     }
 
     return sanMoves;
