@@ -35,9 +35,11 @@ export class NativeShellService {
 
     void App.addListener('backButton', (event) => {
       // Give open dialogs/sheets a chance to close, like a real Escape key.
-      // dispatchEvent returns false only when a listener called preventDefault().
+      // Dispatch from the open modal so its local key handler runs before global handlers.
+      const modals = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      const target = modals[modals.length - 1] ?? document;
       const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
-      if (!document.dispatchEvent(escape)) {
+      if (!target.dispatchEvent(escape)) {
         return;
       }
 
