@@ -1,0 +1,20 @@
+<span>{{ tag() }}</span>
+<button #trigger type="button" class="trigger" [attr.aria-label]="tag() + ', ' + (selected() || 'Tutti')"
+  [attr.aria-expanded]="expanded()" (click)="toggle()">
+  {{ selected() || 'Tutti' }}
+</button>
+@if (expanded()) {
+  <input #searchBox type="search" placeholder="Cerca un valore" [attr.aria-label]="'Cerca tra i valori di ' + tag()"
+    [value]="query()" (input)="search(searchBox.value)" />
+  <div class="options" role="group" [attr.aria-label]="'Valori di ' + tag()">
+    <button type="button" [attr.aria-pressed]="!selected()" (click)="choose('', trigger)">Tutti</button>
+    @for (value of visible(); track value) {
+      <button type="button" [attr.aria-pressed]="selected() === value" (click)="choose(value, trigger)">{{ value }}</button>
+    } @empty {
+      <p role="status">Nessun valore corrispondente.</p>
+    }
+    @if (matches().length > limit()) {
+      <button type="button" (click)="showMore()">Mostra altri valori</button>
+    }
+  </div>
+}

@@ -15,6 +15,7 @@ export interface PgnLibraryPosition {
 
 export interface PgnLibraryGame {
   id: string;
+  headers?: Readonly<Record<string, string>>;
   event?: string;
   white?: string;
   black?: string;

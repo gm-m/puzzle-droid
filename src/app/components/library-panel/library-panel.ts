@@ -11,6 +11,7 @@ import { LoadingIndicatorComponent } from '../ui/loading-indicator/loading-indic
 import { StatusBadgeComponent, type StatusBadgeTone } from '../ui/status-badge/status-badge';
 import { SettingsService } from '../../services/settings.service';
 import { HapticsService } from '../../services/haptics.service';
+import { SearchableMetadataFilterComponent } from './searchable-metadata-filter';
 
 export interface LibraryModeChange {
   id: string;
@@ -90,13 +91,6 @@ interface LibraryFilteredGameEntry {
   moveCount: number;
 }
 
-interface LibraryHeaderFilters {
-  white: string;
-  black: string;
-  event: string;
-  result: string;
-}
-
 type BookmarkSortOption = 'newest' | 'oldest' | 'title';
 type CollectionSortOption = 'recent' | 'name' | 'size';
 type LibrarySheet = 'sort' | 'filters' | 'options' | 'file';
@@ -136,16 +130,20 @@ const COMPACT_LAYOUT_QUERY = '(max-width: 767px)';
 const GAME_LIST_PAGE_SIZE = 100;
 const SEARCH_DEBOUNCE_MS = 150;
 
+interface MetadataField {
+  tag: string;
+  options: string[];
+}
+
 interface GameSearchIndex {
   entries: LibraryFilteredGameEntry[];
-  fields: { haystack: string; white: string; black: string; event: string }[];
-  resultOptions: string[];
+  searchTexts: string[];
 }
 const DEFAULT_WOODPECKER_TARGET_DAYS = 28;
 
 @Component({
   selector: 'app-library-panel',
-  imports: [CommonModule, AppIconComponent, AppDialogComponent, AppBottomSheetComponent, EmptyStateComponent, LoadingIndicatorComponent, StatusBadgeComponent],
+  imports: [CommonModule, AppIconComponent, AppDialogComponent, AppBottomSheetComponent, EmptyStateComponent, LoadingIndicatorComponent, StatusBadgeComponent, SearchableMetadataFilterComponent],
   templateUrl: './library-panel.html',
   styleUrl: './library-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -196,13 +194,14 @@ export class LibraryPanelComponent {
   readonly isCompactLayout = signal(false);
   private readonly puzzleOptionsByItem = new Map<string, PuzzleItemOptions>(loadPersistedPuzzleOptions());
   private readonly gameFilterByItem = new Map<string, string>();
-  private readonly headerFiltersByItem = new Map<string, LibraryHeaderFilters>();
+  private readonly metadataFiltersByItem = new Map<string, Map<string, string[]>>();
+  private readonly metadataFieldsByGames = new WeakMap<PgnLibraryGame[], MetadataField[]>();
   private readonly visibleLimitByItem = new Map<string, number>();
   /** Bumped on every filter/paging change so OnPush templates re-render after debounced updates. */
   private readonly filterRevision = signal(0);
   private readonly searchIndexByGames = new WeakMap<PgnLibraryGame[], GameSearchIndex>();
   private readonly collectionStatsByGames = new WeakMap<PgnLibraryGame[], { events: string; averageMoves: string }>();
-  private readonly filteredEntriesCache = new Map<string, { games: PgnLibraryGame[]; key: string; entries: LibraryFilteredGameEntry[] }>();
+  private readonly filteredEntriesCache = new Map<string, { games: PgnLibraryGame[]; entries: LibraryFilteredGameEntry[] }>();
   private readonly visibleEntriesCache = new Map<
     string,
     { source: LibraryFilteredGameEntry[]; limit: number; entries: LibraryFilteredGameEntry[] }
@@ -467,24 +466,51 @@ export class LibraryPanelComponent {
 
   /* ---------- Filters sheet ---------- */
 
-  isResultSelected(itemId: string, result: string): boolean {
-    return this.itemHeaderFilters(itemId).result.split('\u0001').includes(result);
+  hasActiveAdvancedFilters(itemId: string): boolean {
+    return !!this.metadataFiltersByItem.get(itemId)?.size;
   }
 
-  toggleResultFilter(itemId: string, result: string): void {
-    const selected = new Set(this.itemHeaderFilters(itemId).result.split('\u0001').filter(Boolean));
-    if (selected.has(result)) {
-      selected.delete(result);
-    } else {
-      selected.add(result);
+  metadataFields(item: PgnLibraryItem): MetadataField[] {
+    const cached = this.metadataFieldsByGames.get(item.games);
+    if (cached) return cached;
+
+    const valuesByTag = new Map<string, Set<string>>();
+    for (const game of item.games) {
+      for (const [tag, rawValue] of Object.entries(game.headers ?? {})) {
+        const value = rawValue.trim();
+        if (!value) continue;
+        let options = valuesByTag.get(tag);
+        if (!options) {
+          options = new Set();
+          valuesByTag.set(tag, options);
+        }
+        options.add(value);
+      }
     }
-    this.headerFiltersByItem.set(itemId, { ...this.itemHeaderFilters(itemId), result: [...selected].join('\u0001') });
-    this.onFiltersChanged(itemId);
-    this.haptics.tap();
+
+    const collator = new Intl.Collator('it', { numeric: true });
+    const fields = Array.from(valuesByTag, ([tag, values]) => ({
+      tag,
+      options: [...values].sort(collator.compare),
+    })).sort((a, b) => collator.compare(a.tag, b.tag));
+    this.metadataFieldsByGames.set(item.games, fields);
+    return fields;
   }
 
-  hasActiveResultFilter(itemId: string): boolean {
-    return this.itemHeaderFilters(itemId).result.length > 0;
+  metadataFilterValues(itemId: string, tag: string): readonly string[] {
+    return this.metadataFiltersByItem.get(itemId)?.get(tag) ?? [];
+  }
+
+  setMetadataFilter(itemId: string, tag: string, value: string, toggle = false): void {
+    const filters = this.metadataFiltersByItem.get(itemId) ?? new Map<string, string[]>();
+    const selected = new Set(toggle ? filters.get(tag) : []);
+    if (toggle && selected.has(value)) selected.delete(value);
+    else if (value) selected.add(value);
+    if (selected.size) filters.set(tag, [...selected]);
+    else filters.delete(tag);
+    this.metadataFiltersByItem.set(itemId, filters);
+    this.onFiltersChanged(itemId);
+    if (toggle) this.haptics.tap();
   }
 
   onOpenBookmark(bookmarkId: string): void {
@@ -696,53 +722,22 @@ export class LibraryPanelComponent {
     return this.gameFilterByItem.get(itemId) ?? '';
   }
 
-  onHeaderFilterInput(itemId: string, key: keyof LibraryHeaderFilters, event: Event): void {
-    const rawValue = (event.target as HTMLInputElement | HTMLSelectElement).value;
-    const next = {
-      ...this.itemHeaderFilters(itemId),
-      [key]: rawValue,
-    };
-    this.headerFiltersByItem.set(itemId, next);
-    this.onFiltersChanged(itemId);
-  }
-
-  headerFilterValue(itemId: string, key: keyof LibraryHeaderFilters): string {
-    return this.itemHeaderFilters(itemId)[key];
-  }
-
-  resultOptions(item: PgnLibraryItem): string[] {
-    return this.searchIndex(item).resultOptions;
-  }
-
   /** Filtered entries, memoized per item until its games or filters change. */
   filteredGameEntries(item: PgnLibraryItem): LibraryFilteredGameEntry[] {
     this.filterRevision();
-    const query = this.itemGameFilter(item.id).trim().toLowerCase();
-    const headerFilters = this.itemHeaderFilters(item.id);
-    const whiteFilter = headerFilters.white.trim().toLowerCase();
-    const blackFilter = headerFilters.black.trim().toLowerCase();
-    const eventFilter = headerFilters.event.trim().toLowerCase();
-    const resultFilter = headerFilters.result.trim();
-    const key = [query, whiteFilter, blackFilter, eventFilter, resultFilter].join('\u0000');
-
     const cached = this.filteredEntriesCache.get(item.id);
-    if (cached && cached.games === item.games && cached.key === key) {
-      return cached.entries;
-    }
+    if (cached?.games === item.games) return cached.entries;
+
+    const query = this.itemGameFilter(item.id).trim().toLowerCase();
+    const criteria = Array.from(this.metadataFiltersByItem.get(item.id) ?? []);
 
     const index = this.searchIndex(item);
-    const entries = index.entries.filter((entry, position) => {
-      const fields = index.fields[position];
-      return (
-        (!query || fields.haystack.includes(query)) &&
-        (!whiteFilter || fields.white.includes(whiteFilter)) &&
-        (!blackFilter || fields.black.includes(blackFilter)) &&
-        (!eventFilter || fields.event.includes(eventFilter)) &&
-        (!resultFilter || resultFilter.split('\u0001').includes(entry.game.result ?? '*'))
-      );
-    });
+    const entries = index.entries.filter((entry, position) =>
+      (!query || index.searchTexts[position].includes(query)) &&
+      criteria.every(([tag, values]) => values.includes(entry.game.headers?.[tag]?.trim() ?? '')),
+    );
 
-    this.filteredEntriesCache.set(item.id, { games: item.games, key, entries });
+    this.filteredEntriesCache.set(item.id, { games: item.games, entries });
     return entries;
   }
 
@@ -787,14 +782,8 @@ export class LibraryPanelComponent {
     }));
     const index: GameSearchIndex = {
       entries,
-      fields: entries.map(({ game, title }) => ({
-        haystack: [title, game.white ?? '', game.black ?? '', game.event ?? '', game.result ?? ''].join(' ').toLowerCase(),
-        white: (game.white ?? '').toLowerCase(),
-        black: (game.black ?? '').toLowerCase(),
-        event: (game.event ?? '').toLowerCase(),
-      })),
-      resultOptions: [...new Set(item.games.map((game) => (game.result ?? '').trim()).filter((value) => value.length > 0))].sort((a, b) =>
-        a.localeCompare(b),
+      searchTexts: entries.map(({ game, title }) =>
+        [title, game.white, game.black, game.event, game.result].join(' ').toLowerCase(),
       ),
     };
     this.searchIndexByGames.set(item.games, index);
@@ -802,6 +791,7 @@ export class LibraryPanelComponent {
   }
 
   private onFiltersChanged(itemId: string): void {
+    this.filteredEntriesCache.delete(itemId);
     this.visibleLimitByItem.delete(itemId);
     this.filterRevision.update((value) => value + 1);
   }
@@ -1122,7 +1112,7 @@ export class LibraryPanelComponent {
       persistPuzzleOptions(this.puzzleOptionsByItem);
     }
     this.gameFilterByItem.delete(itemId);
-    this.headerFiltersByItem.delete(itemId);
+    this.metadataFiltersByItem.delete(itemId);
     this.visibleLimitByItem.delete(itemId);
     this.filteredEntriesCache.delete(itemId);
     this.visibleEntriesCache.delete(itemId);
@@ -1138,17 +1128,6 @@ export class LibraryPanelComponent {
 
   trackByGameEntry(_: number, entry: LibraryFilteredGameEntry): string {
     return entry.game.id;
-  }
-
-  private itemHeaderFilters(itemId: string): LibraryHeaderFilters {
-    return (
-      this.headerFiltersByItem.get(itemId) ?? {
-        white: '',
-        black: '',
-        event: '',
-        result: '',
-      }
-    );
   }
 
   private resumePuzzleIndex(itemId: string): number | null {

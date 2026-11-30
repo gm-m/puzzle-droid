@@ -342,7 +342,7 @@
                                 (input)="onItemGameFilterInput(item.id, $event)"
                                 (change)="applyItemGameFilter(item.id, gameFilterInput.value)" #gameFilterInput />
                               </label>
-                              <button type="button" class="filter-btn" [class.active]="hasActiveResultFilter(item.id)"
+                              <button type="button" class="filter-btn" [class.active]="hasActiveAdvancedFilters(item.id)"
                                 aria-label="Filtri avanzati" (click)="openSheet('filters')">
                                 <app-icon name="filter"></app-icon>
                               </button>
@@ -413,41 +413,44 @@
                         <!-- Filtri partite -->
                         @if (activeSheet() === 'filters') {
                           @if (openedItem(); as filterItem) {
-                            <p class="ui-kicker">RISULTATO</p>
-                            <div class="chip-row">
-                              @for (result of resultOptions(filterItem); track result) {
-                                <button type="button" class="ui-pill"
-                                  [class.active]="isResultSelected(filterItem.id, result)"
-                                  (click)="toggleResultFilter(filterItem.id, result)">
-                                  {{ result === '*' ? '* (non indicato)' : result }}
-                                </button>
-                              }
-                              @if (resultOptions(filterItem).length === 0) {
-                                <p class="sheet-hint">Nessun risultato disponibile.</p>
+                            <div class="sheet-fields">
+                              @for (field of metadataFields(filterItem); track field.tag) {
+                                @let selected = metadataFilterValues(filterItem.id, field.tag);
+                                @if (field.options.length > 100) {
+                                  <app-searchable-metadata-filter [tag]="field.tag" [options]="field.options"
+                                    [selected]="selected.at(0) ?? ''"
+                                    (chosen)="setMetadataFilter(filterItem.id, field.tag, $event)" />
+                                } @else if (field.tag === 'Result') {
+                                  <fieldset>
+                                    <legend>{{ field.tag }}</legend>
+                                    <div class="chip-row">
+                                      @for (value of field.options; track value) {
+                                        <button type="button" class="ui-pill" [class.active]="selected.includes(value)"
+                                          [attr.aria-pressed]="selected.includes(value)"
+                                          (click)="setMetadataFilter(filterItem.id, field.tag, value, true)">{{ value }}</button>
+                                      }
+                                    </div>
+                                  </fieldset>
+                                } @else {
+                                  <label>
+                                    {{ field.tag }}
+                                    <select #choice (change)="setMetadataFilter(filterItem.id, field.tag, choice.value)">
+                                      <option value="">Tutti</option>
+                                      @for (value of field.options; track value) {
+                                        <option [value]="value" [selected]="selected.includes(value)">{{ value }}</option>
+                                      }
+                                    </select>
+                                  </label>
+                                }
+                              } @empty {
+                                <p class="sheet-hint">Nessun tag PGN disponibile per questa raccolta.</p>
                               }
                             </div>
-                            <div class="sheet-fields">
-                              <label>
-                                Bianco
-                                <input type="text" [value]="headerFilterValue(filterItem.id, 'white')" placeholder="Es. Carlsen"
-                                  (input)="onHeaderFilterInput(filterItem.id, 'white', $event)" />
-                                </label>
-                                <label>
-                                  Nero
-                                  <input type="text" [value]="headerFilterValue(filterItem.id, 'black')" placeholder="Es. Nakamura"
-                                    (input)="onHeaderFilterInput(filterItem.id, 'black', $event)" />
-                                  </label>
-                                  <label>
-                                    Evento
-                                    <input type="text" [value]="headerFilterValue(filterItem.id, 'event')" placeholder="Es. Candidates"
-                                      (input)="onHeaderFilterInput(filterItem.id, 'event', $event)" />
-                                    </label>
-                                  </div>
-                                  <button type="button" class="ui-btn ink sheet-apply" (click)="closeSheet()">
-                                    Mostra {{ filteredGameEntries(filterItem).length }} partite
-                                  </button>
-                                }
-                              }
+                            <button type="button" class="ui-btn ink sheet-apply" (click)="closeSheet()">
+                              Mostra {{ filteredGameEntries(filterItem).length }} partite
+                            </button>
+                          }
+                        }
 
                               <!-- Opzioni puzzle -->
                               @if (activeSheet() === 'options') {
