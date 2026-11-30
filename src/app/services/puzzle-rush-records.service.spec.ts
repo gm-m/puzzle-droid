@@ -66,4 +66,24 @@ describe('PuzzleRushRecordsService', () => {
     expect(service.best('x', 'blitz3')).toBeNull();
     expect(service.history()).toEqual([]);
   });
+
+  it('preserves old records and distinguishes filter sets independently of selection order', () => {
+    stored['puzzle-droid-puzzle-rush-v1'] = JSON.stringify({ best: { 'pgn-1|blitz3': { score: 9, at: 100 } } });
+    const service = new PuzzleRushRecordsService();
+    const filters = [['Difficulty', ['2', '12']], ['Motif', ['Mate']]] as const;
+    const reordered = [['Motif', ['Mate']], ['Difficulty', ['12', '2']]] as const;
+    service.setFilters('pgn-1', filters);
+    service.setFilters('pgn-2', [['Event', ['Finale']]]);
+    expect(service.recordRun(run(3, { filters })).isNewBest).toBe(true);
+    expect(service.recordRun(run(2, { filters: reordered })).previousBest?.score).toBe(3);
+
+    const restored = new PuzzleRushRecordsService();
+    expect(restored.filtersFor('pgn-1')).toEqual(filters);
+    expect(restored.best('pgn-1', 'blitz3', reordered)?.score).toBe(3);
+    expect(restored.best('pgn-1', 'blitz3', [['Difficulty', ['2']]])).toBeNull();
+    expect(restored.history('pgn-1')[0].filters).toEqual(reordered);
+    restored.setFilters('pgn-1', []);
+    expect(restored.best('pgn-1', 'blitz3', restored.filtersFor('pgn-1'))?.score).toBe(9);
+    expect(restored.filtersFor('pgn-2')).toEqual([['Event', ['Finale']]]);
+  });
 });

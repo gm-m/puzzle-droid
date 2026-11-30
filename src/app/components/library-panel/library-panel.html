@@ -423,28 +423,8 @@
                         <!-- Filtri partite -->
                         @if (activeSheet() === 'filters') {
                           @if (openedItem(); as filterItem) {
-                            <div class="sheet-fields">
-                              @for (field of metadataFields(filterItem); track field.tag) {
-                                @let selected = metadataFilterValues(filterItem.id, field.tag);
-                                @if (field.tag === 'Result' && field.options.length <= 100) {
-                                  <fieldset>
-                                    <legend>{{ field.tag }}</legend>
-                                    <div class="chip-row">
-                                      @for (value of field.options; track value) {
-                                        <button type="button" class="ui-pill" [class.active]="selected.includes(value)"
-                                          [attr.aria-pressed]="selected.includes(value)"
-                                          (click)="toggleMetadataValue(filterItem.id, field.tag, value)">{{ value }}</button>
-                                      }
-                                    </div>
-                                  </fieldset>
-                                } @else {
-                                  <app-searchable-metadata-filter [tag]="field.tag" [options]="field.options"
-                                    [selected]="selected" (chosen)="toggleMetadataValue(filterItem.id, field.tag, $event)" />
-                                }
-                              } @empty {
-                                <p class="sheet-hint">Nessun tag PGN disponibile per questa raccolta.</p>
-                              }
-                            </div>
+                            <app-metadata-filter-fields [fields]="metadataFields(filterItem)" [filters]="metadataFilters(filterItem.id)"
+                              (chosen)="toggleMetadataValue(filterItem.id, $event.tag, $event.value)" />
                             @let matchCount = filteredGameEntries(filterItem).length;
                             @if (matchCount === 0) {
                               <p class="sheet-hint" role="status">Nessuna partita corrisponde ai filtri.</p>

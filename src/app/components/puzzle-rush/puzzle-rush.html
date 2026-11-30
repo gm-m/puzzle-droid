@@ -83,6 +83,34 @@
               </button>
             }
           </div>
+          @if (selectedCollection(); as collection) {
+            @let count = selectedFilters().length;
+            <button type="button" class="ui-btn subtle" aria-haspopup="dialog" (click)="filtersOpen.set(true)">
+              <app-icon name="filter"></app-icon>
+              Filtri della raccolta
+              @if (count) {
+                <span class="ui-chip">{{ count }} {{ count === 1 ? 'attivo' : 'attivi' }}</span>
+              }
+            </button>
+            @if (count && !filtersOpen()) {
+              <p class="rush-caption" role="status">
+                Puzzle inclusi · {{ filteredPuzzles().length }} di {{ collection.puzzles.length }}
+              </p>
+            }
+            <app-bottom-sheet [open]="filtersOpen()" [title]="'Filtri per ' + collection.name" (closed)="filtersOpen.set(false)">
+              @if (filtersOpen()) {
+                <app-metadata-filter-fields [fields]="filterFields()" [filters]="selectedFilters()"
+                  (chosen)="toggleFilter(collection.id, $event.tag, $event.value)" />
+                <p class="rush-caption" role="status">
+                  Puzzle inclusi · {{ filteredPuzzles().length }} di {{ collection.puzzles.length }}
+                </p>
+                @if (count) {
+                  <button type="button" class="ui-btn subtle" (click)="clearFilters(collection.id)">Azzera filtri avanzati</button>
+                }
+                <button type="button" class="ui-btn ink" (click)="filtersOpen.set(false)">Fine</button>
+              }
+            </app-bottom-sheet>
+          }
         </section>
 
         <section class="rush-group">
@@ -104,14 +132,14 @@
         </section>
 
         <div class="rush-cta">
-          <p class="rush-best">
+          <p class="rush-caption">
             @if (selectedBest(); as best) {
-              Record in questa modalità: <strong>{{ best.score }}</strong>
+              {{ selectedFilters().length ? 'Record con questi filtri' : 'Record in questa modalità' }}: <strong>{{ best.score }}</strong>
             } @else {
-              Nessun record ancora in questa modalità
+              {{ selectedFilters().length ? 'Nessun record con questi filtri' : 'Nessun record ancora in questa modalità' }}
             }
           </p>
-          <button type="button" class="ui-btn accent rush-start" (click)="start()">
+          <button type="button" class="ui-btn accent rush-start" [disabled]="!filteredPuzzles().length" (click)="start()">
             <app-icon name="play"></app-icon>
             Inizia
           </button>

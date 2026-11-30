@@ -1,3 +1,5 @@
+import type { MetadataFilters } from '../utils/metadata-filters';
+
 export type RushMode = 'blitz3' | 'blitz5' | 'survival';
 
 export interface RushModeConfig {
@@ -29,6 +31,7 @@ export interface RushBest {
 }
 
 export interface RushRunSummary {
+  filters?: MetadataFilters;
   collectionId: string;
   collectionName: string;
   mode: RushMode;

@@ -13,7 +13,7 @@ import { PuzzleRushReviewComponent } from './puzzle-rush-review';
 import { By } from '@angular/platform-browser';
 
 const PUZZLES_PGN = Array.from({ length: 4 }, (_, index) =>
-  [`[Event "Matto ${index + 1}"]`, '[FEN "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"]', '', '1. Ra8# 1-0'].join('\n'),
+  [`[Event "Matto ${index + 1}"]`, `[Difficulty "${index + 1}"]`, '[FEN "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"]', '', '1. Ra8# 1-0'].join('\n'),
 ).join('\n\n');
 
 describe('PuzzleRushComponent', () => {
@@ -112,6 +112,60 @@ describe('PuzzleRushComponent', () => {
     expect(component.phase()).toBe('finished');
     expect(component.summary()?.endReason).toBe('strikes');
     expect(component.summary()?.results.map((result) => result.expectedSan)).toEqual(['Ra8#', 'Ra8#', 'Ra8#']);
+  });
+
+  it('runs only puzzles matching the file’s selection and uses its record on replay', () => {
+    const root: HTMLElement = fixture.nativeElement;
+    root.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!.click();
+    fixture.detectChanges();
+    const difficulty = root.querySelector<HTMLButtonElement>('button[aria-label="Difficulty, Tutti"]')!;
+    difficulty.click();
+    fixture.detectChanges();
+    const options = root.querySelectorAll<HTMLInputElement>('[aria-label="Valori di Difficulty"] input');
+    options[1].click();
+    fixture.detectChanges();
+    options[3].click();
+    fixture.detectChanges();
+    expect(root.querySelector('[role="dialog"] [role="status"]')?.textContent).toContain('2 di 4');
+    const done = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find(button => button.textContent?.trim() === 'Fine')!;
+    done.click();
+    fixture.detectChanges();
+
+    const collection = component.selectedCollection()!;
+    component.collections.set([collection, { ...collection, id: 'other' }]);
+    component.selectCollection('other');
+    expect(component.filteredPuzzles()).toHaveLength(4);
+    component.selectCollection('mates');
+    startRun();
+    for (let i = 0; i < 2; i++) {
+      component.onBoardMove({ from: 'a1', to: 'a8' });
+      vi.advanceTimersByTime(400);
+    }
+    expect(component.summary()?.endReason).toBe('exhausted');
+    expect(component.summary()?.results.map(entry => entry.gameIndex).sort()).toEqual([1, 3]);
+    expect(component.selectedBest()?.score).toBe(2);
+    expect(records.best('mates', 'blitz3')).toBeNull();
+    component.start();
+    component.stop();
+    expect(component.summary()?.previousBest?.score).toBe(2);
+  });
+
+  it('blocks an empty selection and restores the pool when filters are cleared', () => {
+    component.toggleFilter('mates', 'Difficulty', '1');
+    component.toggleFilter('mates', 'Event', 'Matto 2');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.rush-start').disabled).toBe(true);
+    component.start();
+    expect(component.phase()).toBe('setup');
+    expect(records.history()).toEqual([]);
+    component.filtersOpen.set(true);
+    fixture.detectChanges();
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="dialog"] button');
+    Array.from(buttons).find(button => button.textContent?.trim() === 'Azzera filtri avanzati')!.click();
+    fixture.detectChanges();
+    expect(component.filteredPuzzles()).toHaveLength(4);
+    expect(fixture.nativeElement.querySelector('.rush-start').disabled).toBe(false);
   });
 
   it('should retry and reveal a missed puzzle without changing the results, then hand it off to Analysis', () => {

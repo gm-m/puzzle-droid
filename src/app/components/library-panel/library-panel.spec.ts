@@ -409,7 +409,7 @@ describe('LibraryPanelComponent', () => {
         expect(root.querySelector('.filter-count')).toBeNull();
         expect(root.querySelectorAll('.game-row')).toHaveLength(1);
         expect(root.querySelector<HTMLInputElement>('.games-toolbar input')!.value).toBe('rossi');
-        expect(component.metadataFilterValues('b', 'Difficulty')).toEqual(['2']);
+        expect(component.metadataFilters('b')).toEqual([['Difficulty', ['2']]]);
       };
       toggleChoice('White', 'Rossi');
       toggleChoice('Difficulty', '12');

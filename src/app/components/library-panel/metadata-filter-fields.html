@@ -1,0 +1,22 @@
+<div class="sheet-fields">
+  @for (field of fields(); track field.tag) {
+    @let selected = selectedByTag().get(field.tag) ?? [];
+    @if (field.tag === 'Result' && field.options.length <= 100) {
+      <fieldset>
+        <legend>{{ field.tag }}</legend>
+        <div class="chip-row">
+          @for (value of field.options; track value) {
+            <button type="button" class="ui-pill" [class.active]="selected.includes(value)"
+              [attr.aria-pressed]="selected.includes(value)"
+              (click)="chosen.emit({ tag: field.tag, value })">{{ value }}</button>
+          }
+        </div>
+      </fieldset>
+    } @else {
+      <app-searchable-metadata-filter [tag]="field.tag" [options]="field.options" [selected]="selected"
+        (chosen)="chosen.emit({ tag: field.tag, value: $event })" />
+    }
+  } @empty {
+    <p>Nessun tag PGN disponibile per questa raccolta.</p>
+  }
+</div>

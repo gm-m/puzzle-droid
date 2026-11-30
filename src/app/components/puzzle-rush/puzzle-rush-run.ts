@@ -5,6 +5,7 @@ import type { RushPuzzleResult } from '../../models/puzzle-rush.models';
 import { STARTING_FEN } from '../../utils/pgn-parser';
 
 export interface RushPuzzle {
+  headers?: PgnLibraryGame['headers'];
   gameIndex: number;
   title: string;
   initialFen: string;
@@ -39,6 +40,7 @@ export function buildRushPuzzles(games: PgnLibraryGame[]): RushPuzzle[] {
       ? [
           {
             gameIndex,
+            headers: game.headers,
             title: game.event?.trim() || `Puzzle ${gameIndex + 1}`,
             initialFen: game.initialFen,
             plyCount: game.plyCount ?? 1,
