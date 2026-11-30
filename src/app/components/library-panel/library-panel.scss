@@ -809,6 +809,9 @@
 }
 
 .game-filter-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
   margin: 0;
   padding: 24px;
   border: 1.5px dashed var(--border-strong);
@@ -901,30 +904,9 @@
   legend {
     margin-bottom: 4px;
     padding: 0;
-  }
-
-  label, legend {
     font-size: 13px;
     font-weight: 500;
     color: var(--ink-2);
-  }
-
-  label {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    overflow-wrap: anywhere;
-    gap: 4px;
-  }
-
-  select {
-    min-width: 0;
-    min-height: 44px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 8px 12px;
-    background: var(--bg);
-    color: var(--ink);
-    font: inherit;
   }
 }
 

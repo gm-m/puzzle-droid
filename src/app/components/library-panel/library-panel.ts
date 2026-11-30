@@ -501,16 +501,22 @@ export class LibraryPanelComponent {
     return this.metadataFiltersByItem.get(itemId)?.get(tag) ?? [];
   }
 
-  setMetadataFilter(itemId: string, tag: string, value: string, toggle = false): void {
+  toggleMetadataValue(itemId: string, tag: string, value: string): void {
     const filters = this.metadataFiltersByItem.get(itemId) ?? new Map<string, string[]>();
-    const selected = new Set(toggle ? filters.get(tag) : []);
-    if (toggle && selected.has(value)) selected.delete(value);
-    else if (value) selected.add(value);
+    const selected = new Set(filters.get(tag));
+    if (!value) selected.clear();
+    else if (selected.has(value)) selected.delete(value);
+    else selected.add(value);
     if (selected.size) filters.set(tag, [...selected]);
     else filters.delete(tag);
     this.metadataFiltersByItem.set(itemId, filters);
     this.onFiltersChanged(itemId);
-    if (toggle) this.haptics.tap();
+    this.haptics.tap();
+  }
+
+  clearAdvancedFilters(itemId: string): void {
+    this.metadataFiltersByItem.delete(itemId);
+    this.onFiltersChanged(itemId);
   }
 
   onOpenBookmark(bookmarkId: string): void {

@@ -1,15 +1,20 @@
 <span>{{ tag() }}</span>
-<button #trigger type="button" class="trigger" [attr.aria-label]="tag() + ', ' + (selected() || 'Tutti')"
+<button type="button" class="trigger" [attr.aria-label]="tag() + ', ' + summary()"
   [attr.aria-expanded]="expanded()" (click)="toggle()">
-  {{ selected() || 'Tutti' }}
+  {{ summary() }}
 </button>
 @if (expanded()) {
-  <input #searchBox type="search" placeholder="Cerca un valore" [attr.aria-label]="'Cerca tra i valori di ' + tag()"
-    [value]="query()" (input)="search(searchBox.value)" />
+  @if (searchable()) {
+    <input #searchBox type="search" placeholder="Cerca un valore" [attr.aria-label]="'Cerca tra i valori di ' + tag()"
+      [value]="query()" (input)="search(searchBox.value)" />
+  }
   <div class="options" role="group" [attr.aria-label]="'Valori di ' + tag()">
-    <button type="button" [attr.aria-pressed]="!selected()" (click)="choose('', trigger)">Tutti</button>
+    <button type="button" [attr.aria-pressed]="selected().length === 0" (click)="chosen.emit('')">Tutti</button>
     @for (value of visible(); track value) {
-      <button type="button" [attr.aria-pressed]="selected() === value" (click)="choose(value, trigger)">{{ value }}</button>
+      <label>
+        <input type="checkbox" [checked]="selected().includes(value)" (change)="chosen.emit(value)" />
+        {{ value }}
+      </label>
     } @empty {
       <p role="status">Nessun valore corrispondente.</p>
     }
