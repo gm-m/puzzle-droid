@@ -169,23 +169,6 @@
   font-weight: 700;
 }
 
-.fen-controls {
-  label {
-    display: grid;
-    gap: 0.35rem;
-    font-weight: 600;
-  }
-
-  textarea {
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    padding: 0.55rem 0.65rem;
-    font: inherit;
-    resize: vertical;
-    min-height: 96px;
-  }
-}
-
 .library-game-context {
   width: 100%;
   max-width: 100%;
@@ -615,102 +598,6 @@
   font-family: 'Courier New', Courier, monospace;
 }
 
-.engine-settings {
-  display: grid;
-  gap: var(--space-4);
-  color: var(--text-primary);
-
-  .stats {
-    padding: var(--space-3);
-    border-radius: 14px;
-    background: var(--bg);
-    font-size: var(--font-sm);
-  }
-}
-
-.stats,
-.engine-config,
-.fen-controls {
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.fen-controls {
-  display: grid;
-  gap: var(--space-2);
-
-  input,
-  textarea {
-    width: 100%;
-    border: 1px solid var(--border-color);
-    background: var(--surface-2);
-    color: var(--text-primary);
-  }
-}
-
-.fen-feedback {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--font-sm);
-  font-weight: 600;
-}
-
-.stats {
-  display: grid;
-  gap: 0.5rem;
-
-  p {
-    margin: 0;
-  }
-}
-
-.fen {
-  word-break: break-all;
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 0.9rem;
-}
-
-.engine-config {
-  display: grid;
-  gap: 0.75rem;
-
-  label {
-    display: grid;
-    gap: 0.35rem;
-    font-weight: 600;
-  }
-
-  input {
-    min-height: var(--control-height);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    padding: var(--space-2) var(--space-3);
-    background: var(--surface-2);
-    color: var(--text-primary);
-  }
-}
-
-.actions {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-
-  button {
-    flex: 1 1 10rem;
-    min-width: min(100%, 10rem);
-    text-align: center;
-    justify-content: center;
-  }
-
-  /* Make sure icons are clearly visible */
-  .surrender, .toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-}
-
 button {
   min-height: var(--control-height);
   border: 0;
@@ -739,6 +626,212 @@ button {
     opacity: 0.48;
     cursor: not-allowed;
     box-shadow: none;
+  }
+}
+
+.engine-sheet {
+  --sheet-max-width: 560px;
+}
+
+.engine-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+
+  label {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--text-primary);
+    font-size: var(--font-sm);
+    font-weight: 650;
+  }
+
+  input,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-primary);
+    font: 400 1rem var(--font-mono);
+  }
+
+  textarea {
+    resize: vertical;
+  }
+}
+
+.engine-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+
+  dt {
+    color: var(--text-secondary);
+    font-size: var(--font-xs);
+    font-weight: 650;
+  }
+
+  dd {
+    margin: var(--space-1) 0 0;
+    font: 700 1rem var(--font-mono);
+  }
+
+  .engine-settings-status {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    font: 650 var(--font-sm) var(--font-body);
+
+    &::before {
+      content: '';
+      flex: 0 0 0.45rem;
+      height: 0.45rem;
+      border-radius: var(--radius-full);
+      background: var(--success);
+    }
+
+    &.analyzing::before {
+      background: var(--warning);
+    }
+  }
+}
+
+.engine-config,
+.engine-position {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.engine-config {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+
+  legend {
+    padding: 0 var(--space-1);
+    font-weight: 700;
+  }
+
+  label {
+    grid-template-rows: 1fr auto;
+  }
+}
+
+.engine-position,
+.position-form,
+.current-fen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.engine-position {
+  gap: var(--space-3);
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+.current-fen {
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-size: var(--font-xs);
+
+  span {
+    font-weight: 650;
+  }
+
+  code {
+    color: var(--text-primary);
+    font: inherit;
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+}
+
+.position-form {
+  button {
+    justify-self: end;
+  }
+
+  + .position-form {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-color);
+  }
+}
+
+@media (min-width: 560px) {
+  .fen-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+
+    .position-feedback {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.position-help,
+.position-feedback {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+}
+
+.position-feedback {
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--primary);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.engine-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+}
+
+.engine-settings button,
+.engine-actions button {
+  min-height: 44px;
+}
+
+.engine-secondary-action {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--surface-3);
   }
 }
 

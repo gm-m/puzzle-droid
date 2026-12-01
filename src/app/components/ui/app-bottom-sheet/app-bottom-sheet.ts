@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnChanges, SimpleChanges, ViewChild, input, output } from '@angular/core';
+import { AppIconComponent } from '../app-icon/app-icon';
 
 @Component({
   selector: 'app-bottom-sheet',
   standalone: true,
+  imports: [AppIconComponent],
   templateUrl: './app-bottom-sheet.html',
   styleUrl: './app-bottom-sheet.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -12,6 +14,7 @@ export class AppBottomSheetComponent implements OnChanges {
 
   readonly open = input(false);
   readonly title = input('');
+  readonly showCloseButton = input(false);
   readonly closed = output<void>();
   readonly titleId = `app-sheet-title-${AppBottomSheetComponent.nextId++}`;
 
@@ -46,13 +49,14 @@ export class AppBottomSheetComponent implements OnChanges {
     }
     if (event.key !== 'Tab' || !this.sheet) return;
 
+    const sheet = this.sheet.nativeElement;
     const focusable = Array.from(
-      this.sheet.nativeElement.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      sheet.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
     );
     const first = focusable[0];
     const last = focusable.at(-1);
     if (!first || !last) return;
-    if (event.shiftKey && document.activeElement === first) {
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === sheet)) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {

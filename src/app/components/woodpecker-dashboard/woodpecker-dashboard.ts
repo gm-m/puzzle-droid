@@ -57,6 +57,9 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
     month: 'short',
     timeZone: 'UTC',
   });
+  private readonly durationSecondsFormatter = new Intl.NumberFormat('it-IT', {
+    maximumFractionDigits: 1,
+  });
 
   private routeSub: Subscription | null = null;
 
@@ -163,6 +166,19 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
   formatDeltaSeconds(deltaMs: number): string {
     const seconds = deltaMs / 1000;
     return `${seconds > 0 ? '+' : ''}${seconds.toFixed(1)}s`;
+  }
+
+  formatDuration(durationMs: number): string {
+    const tenths = Math.round(durationMs / 100);
+    const hours = Math.floor(tenths / 36_000);
+    const minutes = Math.floor(tenths / 600) % 60;
+    const seconds = this.durationSecondsFormatter.format((tenths % 600) / 10);
+
+    if (hours > 0) {
+      return `${hours}h ${minutes}m ${seconds}s`;
+    }
+
+    return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
   }
 
   formatDueDate(value: number): string {

@@ -1,10 +1,18 @@
 @if (open()) {
   <div class="sheet-backdrop" (click)="requestClose()">
-    <section #sheet class="sheet" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId"
+    <section #sheet class="sheet" [class.sheet-with-close]="showCloseButton()" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId"
       tabindex="-1" (keydown)="onKeydown($event)" (click)="$event.stopPropagation()">
       <div class="sheet-handle" aria-hidden="true"></div>
-      <h2 [id]="titleId" class="ui-display">{{ title() }}</h2>
+      <header class="sheet-header">
+        <h2 [id]="titleId" class="ui-display">{{ title() }}</h2>
+        @if (showCloseButton()) {
+          <button type="button" class="sheet-close" aria-label="Chiudi finestra" (click)="requestClose()">
+            <app-icon name="close"></app-icon>
+          </button>
+        }
+      </header>
       <div class="sheet-content"><ng-content></ng-content></div>
+      <footer class="sheet-footer"><ng-content select="[sheet-footer]"></ng-content></footer>
     </section>
   </div>
 }

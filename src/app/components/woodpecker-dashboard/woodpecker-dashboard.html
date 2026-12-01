@@ -62,6 +62,10 @@
             </li>
           }
         </ul>
+        <dl class="error-history">
+          <dt>Puzzle sbagliati almeno una volta <small>Tutti i cicli del PGN</small></dt>
+          <dd>{{ vm.distinctWrongPuzzleCount }}</dd>
+        </dl>
       </section>
       <section class="trend ui-card">
         @let points = trend();
@@ -165,7 +169,7 @@
                 <div class="timeline-summary-grid">
                   <p>{{ cycle.solvedCount }}/{{ cycle.gameCount }} · {{ cycle.progressPercent }}%</p>
                   <p>Acc {{ cycle.accuracyPercent }}% · Err {{ cycle.wrongAttempts }} · Skip {{ cycle.skippedAttempts }}</p>
-                  <p>Tot {{ cycle.totalSolveTimeMs / 1000 | number: '1.0-1' }}s · Media {{ cycle.averageSolveTimeMs / 1000 | number: '1.0-1' }}s</p>
+                  <p>Tot {{ formatDuration(cycle.totalSolveTimeMs) }} · Media {{ formatDuration(cycle.averageSolveTimeMs) }}</p>
                 </div>
                 @if (cycle.deltaFromPrevious; as delta) {
                   <div class="cycle-delta-row">

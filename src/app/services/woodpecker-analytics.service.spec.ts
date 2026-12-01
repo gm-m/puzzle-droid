@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import type { WoodpeckerPuzzleStats, WoodpeckerSession } from '../models/woodpecker.models';
 import { WoodpeckerAnalyticsService } from './woodpecker-analytics.service';
@@ -30,6 +31,10 @@ describe('WoodpeckerAnalyticsService', () => {
     service = TestBed.inject(WoodpeckerAnalyticsService);
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('should return the current-cycle status of every puzzle', () => {
     const session: WoodpeckerSession = {
       cycle: 1,
@@ -48,5 +53,46 @@ describe('WoodpeckerAnalyticsService', () => {
 
     expect(service.getPuzzleStatuses(session)).toEqual(['solved', 'slow', 'failed', 'unseen']);
     expect(service.getPuzzleStatuses(null)).toEqual([]);
+  });
+
+  it('counts each puzzle with an error once across cycles, including puzzles resolved later', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    const storedSession: WoodpeckerSession = {
+      cycle: 2,
+      targetDays: 14,
+      cycleStartedAt: 1_000,
+      solvedIndexes: [0, 3],
+      completed: false,
+      gameCount: 4,
+      failedQueue: [2],
+      puzzleStatsByIndex: {
+        '0': stats({ lastOutcome: 'solved', correctAttempts: 1, wrongAttempts: 2 }),
+        '2': stats({ lastOutcome: 'failed', skippedAttempts: 1 }),
+        '3': stats({ lastOutcome: 'solved', correctAttempts: 1, wrongAttempts: 1 }),
+      },
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(JSON.stringify({ 'test-pgn': storedSession }));
+
+    const attempt = {
+      pgnId: 'test-pgn',
+      pgnName: 'Test.pgn',
+      puzzleIndex: 0,
+      correct: false,
+      skipped: false,
+      elapsedMs: 1_000,
+      cycle: 1,
+      targetDays: 28,
+      theme: 'Manovra',
+      session: null,
+    } as const;
+    service.recordAttempt(attempt);
+    service.recordAttempt({ ...attempt, cycle: 2 });
+    service.recordAttempt({ ...attempt, cycle: 2, correct: true });
+    service.recordAttempt({ ...attempt, puzzleIndex: 1 });
+    service.recordAttempt({ ...attempt, puzzleIndex: 2, skipped: true });
+    service.recordAttempt({ ...attempt, pgnId: 'other-pgn' });
+
+    expect(service.getDashboardData('test-pgn')?.distinctWrongPuzzleCount).toBe(3);
+    expect(service.getDashboardData('other-pgn')?.distinctWrongPuzzleCount).toBe(1);
   });
 });
