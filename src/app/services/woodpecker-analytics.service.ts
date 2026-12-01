@@ -128,6 +128,12 @@ export class WoodpeckerAnalyticsService {
     const currentCyclePuzzles = this.buildCurrentCyclePuzzles(session);
     const failedPuzzles = this.buildCurrentCycleFailedPuzzles(currentCyclePuzzles);
     const currentCycleStatusCounts = this.countStatuses(currentCyclePuzzles);
+    const wrongPuzzleIndexes = new Set<number>();
+    for (const puzzle of [...Object.values(entry.puzzlePerformance ?? {}), ...currentCyclePuzzles]) {
+      if (puzzle.wrongAttempts > 0) {
+        wrongPuzzleIndexes.add(puzzle.puzzleIndex);
+      }
+    }
     const hardSetQueue = this.buildHardSetQueue(session, currentCyclePuzzles);
     const resumePuzzleIndex = this.computeResumePuzzleIndex(entry, session);
     const hasResumeSession = Boolean(session && !session.completed && session.gameCount > 0 && resumePuzzleIndex !== null);
@@ -146,6 +152,7 @@ export class WoodpeckerAnalyticsService {
       hardSetQueue,
       currentCyclePuzzles,
       currentCycleStatusCounts,
+      distinctWrongPuzzleCount: wrongPuzzleIndexes.size,
       hasResumeSession,
       resumePuzzleIndex,
       pgnImprovement: this.buildImprovement(entry.attempts),

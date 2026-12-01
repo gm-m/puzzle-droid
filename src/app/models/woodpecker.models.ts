@@ -175,6 +175,7 @@ export interface WoodpeckerDashboardData {
   hardSetQueue: HardSetPuzzleSummary[];
   currentCyclePuzzles: WoodpeckerPuzzleStatusSummary[];
   currentCycleStatusCounts: WoodpeckerStatusCounts;
+  distinctWrongPuzzleCount: number;
   hasResumeSession: boolean;
   resumePuzzleIndex: number | null;
   pgnImprovement: ImprovementPoint[];

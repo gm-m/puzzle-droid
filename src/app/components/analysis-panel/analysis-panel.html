@@ -93,57 +93,84 @@
               </ol>
             }
           </section>
-          <app-bottom-sheet [open]="isEngineSettingsOpen" title="Impostazioni engine" (closed)="closeEngineSettings()">
-            <section [id]="instanceId + '-engine-settings'" class="engine-settings">
-              <div class="stats">
-                <p><strong>Mossa migliore:</strong> {{ bestMove }}</p>
-                <p><strong>Valutazione:</strong> {{ evalLabel }}</p>
-                <p aria-live="polite"><strong>Stato:</strong> {{ isAnalyzing ? 'Analisi in corso…' : 'Pronto' }}</p>
-                <p class="fen"><strong>FEN:</strong> {{ fen }}</p>
-              </div>
-              <div class="engine-config">
+          <app-bottom-sheet
+            class="engine-sheet"
+            [open]="isEngineSettingsOpen"
+            title="Impostazioni engine"
+            [showCloseButton]="true"
+            (closed)="closeEngineSettings()"
+          >
+            <div [id]="instanceId + '-engine-settings'" class="engine-settings">
+              <dl class="engine-stats">
+                <div>
+                  <dt>Mossa migliore</dt>
+                  <dd>{{ bestMove }}</dd>
+                </div>
+                <div>
+                  <dt>Valutazione</dt>
+                  <dd>{{ evalLabel }}</dd>
+                </div>
+                <div>
+                  <dt>Stato</dt>
+                  <dd class="engine-settings-status" [class.analyzing]="isAnalyzing" aria-live="polite">
+                    {{ isAnalyzing ? 'Analisi in corso' : 'Pronto' }}
+                  </dd>
+                </div>
+              </dl>
+
+              <fieldset class="engine-config">
+                <legend>Parametri di analisi</legend>
                 <label>
-                  Profondità
-                  <input type="number" min="1" max="30" [value]="depth" (input)="onDepthInput($event)" />
+                  <span>Profondità</span>
+                  <input type="number" inputmode="numeric" min="1" max="30" [value]="depth" (input)="onDepthInput($event)" />
                 </label>
                 <label>
-                  Varianti multiple
-                  <input type="number" min="1" max="5" [value]="multiPv" (input)="onMultiPvInput($event)" />
+                  <span>Varianti</span>
+                  <input type="number" inputmode="numeric" min="1" max="5" [value]="multiPv" (input)="onMultiPvInput($event)" />
                 </label>
                 <label>
-                  Livello di gioco
-                  <input type="number" min="0" max="20" [value]="skillLevel" (input)="onSkillLevelInput($event)" />
+                  <span>Livello di gioco</span>
+                  <input type="number" inputmode="numeric" min="0" max="20" [value]="skillLevel" (input)="onSkillLevelInput($event)" />
                 </label>
-              </div>
-              <form class="fen-controls" (submit)="onFenSubmit($event, fenInput.value)">
-                <label>
-                  Posizione iniziale (FEN)
-                  <input #fenInput type="text" [placeholder]="fenInputValue || 'Inserisci FEN'" />
-                </label>
-                <button type="submit">Applica FEN</button>
-                @if (fenFeedback) {
-                  <p class="fen-feedback" role="status" aria-live="polite">{{ fenFeedback }}</p>
-                }
-              </form>
-              <form class="fen-controls" (submit)="onPgnSubmit($event, pgnInput.value)">
-                <label>
-                  Carica posizione da PGN
-                  <textarea
-                    #pgnInput
-                    rows="4"
-                    placeholder="Incolla una partita PGN: verrà caricata la posizione finale"
-                  ></textarea>
-                </label>
-                <button type="submit">Applica PGN</button>
-                @if (pgnFeedback) {
-                  <p class="fen-feedback" role="status" aria-live="polite">{{ pgnFeedback }}</p>
-                }
-              </form>
-              <div class="actions">
-                <button type="button" (click)="analyze.emit()">Analizza</button>
-                <button type="button" (click)="reset.emit()">Reimposta</button>
-              </div>
-            </section>
+              </fieldset>
+
+              <section class="engine-position" [attr.aria-labelledby]="instanceId + '-engine-position'">
+                <h3 [id]="instanceId + '-engine-position'">Posizione sulla scacchiera</h3>
+                <div class="current-fen">
+                  <span>FEN attuale</span>
+                  <code>{{ fen }}</code>
+                </div>
+                <form class="position-form fen-form" (submit)="onFenSubmit($event, fenInput.value)">
+                  <label>
+                    Posizione iniziale (FEN)
+                    <input #fenInput type="text" placeholder="Incolla un FEN" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                  </label>
+                  <button type="submit" class="engine-secondary-action">Applica FEN</button>
+                  @if (fenFeedback) {
+                    <p class="position-feedback" role="status">{{ fenFeedback }}</p>
+                  }
+                </form>
+                <form class="position-form" (submit)="onPgnSubmit($event, pgnInput.value)">
+                  <label>
+                    Carica posizione da PGN
+                    <textarea #pgnInput rows="3" placeholder="Incolla una partita PGN" spellcheck="false"
+                      [attr.aria-describedby]="instanceId + '-engine-pgn-help'"></textarea>
+                  </label>
+                  <p class="position-help" [id]="instanceId + '-engine-pgn-help'">Verrà caricata la posizione finale della partita.</p>
+                  <button type="submit" class="engine-secondary-action">Applica PGN</button>
+                  @if (pgnFeedback) {
+                    <p class="position-feedback" role="status">{{ pgnFeedback }}</p>
+                  }
+                </form>
+              </section>
+            </div>
+            <div sheet-footer class="engine-actions">
+              <button type="button" class="engine-secondary-action" (click)="reset.emit()">Reimposta scacchiera</button>
+              <button type="button" (click)="analyze.emit()">
+                <app-icon name="play"></app-icon>
+                Analizza
+              </button>
+            </div>
           </app-bottom-sheet>
         } @else {
           <section class="puzzle-status">

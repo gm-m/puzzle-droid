@@ -80,11 +80,13 @@ describe('AnalysisPanelComponent', () => {
     expect(compiled.querySelector('.quick-menu')).toBeNull();
   });
 
-  it('should open the engine settings in a bottom sheet and close it with Escape', async () => {
+  it('should keep focus in the engine settings and restore it when the sheet closes', async () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.engine-settings')).toBeNull();
 
-    compiled.querySelector<HTMLButtonElement>('.engine-cog')?.click();
+    const trigger = compiled.querySelector<HTMLButtonElement>('.engine-cog')!;
+    trigger.focus();
+    trigger.click();
     await fixture.whenStable();
     await nextTask();
 
@@ -92,10 +94,26 @@ describe('AnalysisPanelComponent', () => {
     expect(sheet?.querySelector('.engine-settings')).not.toBeNull();
     expect(document.activeElement).toBe(sheet!);
 
+    const analyze = sheet?.querySelector<HTMLButtonElement>('.engine-actions button:last-child');
+    sheet?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(analyze);
+
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await fixture.whenStable();
+    await nextTask();
 
     expect(compiled.querySelector('.engine-settings')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    trigger.click();
+    await fixture.whenStable();
+    await nextTask();
+    compiled.querySelector<HTMLButtonElement>('app-bottom-sheet .sheet-close')?.click();
+    await fixture.whenStable();
+    await nextTask();
+
+    expect(compiled.querySelector('.engine-settings')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('should keep keyboard focus inside the bookmark dialog', async () => {
