@@ -12,6 +12,7 @@ import { SettingsService } from '../../services/settings.service';
 import { StockfishService } from '../../services/stockfish.service';
 import { WoodpeckerAnalyticsService } from '../../services/woodpecker-analytics.service';
 import { LibraryStorageService } from '../../services/library-storage.service';
+import { NormalPuzzleProgressService, NORMAL_PROGRESS_STORAGE_KEY } from '../../services/normal-puzzle-progress.service';
 import { ShellLayoutService } from '../../services/shell-layout.service';
 
 describe('ChessWorkspaceComponent', () => {
@@ -242,6 +243,47 @@ describe('ChessWorkspaceComponent', () => {
 
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
+
+    it('saves an interrupted normal puzzle and counts only unassisted solves across track changes', () => {
+      vi.mocked(Storage.prototype.getItem).mockRestore();
+      vi.mocked(Storage.prototype.setItem).mockRestore();
+      localStorage.removeItem(NORMAL_PROGRESS_STORAGE_KEY);
+      const progress = TestBed.inject(NormalPuzzleProgressService);
+      const selection = buildSelection({ fullUciHistory: ['e2e4', 'e7e5', 'g1f3'] });
+      const games = ['first', 'second', 'third'].map(id => ({
+        id, initialFen: selection.initialFen, uciMoves: selection.fullUciHistory, positions: [],
+      }));
+      component.libraryItems.set([{ id: selection.itemId, name: 'Test', pgn: '', mode: 'puzzle', games }]);
+      const play = (gameId: string, woodpeckerEnabled = false) =>
+        component.onLibraryGameSelected({ ...selection, gameId, woodpeckerEnabled });
+      const solve = () => {
+        component.onBoardMove({ from: 'e2', to: 'e4' });
+        vi.advanceTimersByTime(700);
+        component.onBoardMove({ from: 'g1', to: 'f3' });
+      };
+
+      play('third');
+      component.onBoardMove({ from: 'e2', to: 'e4' });
+      vi.advanceTimersByTime(700);
+      play('second', true);
+      solve();
+      expect(progress.get(selection.itemId)?.resumeGameId).toBe('third');
+      expect(progress.get(selection.itemId)?.solved.size).toBe(0);
+
+      play('third');
+      expect(component.moveCursor()).toBe(0);
+      component.onPuzzleHint();
+      solve();
+      expect(progress.get(selection.itemId)?.solved.size).toBe(0);
+
+      play('third');
+      solve();
+      expect(progress.get(selection.itemId)?.resumeGameId).toBe('first');
+      expect([...progress.get(selection.itemId)!.solved]).toEqual(['third']);
+      expect(component.libraryWoodpeckerSessionInfoByItemId()[selection.itemId].solvedCount).toBe(1);
+      expect(recordAttempt).toHaveBeenCalledTimes(1);
+      localStorage.removeItem(NORMAL_PROGRESS_STORAGE_KEY);
+    });
 
     it('should orient view mode by the starting turn and keep that orientation through moves', () => {
       component.onLibraryGameSelected(buildSelection({
