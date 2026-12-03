@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { validateFen } from 'chess.js';
 import type { LibraryMode, PgnLibraryGame, PgnLibraryItem, PgnLibraryPosition, PuzzleBatchConfig, PuzzlePlayerColor } from '../../models/library.models';
 import type { WoodpeckerPuzzleCycleStatus } from '../../models/woodpecker.models';
 import type { PositionBookmark } from '../analysis-panel/analysis-panel';
@@ -149,6 +150,7 @@ export class LibraryPanelComponent {
   @Input() famousTacticsItems: PgnLibraryItem[] = [];
   @Input() openedItemId: string | null = null;
   @Input() positionBookmarks: PositionBookmark[] = [];
+  @Input() currentFen = '';
   @Input() woodpeckerSessionInfoByItemId: Record<string, LibraryWoodpeckerSessionInfo> = {};
   @Input() isLoading = false;
   @Input() isUploadInProgress = false;
@@ -164,6 +166,7 @@ export class LibraryPanelComponent {
   @Output() readonly openRequested = new EventEmitter<string>();
   @Output() readonly closeRequested = new EventEmitter<void>();
   @Output() readonly resumeRequested = new EventEmitter<LibraryResumeRequest>();
+  @Output() readonly positionBookmarkCreated = new EventEmitter<{ title: string; note: string; fen: string }>();
   @Output() readonly positionBookmarkSelected = new EventEmitter<string>();
   @Output() readonly positionBookmarkUpdated = new EventEmitter<{ id: string; title: string; note: string }>();
   @Output() readonly positionBookmarkDeleted = new EventEmitter<string>();
@@ -180,6 +183,8 @@ export class LibraryPanelComponent {
   readonly sheetItem = signal<PgnLibraryItem | null>(null);
   woodpeckerSessionPendingDelete: PgnLibraryItem | null = null;
   editingBookmarkId: string | null = null;
+  isBookmarkCreateOpen = false;
+  bookmarkCreateError = '';
   bookmarkPendingDeleteId: string | null = null;
   bookmarkSearch = '';
   bookmarkSort: BookmarkSortOption = 'newest';
@@ -492,6 +497,30 @@ export class LibraryPanelComponent {
   clearAdvancedFilters(itemId: string): void {
     this.metadataFiltersByItem.delete(itemId);
     this.onFiltersChanged(itemId);
+  }
+
+  closeBookmarkCreate(): void {
+    this.isBookmarkCreateOpen = false;
+    this.bookmarkCreateError = '';
+  }
+
+  createBookmark(titleInput: HTMLInputElement, fenInput: HTMLInputElement, noteInput: HTMLTextAreaElement): void {
+    const title = titleInput.value.trim();
+    const fen = fenInput.value.trim();
+    if (!title) {
+      this.bookmarkCreateError = 'Inserisci un titolo per il bookmark.';
+      titleInput.focus();
+      return;
+    }
+    if (!validateFen(fen).ok) {
+      this.bookmarkCreateError = 'Inserisci una FEN valida.';
+      fenInput.focus();
+      return;
+    }
+
+    this.positionBookmarkCreated.emit({ title, fen, note: noteInput.value.trim() });
+    this.bookmarkSearch = '';
+    this.closeBookmarkCreate();
   }
 
   onOpenBookmark(bookmarkId: string): void {

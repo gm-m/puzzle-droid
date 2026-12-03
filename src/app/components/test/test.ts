@@ -18,6 +18,7 @@ import {
   type LibraryWoodpeckerTargetDaysChange,
 } from '../library-panel/library-panel';
 import { SettingsPanelComponent } from '../settings-panel/settings-panel';
+import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { AppToastComponent } from '../ui/app-toast/app-toast';
 import { SettingsService } from '../../services/settings.service';
@@ -43,7 +44,7 @@ type AppView = 'analysis' | 'library' | 'settings';
 
 @Component({
   selector: 'app-chess-workspace',
-  imports: [ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppIconComponent, AppToastComponent],
+  imports: [ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppDialogComponent, AppIconComponent, AppToastComponent],
   templateUrl: './test.html',
   styleUrl: './test.scss',
 })
@@ -119,7 +120,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly libraryUploadResults = signal<LibraryUploadResult[]>([]);
   readonly libraryOpenedItemId = signal<string | null>(null);
   readonly currentLibraryGameTitle = signal('');
+  readonly libraryGameDetails = signal<[string, string][] | null>(null);
   readonly isLibraryGamePickerOpen = signal(false);
+  readonly isWorkspaceOverlayOpen = computed(() => this.isLibraryGamePickerOpen() || this.libraryGameDetails() !== null);
   readonly libraryGameFilter = signal('');
   readonly woodpeckerSession = signal<WoodpeckerSession | null>(null);
   readonly positionBookmarks = signal<PositionBookmark[]>([]);
@@ -457,6 +460,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   @HostListener('window:keydown', ['$event'])
   onWindowKeyDown(event: KeyboardEvent): void {
+    if (this.libraryGameDetails() !== null) {
+      return;
+    }
+
     if (event.key === 'Escape' && !event.defaultPrevented) {
       if (this.isLibraryGamePickerOpen()) {
         event.preventDefault();
@@ -876,6 +883,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAutoPlaying.set(false);
     this.currentLibrarySelection = selection;
     this.currentLibraryGameTitle.set(selection.gameTitle);
+    this.libraryGameDetails.set(null);
     this.syncWoodpeckerSessionForSelection();
     this.closeLibraryGamePicker();
 
@@ -1009,7 +1017,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.analyzePosition();
   }
 
-  savePositionBookmark(payload: { title: string; note: string }): void {
+  savePositionBookmark(payload: { title: string; note: string; fen?: string }): void {
     const title = payload.title.trim();
     const note = payload.note.trim();
     if (!title) {
@@ -1017,12 +1025,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
+    const fen = payload.fen ?? this.currentFen();
+    const createdAt = Date.now();
     const bookmark: PositionBookmark = {
-      id: `${Date.now()}-${this.hashText(`${title}|${this.currentFen()}`)}`,
+      id: `${createdAt}-${this.hashText(`${title}|${fen}`)}`,
       title,
       note,
-      fen: this.currentFen(),
-      createdAt: Date.now(),
+      fen,
+      createdAt,
     };
 
     this.positionBookmarks.update((entries) => [bookmark, ...entries]);
@@ -1119,6 +1129,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAutoPlaying.set(false);
     this.currentLibrarySelection = null;
     this.currentLibraryGameTitle.set('');
+    this.libraryGameDetails.set(null);
     this.currentWoodpeckerSessionKey = null;
     this.woodpeckerSession.set(null);
     this.puzzleAttemptStartedAt = null;
@@ -1170,6 +1181,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAutoPlaying.set(false);
     this.currentLibrarySelection = null;
     this.currentLibraryGameTitle.set('');
+    this.libraryGameDetails.set(null);
     this.currentWoodpeckerSessionKey = null;
     this.woodpeckerSession.set(null);
     this.puzzleAttemptStartedAt = null;
@@ -1233,6 +1245,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAutoPlaying.set(false);
     this.currentLibrarySelection = null;
     this.currentLibraryGameTitle.set('');
+    this.libraryGameDetails.set(null);
     this.currentWoodpeckerSessionKey = null;
     this.woodpeckerSession.set(null);
     this.puzzleAttemptStartedAt = null;
@@ -3260,7 +3273,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private canHandleLibrarySwipe(): boolean {
-    return this.activeView() === 'analysis' && this.currentLibrarySelection !== null && !this.isLibraryGamePickerOpen();
+    return this.activeView() === 'analysis' && this.currentLibrarySelection !== null && !this.isWorkspaceOverlayOpen();
   }
 
   private syncOpenedLibraryItemFromQuery(rawItemId: string | null): void {
@@ -3315,10 +3328,19 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.resetBoard();
     }
     this.closeLibraryGamePicker(false);
+    if (view !== 'analysis') {
+      this.libraryGameDetails.set(null);
+    }
 
     if (view === 'analysis') {
       setTimeout(() => this.observeBoardSize());
     }
+  }
+
+  openLibraryGameDetails(): void {
+    const location = this.getCurrentLibraryGameLocation();
+    const game = location?.item.games[location.gameIndex];
+    this.libraryGameDetails.set(Object.entries(game?.headers ?? {}));
   }
 
   openLibraryGamePicker(): void {

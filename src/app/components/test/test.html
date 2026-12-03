@@ -1,15 +1,26 @@
 <main id="main-content" class="layout-shell" tabindex="-1" [class.puzzle-session]="activeView() === 'analysis' && isPuzzleMode()">
   @if (activeView() === 'analysis' && isPuzzleMode()) {
     <header class="app-topbar puzzle-topbar"
-      [attr.inert]="isLibraryGamePickerOpen() ? '' : null"
-      [attr.aria-hidden]="isLibraryGamePickerOpen() ? 'true' : null">
+      [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
+      [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null">
       <div class="puzzle-heading">
         <button type="button" class="ui-icon-btn" aria-label="Chiudi sessione puzzle" title="Chiudi sessione"
           (click)="closePuzzleSession()">
           <app-icon name="close"></app-icon>
         </button>
         <div class="puzzle-title">
-          <h1>{{ puzzleHeaderTitle() }}</h1>
+          <h1>
+            @if (currentLibraryGameTitle()) {
+              <button type="button" class="game-details-trigger" aria-haspopup="dialog"
+                [attr.aria-label]="puzzleHeaderTitle() + ' · Dettagli della partita'" title="Dettagli della partita"
+                (click)="openLibraryGameDetails()">
+                <span>{{ puzzleHeaderTitle() }}</span>
+                <app-icon name="info" aria-hidden="true"></app-icon>
+              </button>
+            } @else {
+              {{ puzzleHeaderTitle() }}
+            }
+          </h1>
           <p>
             <span class="puzzle-pgn" [title]="currentLibraryItemName()">{{ currentLibraryItemName() || currentLibraryGameTitle() }}</span>
             @if (woodpeckerSession(); as session) {
@@ -50,14 +61,23 @@
 
   @if (activeView() === 'analysis' && !isPuzzleMode()) {
     <header class="app-topbar"
-      [attr.inert]="isLibraryGamePickerOpen() ? '' : null"
-      [attr.aria-hidden]="isLibraryGamePickerOpen() ? 'true' : null">
+      [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
+      [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null">
       <div class="topbar-main">
         <div class="topbar-title-wrap">
           <p class="topbar-kicker">Vista</p>
           <h1>{{ currentViewTitle() }}</h1>
           <p class="topbar-context">
-            {{ isRushReview() ? 'Revisione Puzzle Rush' : currentLibraryGameTitle() || 'Scacchiera libera' }}
+            @if (currentLibraryGameTitle() && !isRushReview()) {
+              <button type="button" class="game-details-trigger" aria-haspopup="dialog"
+                [attr.aria-label]="currentLibraryGameTitle() + ' · Dettagli della partita'" title="Dettagli della partita"
+                (click)="openLibraryGameDetails()">
+                <span>{{ currentLibraryGameTitle() }}</span>
+                <app-icon name="info" aria-hidden="true"></app-icon>
+              </button>
+            } @else {
+              {{ isRushReview() ? 'Revisione Puzzle Rush' : 'Scacchiera libera' }}
+            }
           </p>
         </div>
       </div>
@@ -82,8 +102,8 @@
     </header>
   }
 
-  <div class="content-area" [attr.inert]="isLibraryGamePickerOpen() ? '' : null"
-    [attr.aria-hidden]="isLibraryGamePickerOpen() ? 'true' : null"
+  <div class="content-area" [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
+    [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null"
     (touchstart)="onContentTouchStart($event)" (touchend)="onContentTouchEnd($event)" (touchcancel)="onContentTouchCancel()">
     @if (activeView() === 'analysis') {
       <section class="poc-shell">
@@ -196,6 +216,7 @@
         [isLoading]="isLibraryLoading()"
         [openedItemId]="libraryOpenedItemId()"
         [positionBookmarks]="positionBookmarks()"
+        [currentFen]="currentFen()"
         [woodpeckerSessionInfoByItemId]="libraryWoodpeckerSessionInfoByItemId()"
         [isUploadInProgress]="isLibraryUploadInProgress()"
         [uploadResults]="libraryUploadResults()"
@@ -210,6 +231,7 @@
         (openRequested)="onLibraryOpenRequested($event)"
         (closeRequested)="onLibraryCloseRequested()"
         (resumeRequested)="onLibraryResumeRequested($event)"
+        (positionBookmarkCreated)="savePositionBookmark($event)"
         (positionBookmarkSelected)="loadPositionBookmark($event)"
         (positionBookmarkUpdated)="updatePositionBookmark($event)"
         (positionBookmarkDeleted)="deletePositionBookmark($event)"
@@ -281,6 +303,22 @@
       }
 
     </aside>
+
+    @let gameDetails = libraryGameDetails();
+    <app-dialog [open]="gameDetails !== null" title="Dettagli della partita" (closed)="libraryGameDetails.set(null)">
+      @if (gameDetails?.length) {
+        <dl class="game-details">
+          @for (header of gameDetails; track header[0]) {
+            <div>
+              <dt>{{ header[0] }}</dt>
+              <dd>{{ header[1] }}</dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <p class="game-details-empty">Il PGN non contiene header per questa partita.</p>
+      }
+    </app-dialog>
 
     @if (toastMessage()) {
       <app-toast [message]="toastMessage()" [tone]="toastTone()" (closed)="clearToast()"></app-toast>

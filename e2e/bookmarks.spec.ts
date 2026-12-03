@@ -24,6 +24,36 @@ async function goToBookmarksTab(page: Page) {
   await expect.poll(() => bookmarkTab.getAttribute('aria-pressed')).toBe('true');
 }
 
+test('can create a bookmark for a FEN directly from the empty bookmarks tab', async ({ page }) => {
+  const fen = '4k3/8/8/8/8/8/8/4K3 b - - 0 1';
+  await goToBookmarksTab(page);
+  await expect.poll(() => page.getByText('Nessun bookmark', { exact: true }).isVisible()).toBe(true);
+
+  await page.getByRole('button', { name: 'Nuovo bookmark' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nuovo bookmark' });
+  const fenInput = dialog.getByLabel('FEN della posizione');
+  await expect.poll(() => fenInput.inputValue()).toMatch(/ w KQkq - 0 1$/);
+  await dialog.getByLabel('Titolo').fill(bookmarkTitle);
+  await fenInput.fill('FEN errata');
+  await dialog.getByRole('button', { name: 'Salva bookmark' }).click();
+  await expect.poll(() => dialog.getByRole('alert').textContent()).toBe('Inserisci una FEN valida.');
+
+  await fenInput.fill(fen);
+  await dialog.getByLabel('Nota breve').fill(bookmarkNote);
+  await dialog.getByRole('button', { name: 'Salva bookmark' }).click();
+  await expect.poll(() => dialog.isVisible()).toBe(false);
+  const bookmark = page.locator('.bookmark-open').filter({ hasText: bookmarkTitle });
+  await expect.poll(() => bookmark.textContent()).toContain(fen);
+  await expect.poll(() => bookmark.textContent()).toContain(bookmarkNote);
+  expect(new URL(page.url()).pathname).toMatch(/\/library/);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Bookmark', exact: true }).click();
+  await bookmark.click();
+  await expect.poll(() => new URL(page.url()).pathname).toMatch(/\/analysis/);
+  await expect.poll(() => page.getByText(`Bookmark caricato: ${bookmarkTitle}`, { exact: true }).isVisible()).toBe(true);
+});
+
 test('can create a bookmark from analysis and reopen it from library', async ({ page }) => {
   await openAnalysisBookmarkModal(page);
 
