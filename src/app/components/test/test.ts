@@ -22,10 +22,12 @@ import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { AppToastComponent } from '../ui/app-toast/app-toast';
 import { SettingsService } from '../../services/settings.service';
+import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progress.service';
+import { LibraryPuzzleOptionsService } from '../../services/library-puzzle-options.service';
 import type { EngineLine, EngineScore, StockfishEvent } from '../../models/engine.models';
 import type { LibraryMode, PgnLibraryGame, PgnLibraryItem, PuzzleBatchConfig, PuzzlePlayerColor } from '../../models/library.models';
 import { FAMOUS_TACTICS_ASSETS, STARTING_FEN, famousTacticsItemId, formatAssetPgnName, pgnParser } from '../../utils/pgn-parser';
-import type { TacticalTheme, WoodpeckerPuzzleStats, WoodpeckerSession } from '../../models/woodpecker.models';
+import { validWoodpeckerCursor, type TacticalTheme, type WoodpeckerPuzzleStats, type WoodpeckerSession } from '../../models/woodpecker.models';
 
 import { WoodpeckerAnalyticsService } from '../../services/woodpecker-analytics.service';
 import { StockfishService } from '../../services/stockfish.service';
@@ -163,6 +165,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   } | null = null;
   private readonly pgnHashByItem = new WeakMap<PgnLibraryItem, string>();
   private readonly libraryStorage = inject(LibraryStorageService);
+  private readonly normalProgress = inject(NormalPuzzleProgressService);
+  private readonly puzzleOptions = inject(LibraryPuzzleOptionsService);
   private readonly shell = inject(ShellLayoutService);
   private readonly haptics = inject(HapticsService);
   private readonly rushReview = inject(PuzzleRushReviewService);
@@ -332,7 +336,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
-    const item = this.libraryItems().find((entry) => entry.id === pgnId);
+    const item = this.findLibraryItemById(pgnId);
     if (!item || item.games.length === 0) {
       this.fenFeedback.set('Impossibile riprendere: PGN non trovato in libreria.');
       return;
@@ -349,6 +353,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
+    this.puzzleOptions.update(item.id, { woodpecker: true });
     this.selectLibraryGame(item, targetGame, targetIndex, {
       mode: 'puzzle',
       woodpeckerEnabled: true,
@@ -688,6 +693,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   onLibraryItemRemoved(itemId: string): void {
+    this.normalProgress.remove(itemId);
     const removingCurrentSelection = this.currentLibrarySelection?.itemId === itemId;
     const removingOpenedItem = this.libraryOpenedItemId() === itemId;
     const removedGameIds = new Set(this.findLibraryItemById(itemId)?.games.map((game) => game.id) ?? []);
@@ -855,6 +861,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       const session = this.getWoodpeckerSessionForItem(item);
       value[item.id] = {
         hasSession: session !== null,
+        cycle: session?.cycle,
+        solvedCount: session?.solvedIndexes.length ?? 0,
         resumePuzzleIndex: this.resumePuzzleIndexFromSession(session),
         puzzleStatuses: this.woodpeckerAnalytics.getPuzzleStatuses(session),
       };
@@ -881,7 +889,12 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.clearPuzzleAutoNextGameTimer();
     this.clearBlindfoldTimer();
     this.isPuzzleAutoPlaying.set(false);
+    const previousSelection = this.currentLibrarySelection;
     this.currentLibrarySelection = selection;
+    if (selection.mode === 'puzzle' && !selection.woodpeckerEnabled &&
+        !this.normalProgress.open(selection.itemId, selection.gameId)) {
+      this.showToast('Impossibile salvare i progressi sul dispositivo.', 'error');
+    }
     this.currentLibraryGameTitle.set(selection.gameTitle);
     this.libraryGameDetails.set(null);
     this.syncWoodpeckerSessionForSelection();
@@ -892,6 +905,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       const currentGameIndex = location?.gameIndex ?? selection.batchConfig.startIndex;
       const prevConfig = this.activeBatchConfig();
       const isSameBatch =
+        previousSelection?.itemId === selection.itemId &&
+        previousSelection.woodpeckerEnabled === selection.woodpeckerEnabled &&
         prevConfig !== null &&
         prevConfig.startIndex === selection.batchConfig.startIndex &&
         prevConfig.endIndex === selection.batchConfig.endIndex &&
@@ -1426,7 +1441,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.clearPuzzleAutoMoveTimer();
     this.clearPuzzleAutoNextGameTimer();
     this.puzzleHintSquare.set(null);
-    this.markCurrentPuzzleAssistedFailure(expectedUci, 'Mossa saltata: puzzle segnato come errato e aggiunto alla review SRS.');
+    this.markCurrentPuzzleAssistedFailure(expectedUci, 'Mossa saltata.');
 
     const result = this.chess.move(parsed);
     if (!result) {
@@ -1460,7 +1475,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
-    this.markCurrentPuzzleAssistedFailure(expectedUci, 'Suggerimento usato: puzzle segnato come errato e aggiunto alla review SRS.');
+    this.markCurrentPuzzleAssistedFailure(expectedUci, 'Suggerimento usato.');
     this.puzzleHintSquare.set(expectedMove.from);
   }
 
@@ -2008,7 +2023,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (expectedUci) {
       this.markCurrentPuzzleAssistedFailure(
         expectedUci,
-        'Pezzi mostrati: puzzle segnato come assistito e aggiunto alla review SRS.',
+        'Pezzi mostrati.',
         false,
       );
     } else {
@@ -2144,10 +2159,16 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
-    if (this.isBatchDrillActive() && location) {
-      this.handleBatchDrillSolved(location);
-      return;
+    const batchActive = this.isBatchDrillActive() && location !== null;
+    const nextInBatch = batchActive ? this.handleBatchDrillSolved(location) : undefined;
+    let nextNormalIndex: number | null = null;
+    if (location && this.currentLibrarySelection?.mode === 'puzzle' && !this.isWoodpeckerEnabledForCurrentSelection()) {
+      const { nextIndex, saved } = this.normalProgress.solve(location.item, location.gameIndex, nextInBatch);
+      nextNormalIndex = nextIndex;
+      if (!saved) this.showToast('Impossibile salvare i progressi sul dispositivo.', 'error');
     }
+
+    if (batchActive) return;
 
     if (this.isWoodpeckerEnabledForCurrentSelection() && location) {
       this.handleWoodpeckerSolved(location, solvedUci, theme);
@@ -2156,38 +2177,25 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.puzzleAttemptStartedAt = null;
 
-    const hasNextGame = Boolean(location && location.gameIndex < location.item.games.length - 1);
     const shouldAutoAdvance =
       this.isPuzzleMode() &&
       !this.isPuzzleSurrendered() &&
       this.currentLibrarySelection?.mode === 'puzzle' &&
       this.currentLibrarySelection?.autoAdvanceOnSuccess === true;
 
-    if (shouldAutoAdvance && hasNextGame) {
-      this.clearPuzzleAutoNextGameTimer();
-      this.isPuzzleAutoPlaying.set(true);
-      this.puzzleMessage.set('Puzzle risolto! Carico il successivo...');
-      this.puzzleAutoNextGameTimer = setTimeout(() => {
-        this.puzzleAutoNextGameTimer = null;
-        this.isPuzzleAutoPlaying.set(false);
-
-        if (!this.isPuzzleMode() || this.isPuzzleSurrendered()) {
-          return;
-        }
-
-        this.navigateLibraryGame(1);
-      }, ChessWorkspaceComponent.PUZZLE_AUTO_NEXT_GAME_DELAY_MS);
+    if (shouldAutoAdvance && location && nextNormalIndex !== null) {
+      this.scheduleNextLibraryGameSelection(location.item, nextNormalIndex, 'Puzzle risolto! Carico il successivo...');
       return;
     }
 
     this.puzzleMessage.set('Puzzle risolto!');
   }
 
-  private handleBatchDrillSolved(location: { item: PgnLibraryItem; gameIndex: number }): void {
+  private handleBatchDrillSolved(location: { item: PgnLibraryItem; gameIndex: number }): number | undefined {
     const config = this.activeBatchConfig();
     if (!config) {
       this.puzzleMessage.set('Puzzle risolto!');
-      return;
+      return undefined;
     }
 
     this.puzzleAttemptStartedAt = null;
@@ -2214,7 +2222,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       } else {
         this.puzzleMessage.set(`Puzzle risolto (${cursor + 1}/${queue.length})!`);
       }
-      return;
+      return nextGameIndex;
     }
 
     const finishedCycle = this.batchCycle();
@@ -2247,10 +2255,12 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         this.puzzleMessage.set(`Micro-Set completato! Inizio Ciclo ${finishedCycle + 1}.`);
       }
       this.showToast(`Micro-Set completato! Ciclo ${finishedCycle + 1}`, 'success');
+      return firstGameIndex;
     } else {
       this.puzzleMessage.set('Micro-Set completato con successo!');
       this.showToast('Micro-Set completato!', 'success');
     }
+    return undefined;
   }
 
   private handlePuzzleIncorrectAttempt(
@@ -2271,10 +2281,12 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.markPuzzleAttemptStart();
   }
 
-  private markCurrentPuzzleAssistedFailure(expectedUci: string, fallbackMessage: string, skipped = true): void {
+  private markCurrentPuzzleAssistedFailure(expectedUci: string, action: string, skipped = true): void {
+    const woodpecker = this.isWoodpeckerEnabledForCurrentSelection();
+    const message = woodpecker ? `${action} Puzzle aggiunto alla review SRS.` : `${action} Tentativo assistito.`;
     this.batchHasMistake.set(true);
     if (this.isPuzzleAssisted()) {
-      this.puzzleMessage.set(fallbackMessage);
+      this.puzzleMessage.set(message);
       return;
     }
 
@@ -2283,16 +2295,16 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const theme = this.detectTacticalTheme(expectedUci);
     this.isPuzzleAssisted.set(true);
 
-    if (this.isWoodpeckerEnabledForCurrentSelection() && location) {
+    if (woodpecker && location) {
       this.handleWoodpeckerFailed(location, expectedUci, theme, elapsedMs, {
         restartAttempt: false,
         skipped,
-        message: fallbackMessage,
+        message,
       });
       return;
     }
 
-    this.puzzleMessage.set(fallbackMessage.replace(' e aggiunto alla review SRS', ''));
+    this.puzzleMessage.set(message);
   }
 
   private handleAssistedPuzzleCompleted(location: { item: PgnLibraryItem; gameIndex: number } | null): void {
@@ -2315,7 +2327,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
-    this.puzzleMessage.set('Puzzle completato con aiuto: resta segnato come errato.');
+    this.puzzleMessage.set('Puzzle completato con aiuto.');
   }
 
 
@@ -2375,6 +2387,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.updateWoodpeckerSession({
         ...session,
         cycle: nextCycle,
+        resumePuzzleIndex: 0,
         targetDays: nextTargetDays,
         cycleStartedAt: Date.now(),
         solvedIndexes: [],
@@ -2396,7 +2409,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       puzzleStatsByIndex,
       completed: false,
     };
-    this.updateWoodpeckerSession(updatedSession);
+    const nextIndex = this.findNextWoodpeckerReviewIndex(location.gameIndex, updatedSession, total);
+    this.updateWoodpeckerSession({ ...updatedSession, resumePuzzleIndex: nextIndex ?? location.gameIndex });
 
     const remaining = total - solvedCount;
     const pendingReviews = failedQueue.length;
@@ -2406,16 +2420,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       !this.isPuzzleSurrendered() &&
       (remaining > 0 || pendingReviews > 0);
 
-    if (!shouldAutoAdvance) {
-      this.puzzleMessage.set(
-        `Puzzle risolto! Woodpecker ciclo ${session.cycle}: ${solvedCount}/${total}. Review SRS: ${pendingReviews}.`,
-      );
-      this.puzzleAttemptStartedAt = null;
-      return;
-    }
-
-    const nextIndex = this.findNextWoodpeckerReviewIndex(location.gameIndex, updatedSession, total);
-    if (nextIndex === null) {
+    if (!shouldAutoAdvance || nextIndex === null) {
       this.puzzleMessage.set(
         `Puzzle risolto! Woodpecker ciclo ${session.cycle}: ${solvedCount}/${total}. Review SRS: ${pendingReviews}.`,
       );
@@ -2766,7 +2771,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       >
     >,
   ): void {
-    const reference = this.currentLibrarySelection;
+    // Navigation inherits the active game's options. A new launch supplies its own mode and options.
+    const reference = overrides?.mode ? null : this.currentLibrarySelection;
 
     this.onLibraryGameSelected({
       itemId: item.id,
@@ -2855,39 +2861,27 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
-    const key = this.getWoodpeckerSessionKey(location.item);
+    const legacyKey = this.getWoodpeckerSessionKey(location.item);
+    const key = this.woodpeckerSessionsByKey[legacyKey] ? legacyKey : location.item.id;
     this.currentWoodpeckerSessionKey = key;
-    this.woodpeckerSession.set(
-      this.ensureWoodpeckerSession(key, location.item.games.length, this.getWoodpeckerInitialTargetDays(location.item)),
-    );
-  }
-
-  private ensureWoodpeckerSession(key: string, gameCount: number, initialTargetDays: number): WoodpeckerSession {
     const existing = this.woodpeckerSessionsByKey[key];
-    if (existing && existing.gameCount === gameCount) {
-      return {
-        ...existing,
-        failedQueue: Array.isArray(existing.failedQueue) ? existing.failedQueue : [],
-        puzzleStatsByIndex: existing.puzzleStatsByIndex ?? {},
-      };
+    if (existing && existing.gameCount === location.item.games.length) {
+      if (existing.resumePuzzleIndex === location.gameIndex) this.woodpeckerSession.set(existing);
+      else this.updateWoodpeckerSession({ ...existing, resumePuzzleIndex: location.gameIndex });
+      return;
     }
 
-    const created: WoodpeckerSession = {
+    this.updateWoodpeckerSession({
       cycle: 1,
-      targetDays: initialTargetDays,
+      targetDays: this.getWoodpeckerInitialTargetDays(location.item),
       cycleStartedAt: Date.now(),
       solvedIndexes: [],
       completed: false,
-      gameCount,
+      gameCount: location.item.games.length,
+      resumePuzzleIndex: location.gameIndex,
       failedQueue: [],
       puzzleStatsByIndex: {},
-    };
-    this.woodpeckerSessionsByKey = {
-      ...this.woodpeckerSessionsByKey,
-      [key]: created,
-    };
-    this.persistWoodpeckerSessions();
-    return created;
+    });
   }
 
   private updateWoodpeckerSession(nextSession: WoodpeckerSession): void {
@@ -3201,6 +3195,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       targetDays,
       cycleStartedAt: Number.isFinite(cycleStartedAt) ? cycleStartedAt : Date.now(),
       solvedIndexes: [...new Set(solvedIndexes)].sort((a, b) => a - b),
+      resumePuzzleIndex: validWoodpeckerCursor(candidate.resumePuzzleIndex, gameCount),
       completed: candidate.completed === true,
       gameCount,
       failedQueue: [...new Set(failedQueue)].sort((a, b) => a - b),
@@ -3241,6 +3236,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return null;
     }
 
+    if (session.resumePuzzleIndex !== undefined) return session.resumePuzzleIndex;
     if (session.solvedIndexes.length > 0) {
       const highestSolved = Math.max(...session.solvedIndexes);
       return this.clamp(highestSolved + 1, 0, Math.max(0, session.gameCount - 1));

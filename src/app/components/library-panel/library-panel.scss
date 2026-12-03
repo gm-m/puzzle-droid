@@ -360,8 +360,12 @@
   align-items: center;
   gap: 8px;
 
+  .file-progress-track {
+    flex: 1;
+    min-width: 0;
+  }
+
   i {
-    flex: 0 0 auto;
     height: 4px;
     border-radius: 2px;
     background: var(--accent);

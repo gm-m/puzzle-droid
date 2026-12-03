@@ -1,7 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { LibraryStorageService, type PersistedLibraryItem } from './library-storage.service';
+import { NORMAL_PROGRESS_STORAGE_KEY } from './normal-puzzle-progress.service';
+import { PUZZLE_OPTIONS_STORAGE_KEY } from './library-puzzle-options.service';
 import {
   type FailedPuzzleSummary,
+  validWoodpeckerCursor,
   type HardSetPuzzleSummary,
   type ImprovementPoint,
   type PuzzleDroidBackupBundle,
@@ -206,6 +209,8 @@ export class WoodpeckerAnalyticsService {
       exportedAt: Date.now(),
       settings: this.readJson(SETTINGS_STORAGE_KEY),
       libraryItems: await this.libraryStorage.loadAll(),
+      normalPuzzleProgress: this.readJson(NORMAL_PROGRESS_STORAGE_KEY),
+      libraryPuzzleOptions: this.readJson(PUZZLE_OPTIONS_STORAGE_KEY),
       woodpeckerSessions: this.readJson(WOODPECKER_STORAGE_KEY),
       woodpeckerAnalytics: this.analyticsByPgnId,
     };
@@ -240,6 +245,12 @@ export class WoodpeckerAnalyticsService {
       }
       if ('woodpeckerSessions' in parsed) {
         this.writeJson(WOODPECKER_STORAGE_KEY, parsed.woodpeckerSessions ?? {});
+      }
+      if ('normalPuzzleProgress' in parsed) {
+        this.writeJson(NORMAL_PROGRESS_STORAGE_KEY, parsed.normalPuzzleProgress ?? {});
+      }
+      if ('libraryPuzzleOptions' in parsed) {
+        this.writeJson(PUZZLE_OPTIONS_STORAGE_KEY, parsed.libraryPuzzleOptions ?? {});
       }
       if ('woodpeckerAnalytics' in parsed && parsed.woodpeckerAnalytics && typeof parsed.woodpeckerAnalytics === 'object') {
         this.analyticsByPgnId = parsed.woodpeckerAnalytics as Record<string, WoodpeckerPgnAnalytics>;
@@ -625,6 +636,7 @@ export class WoodpeckerAnalyticsService {
       return null;
     }
 
+    if (session.resumePuzzleIndex !== undefined) return session.resumePuzzleIndex;
     const recentCorrectAttempt = [...entry.attempts].reverse().find((attempt) => attempt.correct === true);
     if (recentCorrectAttempt) {
       return this.wrapPuzzleIndex(recentCorrectAttempt.puzzleIndex + 1, session.gameCount);
@@ -694,6 +706,7 @@ export class WoodpeckerAnalyticsService {
 
     return {
       cycle: Math.max(1, Math.trunc(Number(candidate.cycle ?? 1))),
+      resumePuzzleIndex: validWoodpeckerCursor(candidate.resumePuzzleIndex, gameCount),
       targetDays: Math.max(1, Math.trunc(Number(candidate.targetDays ?? 1))),
       cycleStartedAt: Number.isFinite(Number(candidate.cycleStartedAt)) ? Number(candidate.cycleStartedAt) : Date.now(),
       solvedIndexes: [...new Set(solvedIndexes)].sort((a, b) => a - b),

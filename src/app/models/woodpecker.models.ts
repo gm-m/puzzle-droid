@@ -70,6 +70,7 @@ export interface WoodpeckerPuzzleStats {
 }
 
 export interface WoodpeckerSession {
+  resumePuzzleIndex?: number;
   cycle: number;
   targetDays: number;
   cycleStartedAt: number;
@@ -78,6 +79,10 @@ export interface WoodpeckerSession {
   gameCount: number;
   failedQueue: number[];
   puzzleStatsByIndex: Record<string, WoodpeckerPuzzleStats>;
+}
+
+export function validWoodpeckerCursor(index: unknown, gameCount: number): number | undefined {
+  return typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < gameCount ? index : undefined;
 }
 
 export interface WoodpeckerCycleSnapshot {
@@ -187,6 +192,8 @@ export interface PuzzleDroidBackupBundle {
   exportedAt: number;
   settings: unknown;
   libraryItems: unknown;
+  normalPuzzleProgress?: unknown;
+  libraryPuzzleOptions?: unknown;
   woodpeckerSessions: unknown;
   woodpeckerAnalytics: Record<string, WoodpeckerPgnAnalytics>;
 }

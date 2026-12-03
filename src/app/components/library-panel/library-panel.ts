@@ -11,6 +11,8 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 import { LoadingIndicatorComponent } from '../ui/loading-indicator/loading-indicator';
 import { StatusBadgeComponent, type StatusBadgeTone } from '../ui/status-badge/status-badge';
 import { SettingsService } from '../../services/settings.service';
+import { LibraryPuzzleOptionsService, type PuzzleItemOptions } from '../../services/library-puzzle-options.service';
+import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progress.service';
 import { HapticsService } from '../../services/haptics.service';
 import { MetadataFilterFieldsComponent } from './metadata-filter-fields';
 import { buildMetadataFields, matchesMetadata, NO_METADATA_FILTERS, toggleMetadataFilter, type MetadataField, type MetadataFilters } from '../../utils/metadata-filters';
@@ -46,6 +48,7 @@ export interface LibraryWoodpeckerSessionInfo {
   puzzleStatuses?: WoodpeckerPuzzleCycleStatus[];
   /** Current cycle number, for the "IN CORSO · CICLO N" hero label. */
   cycle?: number;
+  solvedCount?: number;
 }
 
 const PUZZLE_STATUS_BADGES: Record<WoodpeckerPuzzleCycleStatus, { label: string; tone: StatusBadgeTone }> = {
@@ -97,37 +100,6 @@ type BookmarkSortOption = 'newest' | 'oldest' | 'title';
 type CollectionSortOption = 'recent' | 'name' | 'size';
 type LibrarySheet = 'sort' | 'filters' | 'options' | 'file';
 
-interface PuzzleItemOptions {
-  autoFirstMove: boolean;
-  autoAdvance: boolean;
-  autoRotate: boolean;
-  woodpecker: boolean;
-  blindfold: boolean;
-  blindfoldSeconds: number;
-  blindfoldShowAfterAutoMove: boolean;
-  batchEnabled: boolean;
-  batchFrom: number;
-  batchTo: number | null;
-  batchLoop: boolean;
-  batchShuffle: boolean;
-}
-
-const DEFAULT_PUZZLE_OPTIONS: PuzzleItemOptions = {
-  autoFirstMove: false,
-  autoAdvance: true,
-  autoRotate: true,
-  woodpecker: false,
-  blindfold: false,
-  blindfoldSeconds: 2,
-  blindfoldShowAfterAutoMove: false,
-  batchEnabled: false,
-  batchFrom: 1,
-  batchTo: null,
-  batchLoop: true,
-  batchShuffle: true,
-};
-
-const PUZZLE_OPTIONS_STORAGE_KEY = 'puzzle-droid-library-puzzle-options-v1';
 const COMPACT_LAYOUT_QUERY = '(max-width: 767px)';
 const GAME_LIST_PAGE_SIZE = 100;
 const SEARCH_DEBOUNCE_MS = 150;
@@ -193,7 +165,8 @@ export class LibraryPanelComponent {
   collectionSort: CollectionSortOption = 'recent';
   private displayedItemsCache: { source: PgnLibraryItem[]; query: string; sort: CollectionSortOption; items: PgnLibraryItem[] } | null = null;
   readonly isCompactLayout = signal(false);
-  private readonly puzzleOptionsByItem = new Map<string, PuzzleItemOptions>(loadPersistedPuzzleOptions());
+  private readonly options = inject(LibraryPuzzleOptionsService);
+  private readonly normalProgress = inject(NormalPuzzleProgressService);
   private readonly gameFilterByItem = new Map<string, string>();
   private readonly metadataFiltersByItem = new Map<string, MetadataFilters>();
   private readonly metadataFieldsByGames = new WeakMap<PgnLibraryGame[], MetadataField[]>();
@@ -325,26 +298,40 @@ export class LibraryPanelComponent {
     return `${items.length} PGN · ${games} ${games === 1 ? 'PARTITA' : 'PARTITE'}`;
   }
 
-  /** First collection with a resumable Woodpecker session (items are recent-first). */
   heroItem(): PgnLibraryItem | null {
-    return this.displayedItems().find((item) => this.resumePuzzleIndex(item.id) !== null) ?? null;
+    return this.displayedItems().find((item) => this.resumePuzzleIndexForItem(item) !== null) ?? null;
   }
 
   resumePuzzleIndexForItem(item: PgnLibraryItem): number | null {
-    return this.resumePuzzleIndex(item.id);
+    if (item.mode !== 'puzzle') return null;
+    let index: number;
+    if (this.isPuzzleWoodpecker(item.id)) {
+      index = this.woodpeckerSessionInfoByItemId[item.id]?.resumePuzzleIndex ?? -1;
+    } else {
+      const gameId = this.normalProgress.get(item.id)?.resumeGameId;
+      if (!gameId) return null;
+      index = item.games.findIndex((game) => game.id === gameId);
+    }
+    if (index < 0 || index >= item.games.length) return null;
+    if (this.isPuzzleBatchEnabled(item.id)) {
+      const { from, to } = this.puzzleBatchRange(item);
+      if (index + 1 < from || index + 1 > to) return null;
+    }
+    return index;
   }
 
   heroCycle(item: PgnLibraryItem): number {
     return this.woodpeckerSessionInfoByItemId[item.id]?.cycle ?? 1;
   }
 
-  /** Completion percent (one decimal) for an in-progress session, based on the resume index. */
+  solvedCount(item: PgnLibraryItem): number {
+    return this.isPuzzleWoodpecker(item.id)
+      ? this.woodpeckerSessionInfoByItemId[item.id]?.solvedCount ?? 0
+      : this.normalProgress.get(item.id)?.solved.size ?? 0;
+  }
+
   sessionProgressPercent(item: PgnLibraryItem): number {
-    const resumeIndex = this.resumePuzzleIndex(item.id);
-    if (resumeIndex === null || item.games.length === 0) {
-      return 0;
-    }
-    return Math.round(((resumeIndex + 1) / item.games.length) * 1000) / 10;
+    return item.games.length ? Math.round((this.solvedCount(item) / item.games.length) * 1000) / 10 : 0;
   }
 
   /* ---------- Collection rows ---------- */
@@ -367,15 +354,11 @@ export class LibraryPanelComponent {
     this.modeChanged.emit({ id: item.id, mode });
   }
 
-  detailSessionLabel(itemId: string): string {
-    const resumeIndex = this.resumePuzzleIndex(itemId);
-    if (resumeIndex !== null) {
-      return `Woodpecker · puzzle ${resumeIndex + 1}`;
-    }
-    if (this.hasWoodpeckerSession(itemId)) {
-      return 'Sessione Woodpecker attiva';
-    }
-    return 'Nessuna sessione Woodpecker';
+  detailSessionLabel(item: PgnLibraryItem): string {
+    if (!this.isPuzzleWoodpecker(item.id)) return `${this.solvedCount(item)} di ${item.games.length} risolti`;
+    const info = this.woodpeckerSessionInfoByItemId[item.id];
+    if (!info?.hasSession) return 'Primo ciclo da avviare';
+    return info.resumePuzzleIndex === null ? 'Woodpecker completato' : `Ciclo ${this.heroCycle(item)} in corso`;
   }
 
   /** Active puzzle automation options, e.g. "Prima mossa auto · Rotazione auto". */
@@ -427,19 +410,20 @@ export class LibraryPanelComponent {
   }
 
   ctaLabel(item: PgnLibraryItem): string {
-    return item.mode === 'puzzle' ? 'Avvia puzzle' : 'Apri visualizzazione';
+    if (item.mode === 'view') return 'Apri visualizzazione';
+    const index = this.resumePuzzleIndexForItem(item);
+    if (this.isPuzzleWoodpecker(item.id)) {
+      if (!this.hasWoodpeckerSession(item.id)) return 'Avvia il primo ciclo';
+      if (this.woodpeckerSessionInfoByItemId[item.id].resumePuzzleIndex === null) return 'Apri dashboard';
+      return `Riprendi il ciclo ${this.heroCycle(item)}`;
+    }
+    if (index !== null) return `Riprendi dal puzzle ${index + 1}`;
+    return this.solvedCount(item) === item.games.length ? 'Rigioca la raccolta' : 'Avvia puzzle';
   }
 
   ctaSub(item: PgnLibraryItem): string {
-    const resumeIndex = this.resumePuzzleIndex(item.id);
-    if (resumeIndex !== null) {
-      return `· dal puzzle ${resumeIndex + 1}`;
-    }
     if (item.mode === 'puzzle' && this.isPuzzleBatchEnabled(item.id)) {
       return '· Micro-Set';
-    }
-    if (item.mode === 'puzzle' && this.isPuzzleWoodpecker(item.id)) {
-      return '· Woodpecker';
     }
     return '';
   }
@@ -451,7 +435,12 @@ export class LibraryPanelComponent {
     }
 
     if (item.mode === 'puzzle') {
-      const resumeIndex = this.resumePuzzleIndex(item.id);
+      if (this.isPuzzleWoodpecker(item.id) && this.woodpeckerSessionInfoByItemId[item.id]?.hasSession &&
+          this.woodpeckerSessionInfoByItemId[item.id].resumePuzzleIndex === null) {
+        this.onOpenDashboard(item.id);
+        return;
+      }
+      const resumeIndex = this.resumePuzzleIndexForItem(item);
       if (resumeIndex !== null) {
         this.onResumeItem(item);
         return;
@@ -683,12 +672,11 @@ export class LibraryPanelComponent {
     }
 
     const stats = this.collectionStats(item);
-    const resumeIndex = this.resumePuzzleIndex(item.id);
     return [
       { label: 'Modalità', value: item.mode === 'puzzle' ? 'Puzzle' : 'Visualizzazione' },
       { label: 'Eventi', value: stats.events },
       { label: 'Mosse medie', value: stats.averageMoves },
-      { label: 'Progresso', value: resumeIndex === null ? '-' : `${Math.min(resumeIndex + 1, item.games.length)} / ${item.games.length}` },
+      { label: 'Progresso', value: `${this.solvedCount(item)} / ${item.games.length}` },
     ];
   }
 
@@ -827,40 +815,14 @@ export class LibraryPanelComponent {
     this.dashboardRequested.emit(itemId);
   }
 
-  hasResumeSession(itemId: string): boolean {
-    return this.resumePuzzleIndex(itemId) !== null;
-  }
-
   hasWoodpeckerSession(itemId: string): boolean {
     return this.woodpeckerSessionInfoByItemId[itemId]?.hasSession === true;
   }
 
-  woodpeckerStatusLabel(itemId: string): string {
-    if (this.hasResumeSession(itemId)) {
-      return `Riprendi dal puzzle ${this.resumePuzzleIndex(itemId)! + 1}`;
+  puzzleStatusBadge(itemId: string, puzzleIndex: number, gameId: string): { label: string; tone: StatusBadgeTone } | null {
+    if (!this.isPuzzleWoodpecker(itemId)) {
+      return this.normalProgress.get(itemId)?.solved.has(gameId) ? PUZZLE_STATUS_BADGES.solved : PUZZLE_STATUS_BADGES.unseen;
     }
-
-    if (this.hasWoodpeckerSession(itemId)) {
-      return 'Sessione Woodpecker attiva';
-    }
-
-    return 'Nessuna sessione Woodpecker';
-  }
-
-  woodpeckerStatusClass(itemId: string): string {
-    if (this.hasResumeSession(itemId)) {
-      return 'status-resume';
-    }
-
-    if (this.hasWoodpeckerSession(itemId)) {
-      return 'status-session';
-    }
-
-    return 'status-idle';
-  }
-
-  /** Woodpecker status badge for a puzzle, or null when the collection has no active session. */
-  puzzleStatusBadge(itemId: string, puzzleIndex: number): { label: string; tone: StatusBadgeTone } | null {
     const status = this.woodpeckerSessionInfoByItemId[itemId]?.puzzleStatuses?.[puzzleIndex];
     return status ? PUZZLE_STATUS_BADGES[status] : null;
   }
@@ -869,14 +831,8 @@ export class LibraryPanelComponent {
     return (this.woodpeckerSessionInfoByItemId[itemId]?.puzzleStatuses?.length ?? 0) > 0;
   }
 
-  woodpeckerStatusTone(itemId: string): StatusBadgeTone {
-    if (this.hasResumeSession(itemId)) return 'success';
-    if (this.hasWoodpeckerSession(itemId)) return 'info';
-    return 'neutral';
-  }
-
   onResumeItem(item: PgnLibraryItem): void {
-    const puzzleIndex = this.resumePuzzleIndex(item.id);
+    const puzzleIndex = this.resumePuzzleIndexForItem(item);
     if (puzzleIndex === null) {
       return;
     }
@@ -887,7 +843,7 @@ export class LibraryPanelComponent {
       autoPlayFirstMove: this.isPuzzleAutoFirstMove(item.id),
       autoAdvanceOnSuccess: this.isPuzzleAutoAdvance(item.id),
       autoRotateBoardOnTurn: this.isPuzzleAutoRotate(item.id),
-      woodpeckerEnabled: true,
+      woodpeckerEnabled: this.isPuzzleWoodpecker(item.id),
       blindfoldEnabled: this.isPuzzleBlindfold(item.id),
       blindfoldObservationSeconds: this.puzzleBlindfoldSeconds(item.id),
       blindfoldShowAfterAutoMove: this.isPuzzleBlindfoldShowAfterAutoMove(item.id),
@@ -1026,12 +982,12 @@ export class LibraryPanelComponent {
     return this.puzzleOptions(itemId).blindfoldShowAfterAutoMove;
   }
 
-  onPuzzleWoodpeckerChange(itemId: string, event: Event): void {
-    this.updatePuzzleOptions(itemId, { woodpecker: (event.target as HTMLInputElement).checked });
+  selectPuzzleTrack(itemId: string, woodpecker: boolean): void {
+    this.updatePuzzleOptions(itemId, { woodpecker });
   }
 
   isPuzzleWoodpecker(itemId: string): boolean {
-    return this.puzzleOptions(itemId).woodpecker;
+    return this.options.woodpeckerSelected(itemId, this.hasWoodpeckerSession(itemId));
   }
 
   onPuzzleBatchEnabledChange(itemId: string, event: Event): void {
@@ -1109,18 +1065,15 @@ export class LibraryPanelComponent {
   }
 
   private puzzleOptions(itemId: string): PuzzleItemOptions {
-    return this.puzzleOptionsByItem.get(itemId) ?? DEFAULT_PUZZLE_OPTIONS;
+    return this.options.get(itemId);
   }
 
   private updatePuzzleOptions(itemId: string, patch: Partial<PuzzleItemOptions>): void {
-    this.puzzleOptionsByItem.set(itemId, { ...this.puzzleOptions(itemId), ...patch });
-    persistPuzzleOptions(this.puzzleOptionsByItem);
+    this.options.update(itemId, { woodpecker: this.isPuzzleWoodpecker(itemId), ...patch });
   }
 
   private clearItemState(itemId: string): void {
-    if (this.puzzleOptionsByItem.delete(itemId)) {
-      persistPuzzleOptions(this.puzzleOptionsByItem);
-    }
+    this.options.clear(itemId);
     this.gameFilterByItem.delete(itemId);
     this.metadataFiltersByItem.delete(itemId);
     this.visibleLimitByItem.delete(itemId);
@@ -1138,56 +1091,5 @@ export class LibraryPanelComponent {
 
   trackByGameEntry(_: number, entry: LibraryFilteredGameEntry): string {
     return entry.game.id;
-  }
-
-  private resumePuzzleIndex(itemId: string): number | null {
-    const value = this.woodpeckerSessionInfoByItemId[itemId]?.resumePuzzleIndex;
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
-      return null;
-    }
-
-    return Math.max(0, Math.trunc(value));
-  }
-
-}
-
-function loadPersistedPuzzleOptions(): [string, PuzzleItemOptions][] {
-  if (typeof localStorage === 'undefined') {
-    return [];
-  }
-
-  try {
-    const parsed = JSON.parse(localStorage.getItem(PUZZLE_OPTIONS_STORAGE_KEY) ?? 'null') as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return [];
-    }
-
-    return Object.entries(parsed as Record<string, unknown>).flatMap(([itemId, raw]) => {
-      if (!raw || typeof raw !== 'object') return [];
-      const stored = raw as Partial<Record<keyof PuzzleItemOptions, unknown>>;
-      const options = { ...DEFAULT_PUZZLE_OPTIONS };
-      for (const key of Object.keys(DEFAULT_PUZZLE_OPTIONS) as (keyof PuzzleItemOptions)[]) {
-        const value = stored[key];
-        const expected = typeof DEFAULT_PUZZLE_OPTIONS[key];
-        if (typeof value === expected || (key === 'batchTo' && typeof value === 'number')) {
-          (options as Record<string, unknown>)[key] = value;
-        }
-      }
-      return [[itemId, options] as [string, PuzzleItemOptions]];
-    });
-  } catch {
-    return [];
-  }
-}
-
-function persistPuzzleOptions(optionsByItem: Map<string, PuzzleItemOptions>): void {
-  if (typeof localStorage === 'undefined') {
-    return;
-  }
-
-  try {
-    localStorage.setItem(PUZZLE_OPTIONS_STORAGE_KEY, JSON.stringify(Object.fromEntries(optionsByItem)));
-  } catch {
-    // Ignore persistence errors (private mode / quota).
   }
 }

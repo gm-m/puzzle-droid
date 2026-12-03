@@ -126,7 +126,7 @@ describe('LibraryPanelComponent', () => {
         name: 'Allenamento.pgn',
         pgn: '',
         mode: 'puzzle',
-        games: [],
+        games: Array.from({ length: 5 }, (_, i) => ({ id: String(i), initialFen: '', uciMoves: [], positions: [] })),
       },
     ]);
     fixture.componentRef.setInput('woodpeckerSessionInfoByItemId', {
@@ -150,13 +150,13 @@ describe('LibraryPanelComponent', () => {
       { id: 'g2', initialFen: '', uciMoves: [], positions: [], plyCount: 40, event: 'Wijk' },
     ];
     const item = { id: 'pgn-multi', name: 'Multi.pgn', pgn: '', mode: 'puzzle' as const, games, event: 'Linares' };
-    fixture.componentRef.setInput('woodpeckerSessionInfoByItemId', { 'pgn-multi': { hasSession: true, resumePuzzleIndex: 1 } });
+    fixture.componentRef.setInput('woodpeckerSessionInfoByItemId', { 'pgn-multi': { hasSession: true, resumePuzzleIndex: 1, solvedCount: 1 } });
 
     expect(component.cardSummary(item)).toEqual([
       { label: 'Modalità', value: 'Puzzle' },
       { label: 'Eventi', value: '2 eventi' },
       { label: 'Mosse medie', value: '15' },
-      { label: 'Progresso', value: '2 / 2' },
+      { label: 'Progresso', value: '1 / 2' },
     ]);
   });
 
@@ -189,9 +189,9 @@ describe('LibraryPanelComponent', () => {
 
     expect(component.hasPuzzleStatuses('pgn-1')).toBe(true);
     expect(component.hasPuzzleStatuses('pgn-2')).toBe(false);
-    expect(component.puzzleStatusBadge('pgn-1', 0)).toEqual({ label: 'Risolto', tone: 'success' });
-    expect(component.puzzleStatusBadge('pgn-1', 1)).toEqual({ label: 'Sbagliato', tone: 'danger' });
-    expect(component.puzzleStatusBadge('pgn-1', 5)).toBeNull();
+    expect(component.puzzleStatusBadge('pgn-1', 0, 'g0')).toEqual({ label: 'Risolto', tone: 'success' });
+    expect(component.puzzleStatusBadge('pgn-1', 1, 'g1')).toEqual({ label: 'Sbagliato', tone: 'danger' });
+    expect(component.puzzleStatusBadge('pgn-1', 5, 'g5')).toBeNull();
   });
 
   it('should confirm before deleting a Woodpecker session', () => {
@@ -537,7 +537,7 @@ describe('LibraryPanelComponent', () => {
     };
 
     it('should persist options across component instances', () => {
-      component.onPuzzleWoodpeckerChange('pgn-puzzle', checkboxEvent(true));
+      component.selectPuzzleTrack('pgn-puzzle', true);
       component.onPuzzleAutoAdvanceChange('pgn-puzzle', checkboxEvent(false));
 
       const other = TestBed.createComponent(LibraryPanelComponent).componentInstance;
