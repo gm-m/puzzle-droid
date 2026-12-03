@@ -75,6 +75,67 @@
   gap: var(--space-1);
 }
 
+.game-details-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  max-width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  vertical-align: top;
+  cursor: pointer;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  app-icon {
+    flex-shrink: 0;
+    color: var(--accent);
+    font-size: 0.95rem;
+  }
+
+  &:hover span {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline-offset: -1px;
+  }
+}
+
+.game-details {
+  margin: 0;
+
+  div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+}
+
+.game-details-empty {
+  margin: 0;
+}
+
 .topbar-turn,
 .topbar-game-picker {
   width: 44px;

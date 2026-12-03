@@ -433,6 +433,19 @@
   gap: 14px;
 }
 
+.bookmark-create-button {
+  justify-self: start;
+}
+
+.bookmark-create-dialog {
+  display: contents;
+}
+
+.bookmark-form-error {
+  margin: 0;
+  color: var(--bad);
+}
+
 .bookmark-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -517,12 +530,18 @@
 }
 
 .bookmark-edit {
-  display: grid;
-  gap: 10px;
   padding: 14px 16px;
+}
+
+.bookmark-edit,
+.bookmark-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 
   label {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     font-size: 13px;
     font-weight: 600;

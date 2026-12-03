@@ -61,6 +61,38 @@
   <!-- ==================== Bookmarks tab ==================== -->
   @if (!openedItem() && activeTab === 'bookmarks') {
     <section class="bookmark-view">
+      <button type="button" class="ui-btn ink bookmark-create-button" (click)="isBookmarkCreateOpen = true">
+        <app-icon name="plus"></app-icon>
+        Nuovo bookmark
+      </button>
+      <app-dialog class="bookmark-create-dialog" [open]="isBookmarkCreateOpen" title="Nuovo bookmark"
+        (closed)="closeBookmarkCreate()">
+        @if (isBookmarkCreateOpen) {
+          <form class="bookmark-form"
+            (submit)="$event.preventDefault(); createBookmark(newBookmarkTitle, newBookmarkFen, newBookmarkNote)">
+            <label>
+              Titolo
+              <input #newBookmarkTitle type="text" maxlength="80" required />
+            </label>
+            <label>
+              FEN della posizione
+              <input #newBookmarkFen type="text" [value]="currentFen" required
+                autocomplete="off" autocapitalize="off" spellcheck="false" />
+            </label>
+            <label>
+              Nota breve (facoltativa)
+              <textarea #newBookmarkNote rows="3" maxlength="220"></textarea>
+            </label>
+            @if (bookmarkCreateError) {
+              <p class="bookmark-form-error" role="alert">{{ bookmarkCreateError }}</p>
+            }
+            <div class="dialog-actions">
+              <button type="button" class="ui-btn subtle" (click)="closeBookmarkCreate()">Annulla</button>
+              <button type="submit" class="ui-btn ink">Salva bookmark</button>
+            </div>
+          </form>
+        }
+      </app-dialog>
       @if (positionBookmarks.length > 0) {
         <div class="collection-toolbar">
           <label class="ui-search">
@@ -127,7 +159,7 @@
               <span class="empty-glyph" aria-hidden="true">★</span>
               <app-empty-state
                 [title]="positionBookmarks.length === 0 ? 'Nessun bookmark' : 'Nessun bookmark trovato'"
-                [description]="positionBookmarks.length === 0 ? 'Salva una partita o un puzzle dall’area Analisi per ritrovarlo qui.' : 'Prova a modificare il testo di ricerca o l’ordinamento.'"
+                [description]="positionBookmarks.length === 0 ? 'Crea un bookmark per ritrovare qui una posizione.' : 'Prova a modificare il testo di ricerca o l’ordinamento.'"
               ></app-empty-state>
             </div>
           }
