@@ -279,6 +279,7 @@
             <h2 class="ui-display">{{ collectionTitle(item.name) }}</h2>
             <p>{{ item.games.length }} partite</p>
           </div>
+          <button class="ui-btn subtle" (click)="repertoireRequested.emit(item.id)">Studia repertorio aperture</button>
           <div class="ui-seg mode-seg" role="group" aria-label="Modalità">
             <button type="button" [class.active]="item.mode === 'puzzle'"
             [attr.aria-pressed]="item.mode === 'puzzle'" (click)="setItemMode(item, 'puzzle')">Puzzle</button>

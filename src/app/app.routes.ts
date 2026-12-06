@@ -22,6 +22,7 @@ export const routes: Routes = [
     component: PuzzleRushComponent,
   },
   { path: 'game-review/:itemId/:gameIndex', loadComponent: () => import('./components/game-review/game-review').then(m => m.GameReviewComponent) },
+  { path: 'repertoire/:itemId', loadComponent: () => import('./components/repertoire-trainer/repertoire-trainer').then(m => m.RepertoireTrainerComponent) },
   { path: 'daily-review', loadComponent: () => import('./components/daily-review/daily-review').then(m => m.DailyReviewComponent) },
   { path: 'play', loadComponent: () => import('./components/play-vs-engine/play-vs-engine').then(m => m.PlayVsEngineComponent) },
   {
