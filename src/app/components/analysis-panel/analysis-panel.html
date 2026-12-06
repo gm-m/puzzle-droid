@@ -423,6 +423,7 @@
         @if (isQuickMenuOpen) {
           <section [id]="instanceId + '-quick-menu'" class="quick-menu">
             <p class="quick-menu-title">Azioni rapide</p>
+            @if (moves.length) { <button class="quick-action" (click)="gameReview.emit()">Analizza partita</button> }
             <button class="quick-action" (click)="playPosition.emit()">Gioca da questa posizione</button>
             <label class="quick-option" [class.disabled]="hideEngine">
               <input

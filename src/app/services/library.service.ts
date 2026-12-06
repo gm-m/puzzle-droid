@@ -62,6 +62,14 @@ export class LibraryService {
     return item;
   }
 
+  async appendGames(id: string, games: string[]): Promise<PgnLibraryItem> {
+    const original = this.items().find(item => item.id === id && item.mode === 'puzzle');
+    if (!original) throw Error('Collezione puzzle non trovata.');
+    const item = this.parse({ ...original, pgn: [original.pgn, ...games].join('\n\n') });
+    await this.save([item]);
+    return item;
+  }
+
   createGeneratedCollection(name: string, games: string[], mode: LibraryMode) {
     return this.importPgn(name, games.join('\n\n'), mode);
   }

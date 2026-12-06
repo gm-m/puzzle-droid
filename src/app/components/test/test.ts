@@ -107,6 +107,19 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly showEvalBar = signal(true);
   readonly fenFeedback = signal('');
   readonly pgnFeedback = signal('');
+  private importedPgn = '';
+  reviewLibraryGame(event: {id:string; index:number}) { void this.router.navigate(['/game-review', event.id, event.index]); }
+  async openGameReview() {
+    const location = this.getCurrentLibraryGameLocation();
+    if (location) {
+      await this.router.navigate(['/game-review', location.item.id, location.gameIndex]);
+      return;
+    }
+    const pgn = this.importedPgn || this.chess.pgn();
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pgn)));
+    const id = 'import-' + Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+    await this.router.navigate(['/game-review', id, 0], {state:{reviewPgn:pgn}});
+  }
   readonly guessGame = signal<PgnLibraryGame | null>(null);
   endGuess(ply: number) { this.guessGame.set(null); this.onMoveJumpRequested(ply); this.analyzePosition(); }
   readonly daily = inject(DailyReviewService);
@@ -909,6 +922,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAutoPlaying.set(false);
     const previousSelection = this.currentLibrarySelection;
     this.currentLibrarySelection = selection;
+    this.importedPgn = '';
     if (selection.mode === 'puzzle' && !selection.woodpeckerEnabled &&
         !this.normalProgress.open(selection.itemId, selection.gameId)) {
       this.showToast('Impossibile salvare i progressi sul dispositivo.', 'error');
@@ -1163,6 +1177,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.clearBlindfoldTimer();
     this.isPuzzleAutoPlaying.set(false);
     this.currentLibrarySelection = null;
+    this.importedPgn = '';
     this.currentLibraryGameTitle.set('');
     this.libraryGameDetails.set(null);
     this.currentWoodpeckerSessionKey = null;
@@ -1215,6 +1230,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.clearBlindfoldTimer();
     this.isPuzzleAutoPlaying.set(false);
     this.currentLibrarySelection = null;
+    this.importedPgn = '';
     this.currentLibraryGameTitle.set('');
     this.libraryGameDetails.set(null);
     this.currentWoodpeckerSessionKey = null;
@@ -1279,12 +1295,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.clearBlindfoldTimer();
     this.isPuzzleAutoPlaying.set(false);
     this.currentLibrarySelection = null;
+    this.importedPgn = '';
     this.currentLibraryGameTitle.set('');
     this.libraryGameDetails.set(null);
     this.currentWoodpeckerSessionKey = null;
     this.woodpeckerSession.set(null);
     this.puzzleAttemptStartedAt = null;
     this.closeLibraryGamePicker();
+    this.importedPgn = pgn;
     this.historyInitialFen = game.initialFen;
     this.boardLastMove.set(null);
     this.isPuzzleMode.set(false);

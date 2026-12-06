@@ -92,6 +92,12 @@ export class LibraryStorageService {
     if (!db) writeLegacy(this.cache);
   }
 
+  async record<T>(name: TrainingStore, key: string): Promise<T | undefined> {
+    const db = await this.openDb();
+    if (db) return runRequest<T | undefined>(db, store => store.get(key), name);
+    return (await this.records<T & object>(name)).find(row => Reflect.get(row, TRAINING_STORES[name]) === key);
+  }
+
   async records<T>(name: TrainingStore): Promise<T[]> {
     const db = await this.openDb();
     if (!db) return JSON.parse(localStorage.getItem('puzzle-droid-' + name) ?? '[]');
