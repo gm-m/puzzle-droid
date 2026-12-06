@@ -4,6 +4,9 @@ import type { PuzzlePlayerColor } from '../../models/library.models';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
 
+import { RefutationStripComponent } from '../refutation-strip/refutation-strip';
+import type { Mistake } from '../../services/refutation.service';
+
 export interface AnalysisLine {
   line: EngineLine;
   sanMoves: string[];
@@ -35,7 +38,7 @@ interface MoveRow {
 
 @Component({
   selector: 'app-analysis-panel',
-  imports: [AppIconComponent, AppBottomSheetComponent],
+  imports: [RefutationStripComponent, AppIconComponent, AppBottomSheetComponent],
   templateUrl: './analysis-panel.html',
   styleUrl: './analysis-panel.scss',
 })
@@ -49,6 +52,8 @@ export class AnalysisPanelComponent {
 
   private dialogTrigger: HTMLElement | null = null;
 
+  @Input() mistake: Mistake | null = null;
+  @Output() playPosition = new EventEmitter<void>();
   @Input() isAnalyzing = false;
   @Input() bestMove = '-';
   @Input() evalLabel = '-';

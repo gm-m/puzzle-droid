@@ -10,6 +10,9 @@ import { ChessBoardComponent, type BoardMove } from '../chess-board/chess-board'
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { PuzzleRushRun } from './puzzle-rush-run';
 
+import { RefutationStripComponent } from '../refutation-strip/refutation-strip';
+import type { Mistake } from '../../services/refutation.service';
+
 interface ReviewPosition {
   fen: string;
   turn: 'white' | 'black';
@@ -28,7 +31,7 @@ function positionOf(chess: Chess, move?: Move): ReviewPosition {
 
 @Component({
   selector: 'app-puzzle-rush-review',
-  imports: [ChessBoardComponent, AppIconComponent],
+  imports: [RefutationStripComponent, ChessBoardComponent, AppIconComponent],
   templateUrl: './puzzle-rush-review.html',
   styleUrl: './puzzle-rush-review.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +45,7 @@ export class PuzzleRushReviewComponent implements OnChanges {
   readonly settings = inject(SettingsService).settings;
   readonly position = signal(positionOf(new Chess()));
   readonly legalDests = signal<Map<Key, Key[]>>(new Map());
+  readonly mistake = signal<Mistake | null>(null);
   readonly message = signal('');
   readonly solutionVisible = signal(false);
   readonly cursor = signal(0);
@@ -81,6 +85,8 @@ export class PuzzleRushReviewComponent implements OnChanges {
       moves: () => moves,
     }], { opponentMovesFirst: false, maxStrikes: 1 });
 
+    const san = this.result.review.playedSan;
+    this.mistake.set(san && new Chess(fen).moves().includes(san) ? { fen, move: san } : null);
     this.solutionVisible.set(false);
     this.cursor.set(0);
     this.retry = retry.nextPuzzle() ? retry : null;
@@ -95,7 +101,9 @@ export class PuzzleRushReviewComponent implements OnChanges {
       return;
     }
 
+    const fen = retry.chess.fen();
     let outcome = retry.playMove(move);
+    this.mistake.set(outcome.kind === 'failed' ? {fen, move: move.from + move.to + (move.promotion ?? '')} : null);
     if (outcome.kind === 'correct' && retry.isOpponentToMove) {
       outcome = retry.playOpponentMove();
     }

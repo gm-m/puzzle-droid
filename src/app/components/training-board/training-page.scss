@@ -1,0 +1,10 @@
+:host { display:block; min-height:100%; overflow:auto; }
+main { max-width:52rem; margin:auto; padding:var(--space-4) var(--space-4) var(--tabbar-space);
+  display:grid; grid-template-columns:minmax(0,1fr); gap:var(--space-3); }
+h1, h2, p { margin:0; }
+app-training-board { max-width:min(100%, 58vh); margin-inline:auto; }
+.actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
+label { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); margin-block:var(--space-2); }
+select, input:not([type=checkbox]) { max-width:100%; padding:.5rem; border:1px solid var(--border-strong); border-radius:.5rem;
+  color:var(--ink); background:var(--surface); font:inherit; }
+progress { width:100%; accent-color:var(--accent); }
