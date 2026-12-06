@@ -100,4 +100,3 @@ function getPuzzleStats(session: WoodpeckerSession, puzzleIndex: number): Woodpe
     lastOutcome: 'none',
   };
 }
-
