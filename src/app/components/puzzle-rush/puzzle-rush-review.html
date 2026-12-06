@@ -35,6 +35,7 @@
     <p class="review-message" role="status">{{ message() }}</p>
   }
 
+  @if (mistake(); as error) { <app-refutation-strip [mistake]="error"/> }
   <div class="review-buttons">
     @if (solutionVisible()) {
       <button class="ui-btn subtle" type="button" (click)="restart()">Riprova</button>

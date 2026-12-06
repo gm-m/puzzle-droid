@@ -48,6 +48,7 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
   @Input() turnColor: 'white' | 'black' = 'white';
   @Input() legalDests: Map<Key, Key[]> = new Map();
   @Input() orientation: 'white' | 'black' = 'white';
+  @Input() arrowColor: 'green' | 'red' = 'green';
   @Input() bestMoveArrow: { from: Key; to: Key } | null = null;
   @Input() puzzleHintSquare: Key | null = null;
   @Input() showCoordinates = true;
@@ -195,7 +196,7 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
     return [
       ...(this.puzzleHintSquare ? [{ orig: this.puzzleHintSquare, brush: 'yellow' as const }] : []),
       ...(this.bestMoveArrow
-        ? [{ orig: this.bestMoveArrow.from, dest: this.bestMoveArrow.to, brush: 'green' as const }]
+        ? [{ orig: this.bestMoveArrow.from, dest: this.bestMoveArrow.to, brush: this.arrowColor }]
         : []),
     ];
   }

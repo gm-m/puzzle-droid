@@ -132,6 +132,7 @@ export class LibraryPanelComponent {
   @Output() readonly filesSelected = new EventEmitter<FileList | null>();
   @Output() readonly uploadResultsDismissed = new EventEmitter<void>();
   @Output() readonly modeChanged = new EventEmitter<LibraryModeChange>();
+  @Output() readonly playPosition = new EventEmitter<{fen: string; result?: string; title?: string}>();
   @Output() readonly gameSelected = new EventEmitter<LibraryGameSelection>();
   @Output() readonly itemRemoved = new EventEmitter<string>();
   @Output() readonly dashboardRequested = new EventEmitter<string>();

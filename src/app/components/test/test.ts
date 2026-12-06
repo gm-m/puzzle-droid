@@ -36,6 +36,10 @@ import { ShellLayoutService } from '../../services/shell-layout.service';
 import { HapticsService } from '../../services/haptics.service';
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
 
+import type { Mistake } from '../../services/refutation.service';
+
+import { SparringStateService } from '../../services/sparring-state.service';
+
 interface LibraryGameListEntry {
   id: string;
   index: number;
@@ -96,6 +100,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly showEvalBar = signal(true);
   readonly fenFeedback = signal('');
   readonly pgnFeedback = signal('');
+  readonly sparring = inject(SparringStateService);
+  readonly mistake = signal<Mistake | null>(null);
   readonly puzzleMessage = signal('');
   readonly currentPgnComment = signal('');
   readonly toastMessage = signal('');
@@ -230,6 +236,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         params.get('puzzleIndex'),
       );
     });
+    if (history.state?.trainingPgn) this.applyPgn(history.state.trainingPgn);
+    else if (history.state?.trainingFen) this.applyFen(history.state.trainingFen);
     if (!this.isRushReview()) {
       this.analyzePosition();
     }
@@ -1000,6 +1008,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   onBoardMove(move: BoardMove): void {
+    this.mistake.set(null);
     if (this.isPuzzleActive()) {
       if (this.isPuzzleAutoPlaying()) {
         this.syncGameState();
@@ -1943,7 +1952,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     if (!this.settings().puzzleEngineCheck) {
-      this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, 'Mossa sbagliata, riprova.');
+      this.mistake.set({ fen: this.chess.fen(), move: playedUci });
+    this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, 'Mossa sbagliata, riprova.');
       this.syncGameState();
       return;
     }
@@ -1996,6 +2006,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
+    this.mistake.set({ fen: this.chess.fen(), move: playedUci });
     this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, 'Mossa sbagliata, riprova.');
     this.syncGameState();
   }

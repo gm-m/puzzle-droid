@@ -21,6 +21,7 @@ export const routes: Routes = [
     path: 'rush',
     component: PuzzleRushComponent,
   },
+  { path: 'play', loadComponent: () => import('./components/play-vs-engine/play-vs-engine').then(m => m.PlayVsEngineComponent) },
   {
     path: ':view',
     component: ChessWorkspaceComponent,
