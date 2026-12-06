@@ -145,7 +145,7 @@ describe('ChessWorkspaceComponent', () => {
     expect(component.moveHistorySan()).toEqual(['O-O', 'O-O-O', 'Rf1']);
   });
 
-  it('should save a position bookmark with title, note and current fen', () => {
+  it('should save a position bookmark with title, note and current fen', async () => {
     component.applyFen('4k3/8/8/8/8/8/8/4K3 w - - 0 1');
 
     component.savePositionBookmark({
@@ -159,7 +159,8 @@ describe('ChessWorkspaceComponent', () => {
     expect(bookmarks[0].note).toBe('Da rivedere');
     expect(bookmarks[0].fen).toBe('4k3/8/8/8/8/8/8/4K3 w - - 0 1');
     expect(component.fenFeedback()).toBe('Posizione salvata nei bookmark.');
-    expect(window.localStorage.setItem).toHaveBeenCalled();
+    await component['library'].load();
+    expect((await TestBed.inject(LibraryStorageService).records('bookmarks')).length).toBe(1);
   });
 
   it('should load a bookmark and switch to analysis view', () => {

@@ -13,7 +13,13 @@ export interface PersistedLibraryItem {
 export const LEGACY_LIBRARY_STORAGE_KEY = 'puzzle-droid-library-items-v1';
 
 const DB_NAME = 'puzzle-droid';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+export const TRAINING_STORES = {
+  'game-analyses': 'gameKey',
+  'repertoire-progress': 'nodeKey',
+  bookmarks: 'id',
+} as const;
+export type TrainingStore = keyof typeof TRAINING_STORES;
 const STORE_NAME = 'library-items';
 
 /**
@@ -86,6 +92,27 @@ export class LibraryStorageService {
     if (!db) writeLegacy(this.cache);
   }
 
+  async records<T>(name: TrainingStore): Promise<T[]> {
+    const db = await this.openDb();
+    if (!db) return JSON.parse(localStorage.getItem('puzzle-droid-' + name) ?? '[]');
+    return runRequest<T[]>(db, store => store.getAll(), name);
+  }
+
+  async saveRecords<T extends object>(name: TrainingStore, values: T[], replace = false): Promise<void> {
+    const db = await this.openDb();
+    if (db) {
+      await runTransaction(db, 'readwrite', store => {
+        if (replace) store.clear();
+        values.forEach(value => store.put(value));
+      }, name);
+    } else {
+      const key = TRAINING_STORES[name];
+      const existing: Record<string, unknown>[] = replace ? [] : JSON.parse(localStorage.getItem('puzzle-droid-' + name) ?? '[]');
+      const merged = new Map([...existing, ...values].map(value => [Reflect.get(value, key), value]));
+      localStorage.setItem('puzzle-droid-' + name, JSON.stringify([...merged.values()]));
+    }
+  }
+
   private async readInitialItems(): Promise<PersistedLibraryItem[]> {
     const db = await this.openDb();
     if (!db) {
@@ -124,6 +151,9 @@ export class LibraryStorageService {
       try {
         const request = indexedDB.open(DB_NAME, DB_VERSION);
         request.onupgradeneeded = () => {
+          for (const [name, keyPath] of Object.entries(TRAINING_STORES)) {
+            if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath });
+          }
           if (!request.result.objectStoreNames.contains(STORE_NAME)) {
             request.result.createObjectStore(STORE_NAME, { keyPath: 'id' });
           }
@@ -147,19 +177,19 @@ export class LibraryStorageService {
   }
 }
 
-function runTransaction(db: IDBDatabase, mode: IDBTransactionMode, work: (store: IDBObjectStore) => void): Promise<void> {
+function runTransaction(db: IDBDatabase, mode: IDBTransactionMode, work: (store: IDBObjectStore) => void, name = STORE_NAME): Promise<void> {
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, mode);
+    const transaction = db.transaction(name, mode);
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'));
-    work(transaction.objectStore(STORE_NAME));
+    work(transaction.objectStore(name));
   });
 }
 
-function runRequest<T>(db: IDBDatabase, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+function runRequest<T>(db: IDBDatabase, work: (store: IDBObjectStore) => IDBRequest<T>, name = STORE_NAME): Promise<T> {
   return new Promise((resolve, reject) => {
-    const request = work(db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME));
+    const request = work(db.transaction(name, 'readonly').objectStore(name));
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });

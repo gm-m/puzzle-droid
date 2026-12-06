@@ -39,6 +39,7 @@ describe('PuzzleRushComponent', () => {
         {
           provide: LibraryStorageService,
           useValue: {
+            records: () => Promise.resolve([]),
             loadAll: () =>
               Promise.resolve([
                 { id: 'games', name: 'Partite', pgn: '[Event "A"]\n\n1. e4 e5 *', mode: 'view' },
