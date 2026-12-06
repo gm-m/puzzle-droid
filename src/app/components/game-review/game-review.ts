@@ -9,48 +9,269 @@ import { StockfishService } from '../../services/stockfish.service';
 import { pgnParser } from '../../utils/pgn-parser';
 import { TrainingBoardComponent } from '../training-board/training-board';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
+import { AppIconComponent } from '../ui/app-icon/app-icon';
+import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 import { EvalGraphComponent } from './eval-graph';
 
 @Component({
-  selector:'app-game-review', imports:[FormsModule, RouterLink, TrainingBoardComponent, AppBottomSheetComponent, EvalGraphComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush, styleUrl:'../training-board/training-page.scss', template:`
-    <main id="main-content"><h1>Analisi partita</h1>
-      @if (game(); as game) {
-        <p>{{ game.white }} · {{ game.black }} {{ game.event }}</p>
-        <div class="actions"><label>Profondità <select [(ngModel)]="depth" [disabled]="running()"><option [ngValue]="12">Rapida · 12</option><option [ngValue]="16">Accurata · 16</option></select></label>
-          @if (running()) { <button class="ui-btn" (click)="stop()">Stop</button> }
-          @else { <button class="ui-btn ink" [disabled]="!game.uciMoves.length" (click)="start()">Analizza partita</button> }
+  selector: 'app-game-review',
+  imports: [FormsModule, RouterLink, TrainingBoardComponent, AppBottomSheetComponent, AppIconComponent, EmptyStateComponent, EvalGraphComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../training-board/training-page.scss',
+  styles: [`
+    .gr-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .gr-compare {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-radius: 14px; background: var(--surface-2n); font-size: 13.5px;
+    }
+    .gr-compare-moves { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--font-mono); font-weight: 600; }
+    .gr-moves-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .gr-moves-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+      max-height: 290px; overflow-y: auto; padding-right: 2px;
+    }
+    .gr-ply-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--bg); color: var(--ink); font-family: var(--font-mono); font-size: 12.5px;
+      cursor: pointer; text-align: left;
+      transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+    }
+    .gr-ply-btn:hover { background: var(--surface-2n); }
+    .gr-ply-btn[aria-pressed='true'] { border-color: var(--accent); background: var(--primary-soft); font-weight: 700; }
+    .gr-badge { font-weight: 700; padding: 1px 5px; border-radius: 6px; font-size: 11px; }
+    .gr-badge.blunder { background: var(--bad-soft); color: var(--bad); }
+    .gr-badge.mistake, .gr-badge.inaccuracy { background: var(--warn-soft); color: var(--warn); }
+    .gr-badge.best { background: var(--good-soft); color: var(--good); }
+    .gr-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+    .gr-error-pill {
+      padding: 4px 10px; border-radius: 999px; font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+      background: var(--surface-2n); color: var(--ink);
+    }
+    .gr-error-pill.blunder { background: var(--bad-soft); color: var(--bad); }
+    .gr-error-pill.mistake { background: var(--warn-soft); color: var(--warn); }
+  `],
+  template: `
+    <main id="main-content">
+      <header class="tp-head">
+        <a class="ui-icon-btn" routerLink="/library" aria-label="Torna alla libreria" title="Torna alla libreria">
+          <app-icon name="arrow-left"></app-icon>
+        </a>
+        <div class="tp-head-copy">
+          <span class="ui-kicker">ANALISI PARTITA</span>
+          <h1 class="ui-display">{{ game() ? gameTitle(game()!) : 'Analisi partita' }}</h1>
+          @if (game()?.event) {
+            <p class="tp-head-sub">{{ game()!.event }}</p>
+          }
         </div>
-        <progress [value]="plies().length" [max]="game.uciMoves.length || 1"></progress>
-        <p>Analisi mossa {{ plies().length }} / {{ game.uciMoves.length }}</p>
-        @if (report(); as r) { <p>Accuratezza · Bianco {{ r.whiteAccuracy }}% · Nero {{ r.blackAccuracy }}%</p>
-          <p>{{ counts() }}</p> }
-        @if (plies().length) {
-          <app-eval-graph [plies]="plies()" [selected]="selected()" (select)="selected.set($event)"/>
-          <app-training-board [fen]="plies()[selected()].fenBefore" [suggestion]="plies()[selected()].bestUci"/>
-          <p>{{ plies()[selected()].playedSan }} · Migliore {{ plies()[selected()].bestSan }}</p>
-          <div class="actions">@for (p of plies(); track p.ply) {
-            <button class="ui-btn" [attr.aria-pressed]="selected() === p.ply-1" (click)="selected.set(p.ply-1)">{{ p.ply }} · {{ p.playedSan }}{{ badges[p.classification] }} · {{ p.cpLoss }} cp</button>
-          }</div>
-        }
-        @if (report()) { <button class="ui-btn accent" (click)="sheet.set(true)">Crea collezione puzzle dai tuoi errori</button> }
-        @if (created(); as item) {
-          <div class="actions"><a class="ui-btn ink" routerLink="/analysis" [queryParams]="{resumeWoodpecker:1,pgnId:item.id,puzzleIndex:firstGenerated}">Allena ora · Woodpecker</a>
-          <a class="ui-btn" routerLink="/library" [queryParams]="{libraryItem:item.id}">Apri collezione puzzle</a></div>
-        }
+      </header>
+
+      @if (game(); as game) {
+        <div class="tp-layout">
+          <div class="tp-board-col">
+            @if (plies().length) {
+              @let active = plies()[selected()];
+              <section class="ui-card tp-board-card">
+                <app-eval-graph [plies]="plies()" [selected]="selected()" (select)="selected.set($event)" />
+                <div class="tp-board-wrap">
+                  <app-training-board
+                    [fen]="active.fenBefore"
+                    [orientation]="active.fenBefore.split(' ')[1] === 'w' ? 'white' : 'black'"
+                    [suggestion]="active.bestUci"
+                  />
+                </div>
+                <div class="gr-compare">
+                  <div class="gr-compare-moves">
+                    <span>Giocata: {{ active.playedSan }}{{ badges[active.classification] }}</span>
+                    <span>·</span>
+                    <span>Migliore: {{ active.bestSan }}</span>
+                  </div>
+                  @if (active.cpLoss > 0) {
+                    <span class="tp-pill" [class.bad]="active.classification === 'blunder'" [class.warn]="active.classification === 'mistake' || active.classification === 'inaccuracy'">
+                      -{{ active.cpLoss }} cp
+                    </span>
+                  }
+                </div>
+                <div class="gr-nav">
+                  <button type="button" class="ui-btn subtle" [disabled]="selected() <= 0" (click)="step(-1)">
+                    <app-icon name="previous"></app-icon>
+                    Precedente
+                  </button>
+                  <span class="tp-pill">{{ active.ply }} / {{ plies().length }}</span>
+                  <button type="button" class="ui-btn subtle" [disabled]="selected() >= plies().length - 1" (click)="step(1)">
+                    Successiva
+                    <app-icon name="next"></app-icon>
+                  </button>
+                </div>
+              </section>
+            } @else {
+              <section class="ui-card tp-board-card">
+                <div class="tp-board-wrap">
+                  <app-training-board [fen]="game.initialFen" />
+                </div>
+                <div class="tp-board-meta">
+                  <span>{{ game.uciMoves.length }} semimosse pronte per l'analisi</span>
+                </div>
+              </section>
+            }
+          </div>
+
+          <div class="tp-side-col">
+            <section class="ui-card tp-card">
+              <div class="tp-field">
+                <span class="tp-field-label">Profondità motore</span>
+                <div class="ui-seg" role="group" aria-label="Profondità">
+                  <button type="button" [class.active]="depth === 12" [disabled]="running()" (click)="depth = 12">Rapida · d12</button>
+                  <button type="button" [class.active]="depth === 16" [disabled]="running()" (click)="depth = 16">Accurata · d16</button>
+                </div>
+              </div>
+
+              @if (running() || plies().length) {
+                <div class="tp-progress-wrap">
+                  <div class="tp-progress-meta">
+                    <span>Analisi mossa {{ plies().length }} / {{ game.uciMoves.length }}</span>
+                    <span>{{ progressPercent(game.uciMoves.length) }}%</span>
+                  </div>
+                  <div class="tp-progress-track">
+                    <div class="tp-progress-fill" [style.width.%]="progressPercent(game.uciMoves.length)"></div>
+                  </div>
+                </div>
+              }
+
+              <div class="tp-actions tp-actions-grow">
+                @if (running()) {
+                  <button type="button" class="ui-btn danger-soft" (click)="stop()">Stop</button>
+                } @else {
+                  <button type="button" class="ui-btn ink" [disabled]="!game.uciMoves.length" (click)="start()">
+                    <app-icon name="bolt"></app-icon>
+                    Analizza partita
+                  </button>
+                }
+                @if (report()) {
+                  <button type="button" class="ui-btn accent" (click)="sheet.set(true)">
+                    <app-icon name="plus"></app-icon>
+                    Crea collezione puzzle dai tuoi errori
+                  </button>
+                }
+              </div>
+
+              @if (status()) {
+                <p class="tp-banner subtle" role="status">{{ status() }}</p>
+              }
+            </section>
+
+            @if (created(); as item) {
+              <section class="ui-card tp-card">
+                <span class="ui-kicker">COLLEZIONE PRONTA</span>
+                <p class="tp-banner good">Puzzle salvati in "{{ item.name }}".</p>
+                <div class="tp-actions tp-actions-grow">
+                  <a class="ui-btn ink" routerLink="/analysis" [queryParams]="{resumeWoodpecker:1,pgnId:item.id,puzzleIndex:firstGenerated}">
+                    Allena ora · Woodpecker
+                  </a>
+                  <a class="ui-btn ghost" routerLink="/library" [queryParams]="{libraryItem:item.id}">
+                    Apri collezione puzzle
+                  </a>
+                </div>
+              </section>
+            }
+
+            @if (report(); as r) {
+              <div class="tp-kpi-grid">
+                <div class="tp-kpi">
+                  <span class="tp-kpi-label">Bianco</span>
+                  <span class="tp-kpi-value">{{ r.whiteAccuracy }}%</span>
+                  <span class="tp-kpi-sub">Accuratezza</span>
+                </div>
+                <div class="tp-kpi">
+                  <span class="tp-kpi-label">Nero</span>
+                  <span class="tp-kpi-value">{{ r.blackAccuracy }}%</span>
+                  <span class="tp-kpi-sub">Accuratezza</span>
+                </div>
+              </div>
+
+              <div class="gr-counts">
+                <span class="gr-error-pill blunder">Blunder {{ countOf('blunder') }}</span>
+                <span class="gr-error-pill mistake">Errori {{ countOf('mistake') }}</span>
+                <span class="gr-error-pill">Imprecisioni {{ countOf('inaccuracy') }}</span>
+              </div>
+            }
+
+            @if (plies().length) {
+              <section class="ui-card tp-card">
+                <div class="gr-moves-head">
+                  <span class="ui-kicker">MOSSE ANALIZZATE</span>
+                  <div class="ui-seg compact" role="group" aria-label="Filtro mosse">
+                    <button type="button" [class.active]="!onlyErrors()" (click)="onlyErrors.set(false)">Tutte</button>
+                    <button type="button" [class.active]="onlyErrors()" (click)="onlyErrors.set(true)">Solo errori</button>
+                  </div>
+                </div>
+                <div class="gr-moves-grid">
+                  @for (p of visiblePlies(); track p.ply) {
+                    <button type="button" class="gr-ply-btn" [attr.aria-pressed]="selected() === p.ply - 1" (click)="selected.set(p.ply - 1)">
+                      <span>{{ movePrefix(p.ply) }} {{ p.playedSan }}</span>
+                      @if (badges[p.classification]) {
+                        <span class="gr-badge" [class]="p.classification">{{ badges[p.classification] }}</span>
+                      }
+                    </button>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        </div>
+      } @else if (status()) {
+        <app-empty-state [title]="status()" description="Seleziona una partita dalla libreria per avviare l'analisi." />
       }
-      <p role="status">{{ status() }}</p><a class="ui-btn" routerLink="/library">Torna alla libreria</a>
+
       <app-bottom-sheet [open]="sheet()" title="Crea puzzle dagli errori" (closed)="sheet.set(false)">
-        <label>Colore <select [(ngModel)]="color"><option value="both">Entrambi</option><option value="w">Bianco</option><option value="b">Nero</option></select></label>
-        <label>Soglia <select [(ngModel)]="threshold"><option [ngValue]="200">Blunder ≥ 200 cp</option><option [ngValue]="100">Errori ≥ 100 cp</option></select></label>
-        <p>{{ previewCount() }} momenti critici</p>
-        <label>Destinazione <select [(ngModel)]="target"><option value="">Nuova collezione</option>
-          @for (i of library.items(); track i.id) { @if (i.mode === 'puzzle') { <option [value]="i.id">{{ i.name }}</option> } }
-        </select></label>
-        @if (!target) { <label>Nome <input [(ngModel)]="name" maxlength="100"></label> }
-        <button class="ui-btn accent" [disabled]="saving() || !previewCount() || (!name.trim() && !target)" (click)="save()">Salva collezione</button>
+        <div class="tp-sheet-form">
+          <div class="tp-field">
+            <span class="tp-field-label">Colore</span>
+            <div class="ui-seg" role="group" aria-label="Colore">
+              <button type="button" [class.active]="color === 'both'" (click)="color = 'both'">Entrambi</button>
+              <button type="button" [class.active]="color === 'w'" (click)="color = 'w'">Bianco</button>
+              <button type="button" [class.active]="color === 'b'" (click)="color = 'b'">Nero</button>
+            </div>
+          </div>
+
+          <div class="tp-field">
+            <span class="tp-field-label">Soglia errore</span>
+            <div class="ui-seg" role="group" aria-label="Soglia">
+              <button type="button" [class.active]="threshold === 200" (click)="threshold = 200">Blunder ≥ 200 cp</button>
+              <button type="button" [class.active]="threshold === 100" (click)="threshold = 100">Errori ≥ 100 cp</button>
+            </div>
+          </div>
+
+          <p class="tp-banner" [class.good]="previewCount() > 0" [class.subtle]="previewCount() === 0">
+            {{ previewCount() }} momenti critici trovati
+          </p>
+
+          <div class="tp-field">
+            <label for="gr-target">Destinazione</label>
+            <select id="gr-target" class="tp-input" [(ngModel)]="target">
+              <option value="">Nuova collezione</option>
+              @for (i of library.items(); track i.id) {
+                @if (i.mode === 'puzzle') {
+                  <option [value]="i.id">{{ i.name }}</option>
+                }
+              }
+            </select>
+          </div>
+
+          @if (!target) {
+            <div class="tp-field">
+              <label for="gr-name">Nome collezione</label>
+              <input id="gr-name" class="tp-input" [(ngModel)]="name" maxlength="100" />
+            </div>
+          }
+
+          <button type="button" class="ui-btn accent" [disabled]="saving() || !previewCount() || (!name.trim() && !target)" (click)="save()">
+            Salva collezione
+          </button>
+        </div>
       </app-bottom-sheet>
-    </main>`
+    </main>
+  `,
 })
 export class GameReviewComponent implements OnInit, OnDestroy {
   readonly library = inject(LibraryService);
@@ -62,61 +283,139 @@ export class GameReviewComponent implements OnInit, OnDestroy {
   readonly plies = signal<AnalyzedPly[]>([]);
   readonly report = signal<GameAnalysisRecord | null>(null);
   readonly selected = signal(0);
-  readonly badges = {best:'!',good:'',inaccuracy:'?!',mistake:'?',blunder:'??'};
-  readonly counts = computed(() => ['blunder','mistake','inaccuracy'].map((c,i) =>
-    ['Blunder','Errori','Imprecisioni'][i] + ' ' + this.plies().filter(p => p.classification === c).length).join(' · '));
+  readonly onlyErrors = signal(false);
+  readonly badges = { best: '!', good: '', inaccuracy: '?!', mistake: '?', blunder: '??' };
+  readonly visiblePlies = computed(() =>
+    this.onlyErrors()
+      ? this.plies().filter((p) => p.classification === 'blunder' || p.classification === 'mistake' || p.classification === 'inaccuracy')
+      : this.plies(),
+  );
   readonly running = signal(false);
   readonly sheet = signal(false);
   readonly saving = signal(false);
   readonly created = signal<PgnLibraryItem | null>(null);
   readonly status = signal('Caricamento…');
-  depth = 12; color = 'both'; threshold = 200; target = ''; name = 'I miei errori'; firstGenerated = 0;
+  depth = 12;
+  color = 'both';
+  threshold = 200;
+  target = '';
+  name = 'I miei errori';
+  firstGenerated = 0;
   private controller?: AbortController;
 
   async ngOnInit() {
     await this.library.load();
-    const item = this.library.all().find(i => i.id === this.params.get('itemId'));
+    const item = this.library.all().find((i) => i.id === this.params.get('itemId'));
     const index = Number(this.params.get('gameIndex'));
-    const game = item?.games[index] ?? (history.state?.reviewPgn ? pgnParser.parsePgnGames(history.state.reviewPgn,'import')[index] : null);
+    const game = item?.games[index] ?? (history.state?.reviewPgn ? pgnParser.parsePgnGames(history.state.reviewPgn, 'import')[index] : null);
     this.game.set(game ?? null);
     this.status.set(game ? '' : 'Partita non trovata.');
     if (game) {
       const cached = await this.analysis.cached(this.key);
-      if (cached?.plies.length === game.uciMoves.length && cached?.plies.every((p,i) =>
-        p.playedUci === game.uciMoves[i] && p.fenBefore === game.positions[i].fen)) this.restore(cached);
+      if (
+        cached?.plies.length === game.uciMoves.length &&
+        cached?.plies.every((p, i) => p.playedUci === game.uciMoves[i] && p.fenBefore === game.positions[i].fen)
+      ) {
+        this.restore(cached);
+      }
     }
   }
+
+  gameTitle(game: PgnLibraryGame): string {
+    if (game.white && game.black) return `${game.white} – ${game.black}`;
+    return game.event || 'Analisi partita';
+  }
+
+  movePrefix(ply: number): string {
+    const num = Math.ceil(ply / 2);
+    return ply % 2 === 1 ? `${num}.` : `${num}…`;
+  }
+
+  progressPercent(total: number): number {
+    return total ? Math.round((this.plies().length / total) * 100) : 0;
+  }
+
+  countOf(classification: AnalyzedPly['classification']): number {
+    return this.plies().filter((p) => p.classification === classification).length;
+  }
+
+  step(delta: number): void {
+    const next = Math.max(0, Math.min(this.plies().length - 1, this.selected() + delta));
+    this.selected.set(next);
+  }
+
   private restore(record: GameAnalysisRecord) {
-    this.report.set(record); this.plies.set(record.plies); this.depth = record.depth;
+    this.report.set(record);
+    this.plies.set(record.plies);
+    this.depth = record.depth;
     this.status.set('Analisi salvata sul dispositivo.');
   }
+
   async start() {
     const game = this.game();
     if (!game || this.running()) return;
-    if ((this.report()?.depth ?? 0) >= this.depth) { this.status.set('Analisi già disponibile.'); return; }
+    if ((this.report()?.depth ?? 0) >= this.depth) {
+      this.status.set('Analisi già disponibile.');
+      return;
+    }
     this.controller = new AbortController();
-    this.running.set(true); this.report.set(null); this.selected.set(0); this.plies.set([]); this.status.set('');
+    this.running.set(true);
+    this.report.set(null);
+    this.selected.set(0);
+    this.plies.set([]);
+    this.status.set('');
     try {
-      const record = await this.analysis.analyze(this.key,game,this.depth,p => this.plies.update(rows => [...rows,p]),this.controller.signal);
+      const record = await this.analysis.analyze(
+        this.key,
+        game,
+        this.depth,
+        (p) => this.plies.update((rows) => [...rows, p]),
+        this.controller.signal,
+      );
       if (record) this.restore(record);
       else this.status.set('Analisi interrotta. Puoi riavviarla.');
-    } catch { this.status.set('Impossibile completare o salvare l’analisi.'); }
-    finally { this.running.set(false); }
+    } catch {
+      this.status.set('Impossibile completare o salvare l’analisi.');
+    } finally {
+      this.running.set(false);
+    }
   }
-  stop() { this.controller?.abort(); }
-  previewCount() { return this.report()?.plies.filter(p => p.cpLoss >= this.threshold && (this.color === 'both' || p.fenBefore.split(' ')[1] === this.color)).length ?? 0; }
+
+  stop() {
+    this.controller?.abort();
+  }
+
+  previewCount() {
+    return (
+      this.report()?.plies.filter(
+        (p) => p.cpLoss >= this.threshold && (this.color === 'both' || p.fenBefore.split(' ')[1] === this.color),
+      ).length ?? 0
+    );
+  }
+
   async save() {
-    const record = this.report(), game = this.game();
+    const record = this.report();
+    const game = this.game();
     if (!record || !game || this.saving()) return;
     this.saving.set(true);
     try {
-      const games = this.analysis.extractPuzzlesPgn(record,this,game);
-      this.firstGenerated = this.library.items().find(i => i.id === this.target)?.games.length ?? 0;
-      const item = this.target ? await this.library.appendGames(this.target,games) :
-        await this.library.createGeneratedCollection(this.name.trim(), games, 'puzzle');
-      this.created.set(item); this.sheet.set(false);
-    } catch (e) { this.status.set(e instanceof Error ? e.message : 'Salvataggio non riuscito.'); this.sheet.set(false); }
-    finally { this.saving.set(false); }
+      const games = this.analysis.extractPuzzlesPgn(record, this, game);
+      this.firstGenerated = this.library.items().find((i) => i.id === this.target)?.games.length ?? 0;
+      const item = this.target
+        ? await this.library.appendGames(this.target, games)
+        : await this.library.createGeneratedCollection(this.name.trim(), games, 'puzzle');
+      this.created.set(item);
+      this.sheet.set(false);
+    } catch (e) {
+      this.status.set(e instanceof Error ? e.message : 'Salvataggio non riuscito.');
+      this.sheet.set(false);
+    } finally {
+      this.saving.set(false);
+    }
   }
-  ngOnDestroy() { this.stop(); this.engine.destroy(); }
+
+  ngOnDestroy() {
+    this.stop();
+    this.engine.destroy();
+  }
 }

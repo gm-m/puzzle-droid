@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Chess } from 'chess.js';
+import type { Key } from 'chessground/types';
 import type { EngineScore } from '../../models/engine.models';
 import type { SparringConfig } from '../../models/sparring.models';
 import { StockfishService } from '../../services/stockfish.service';
@@ -11,50 +12,173 @@ import { TrainingBoardComponent } from '../training-board/training-board';
 import type { BoardMove } from '../chess-board/chess-board';
 import { EvalBarComponent } from '../eval-bar/eval-bar';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
+import { AppIconComponent } from '../ui/app-icon/app-icon';
 
 @Component({
-  selector: 'app-play-vs-engine', imports: [TrainingBoardComponent, FormsModule, EvalBarComponent, AppBottomSheetComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush, styleUrl: '../training-board/training-page.scss',
-  styles: ['.sparring-board { width:min(100%, 58vh); margin:auto; display:flex; align-items:stretch; gap:.4rem } .sparring-board app-training-board { min-width:0; flex:1 }'],
-  template: `<main id="main-content"><h1>{{ config.title || 'Gioca contro Stockfish' }}</h1>
-    <p>Obiettivo · {{ config.goal === 'win' ? 'Vinci' : config.goal === 'draw' ? 'Patta' : 'Partita libera' }}</p>
-    <div class="sparring-board">
-      @if (showEval) { <app-eval-bar [score]="score()"/> }
-      <app-training-board [fen]="fen()" [enabled]="!setup() && !busy() && !end() && playerTurn()" [orientation]="config.playerColor"
-      [suggestion]="hint()" (moved)="play($event)"/>
-    </div>
-    <p>{{ chess.history().join(' ') }}</p>
-    <p role="status">{{ end() || message() }}</p>
-    <div class="actions">
-      @if (lost()) {
-        <button class="ui-btn" (click)="undo()">Annulla mossa</button>
-        <button class="ui-btn" (click)="undo(true)">Vedi mossa migliore</button>
-      }
-      @if (end()) { <button class="ui-btn ink" (click)="analysis()">Analizza questa partita</button> }
-      @else if (!setup()) {
-        @if (!busy() && !playerTurn()) { <button class="ui-btn" (click)="reply()">Chiedi risposta al motore</button> }
-        <button class="ui-btn subtle" (click)="finish('Resa')">Abbandona partita</button>
-      }
-      <button class="ui-btn" (click)="back()">Indietro</button>
-    </div>
-    <app-bottom-sheet [open]="setup()" title="Gioca da questa posizione" (closed)="back()">
-      <label>Colore <select [(ngModel)]="config.playerColor"><option value="white">Bianco</option><option value="black">Nero</option></select></label>
-      <label>Livello Stockfish <select [(ngModel)]="level">
-        @for (preset of presets; track preset.label; let i = $index) { <option [ngValue]="i">{{ preset.label }}</option> }
-      </select></label>
-      <label>Obiettivo <select [(ngModel)]="config.goal"><option value="free">Libero</option><option value="win">Vinci</option><option value="draw">Patta</option></select></label>
-      <label><input type="checkbox" [(ngModel)]="showEval"> Mostra barra eval</label>
-      <button class="ui-btn accent" (click)="start()">Inizia partita</button>
-    </app-bottom-sheet></main>`
+  selector: 'app-play-vs-engine',
+  imports: [TrainingBoardComponent, FormsModule, EvalBarComponent, AppBottomSheetComponent, AppIconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: '../training-board/training-page.scss',
+  template: `
+    <main id="main-content">
+      <header class="tp-head">
+        <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="back()">
+          <app-icon name="arrow-left"></app-icon>
+        </button>
+        <div class="tp-head-copy">
+          <span class="ui-kicker">SPARRING MOTORE</span>
+          <h1 class="ui-display">{{ config.title || 'Gioca contro Stockfish' }}</h1>
+        </div>
+        <div class="tp-head-trail">
+          <span class="tp-pill" [class.accent]="config.goal === 'win'" [class.warn]="config.goal === 'draw'">
+            {{ config.goal === 'win' ? 'Vinci' : config.goal === 'draw' ? 'Patta' : 'Libera' }}
+          </span>
+        </div>
+      </header>
+
+      <div class="tp-layout">
+        <div class="tp-board-col">
+          <section class="ui-card tp-board-card">
+            <div class="tp-board-wrap">
+              @if (showEval) {
+                <app-eval-bar [score]="score()" />
+              }
+              <app-training-board
+                [fen]="fen()"
+                [enabled]="!setup() && !busy() && !end() && playerTurn()"
+                [orientation]="config.playerColor"
+                [suggestion]="hint()"
+                [lastMove]="lastMove()"
+                (moved)="play($event)"
+              />
+            </div>
+            <div class="tp-board-meta">
+              <span class="tp-turn">
+                <span class="tp-turn-dot" [class.black]="chess.turn() === 'b'" aria-hidden="true"></span>
+                {{ busy() ? 'Stockfish sta pensando…' : playerTurn() ? 'Tocca a te' : 'Turno di Stockfish' }}
+              </span>
+              <span class="tp-pill">{{ presets[level].label }}</span>
+            </div>
+          </section>
+        </div>
+
+        <div class="tp-side-col">
+          @if (end() || message()) {
+            <p class="tp-banner" [class.bad]="lost()" [class.good]="end().includes('Obiettivo raggiunto') || end().includes('Hai vinto')" role="status">
+              {{ end() || message() }}
+            </p>
+          }
+
+          <section class="ui-card tp-card">
+            <span class="ui-kicker">MOSSE GIOCATE</span>
+            @if (chess.history().length) {
+              <div class="tp-move-strip">
+                @for (san of chess.history(); track $index) {
+                  <span>
+                    @if ($index % 2 === 0) {
+                      <span class="tp-move-num">{{ $index / 2 + 1 }}.</span>
+                    }
+                    {{ san }}
+                  </span>
+                }
+              </div>
+            } @else {
+              <p class="tp-head-sub">Nessuna mossa ancora giocata.</p>
+            }
+
+            <div class="tp-actions tp-actions-grow">
+              @if (lost()) {
+                <button type="button" class="ui-btn ink" (click)="undo()">Annulla mossa</button>
+                <button type="button" class="ui-btn ghost" (click)="undo(true)">
+                  <app-icon name="hint"></app-icon>
+                  Vedi mossa migliore
+                </button>
+              }
+              @if (end()) {
+                <button type="button" class="ui-btn accent" (click)="analysis()">
+                  <app-icon name="chart"></app-icon>
+                  Analizza questa partita
+                </button>
+              } @else if (!setup()) {
+                @if (!busy() && !playerTurn()) {
+                  <button type="button" class="ui-btn ink" (click)="reply()">Chiedi risposta al motore</button>
+                }
+                @if (!lost() && !busy() && chess.history().length >= 2) {
+                  <button type="button" class="ui-btn ghost" (click)="undoPair()">Annulla mossa</button>
+                }
+                <button type="button" class="ui-btn danger-soft" (click)="finish('Resa')">
+                  <app-icon name="surrender"></app-icon>
+                  Abbandona partita
+                </button>
+              }
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <app-bottom-sheet [open]="setup()" title="Gioca da questa posizione" (closed)="back()">
+        <div class="tp-sheet-form">
+          <div class="tp-field">
+            <span class="tp-field-label">Gioca con</span>
+            <div class="ui-seg" role="group" aria-label="Colore">
+              <button type="button" [class.active]="config.playerColor === 'white'" (click)="config.playerColor = 'white'">Bianco</button>
+              <button type="button" [class.active]="config.playerColor === 'black'" (click)="config.playerColor = 'black'">Nero</button>
+            </div>
+          </div>
+
+          <div class="tp-field">
+            <span class="tp-field-label">Livello Stockfish</span>
+            <div class="tp-preset-grid" role="group" aria-label="Livello Stockfish">
+              @for (preset of presets; track preset.label; let i = $index) {
+                <button type="button" class="tp-preset" [class.active]="level === i" (click)="level = i">
+                  <strong>{{ preset.name }}</strong>
+                  <small>{{ preset.elo }}</small>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="tp-field">
+            <span class="tp-field-label">Obiettivo</span>
+            <div class="ui-seg" role="group" aria-label="Obiettivo">
+              <button type="button" [class.active]="config.goal === 'free'" (click)="config.goal = 'free'">Libero</button>
+              <button type="button" [class.active]="config.goal === 'win'" (click)="config.goal = 'win'">Vinci</button>
+              <button type="button" [class.active]="config.goal === 'draw'" (click)="config.goal = 'draw'">Patta</button>
+            </div>
+          </div>
+
+          <div class="ui-card tp-switch-card">
+            <label class="ui-row">
+              <span class="ui-row-copy">
+                <span class="ui-row-title">Mostra barra eval</span>
+                <span class="ui-row-sub">Valutazione in tempo reale a fianco della scacchiera</span>
+              </span>
+              <input type="checkbox" class="ui-switch" [(ngModel)]="showEval" />
+            </label>
+          </div>
+
+          <button type="button" class="ui-btn accent" (click)="start()">
+            <app-icon name="play"></app-icon>
+            Inizia partita
+          </button>
+        </div>
+      </app-bottom-sheet>
+    </main>
+  `,
 })
-export class PlayVsEngineComponent implements OnDestroy {
+export class PlayVsEngineComponent implements OnInit, OnDestroy {
   private readonly engine = inject(StockfishService);
   private readonly router = inject(Router);
   readonly config: SparringConfig = { initialFen: STARTING_FEN, playerColor: 'white', goal: 'free', ...history.state?.sparring };
   readonly chess = new Chess(this.config.initialFen);
   readonly fen = signal(this.chess.fen());
-  readonly presets = [{label:'Principiante ~1000', skill:0, ms:100}, {label:'Club ~1500', skill:8, ms:350},
-    {label:'Esperto ~2000', skill:15, ms:700}, {label:'Massimo', skill:20, ms:1500}];
+  readonly lastMove = signal<[Key, Key] | null>(null);
+  readonly presets = [
+    { label: 'Principiante ~1000', name: 'Principiante', elo: '~1000 Elo', skill: 0, ms: 100 },
+    { label: 'Club ~1500', name: 'Club', elo: '~1500 Elo', skill: 8, ms: 350 },
+    { label: 'Esperto ~2000', name: 'Esperto', elo: '~2000 Elo', skill: 15, ms: 700 },
+    { label: 'Massimo', name: 'Massimo', elo: 'Stockfish 17', skill: 20, ms: 1500 },
+  ];
   level = 1;
   showEval = false;
   readonly setup = signal(true);
@@ -78,7 +202,10 @@ export class PlayVsEngineComponent implements OnDestroy {
     this.message.set('Obiettivo suggerito dalla valutazione iniziale.');
   }
 
-  playerTurn() { return this.chess.turn() === (this.config.playerColor === 'white' ? 'w' : 'b'); }
+  playerTurn() {
+    return this.chess.turn() === (this.config.playerColor === 'white' ? 'w' : 'b');
+  }
+
   async start() {
     this.setup.set(false);
     this.engine.init();
@@ -95,7 +222,8 @@ export class PlayVsEngineComponent implements OnDestroy {
     this.before = this.chess.fen();
     this.lost.set(false);
     this.hint.set(undefined);
-    this.chess.move(move);
+    const played = this.chess.move(move);
+    this.lastMove.set([played.from as Key, played.to as Key]);
     this.fen.set(this.chess.fen());
     if (this.terminal()) return;
     this.busy.set(true);
@@ -126,8 +254,12 @@ export class PlayVsEngineComponent implements OnDestroy {
     const move = await this.engine.findBestMove(this.fen(), this.config);
     if (generation !== this.generation) return;
     this.busy.set(false);
-    if (!move) { this.message.set('Risposta del motore non disponibile.'); return; }
-    this.chess.move(move);
+    if (!move) {
+      this.message.set('Risposta del motore non disponibile.');
+      return;
+    }
+    const played = this.chess.move(move);
+    this.lastMove.set([played.from as Key, played.to as Key]);
     this.fen.set(this.chess.fen());
     if (!this.terminal()) {
       if (this.showEval) {
@@ -143,6 +275,7 @@ export class PlayVsEngineComponent implements OnDestroy {
 
   undo(show = false) {
     this.chess.undo();
+    this.syncLastMove();
     this.fen.set(this.chess.fen());
     this.lost.set(false);
     this.score.set(null);
@@ -150,23 +283,59 @@ export class PlayVsEngineComponent implements OnDestroy {
     this.message.set('Riprova.');
   }
 
+  undoPair() {
+    this.chess.undo();
+    if (!this.playerTurn()) this.chess.undo();
+    this.syncLastMove();
+    this.fen.set(this.chess.fen());
+    this.hint.set(undefined);
+    this.message.set('Mossa annullata. Tocca a te.');
+  }
+
+  private syncLastMove() {
+    const history = this.chess.history({ verbose: true });
+    const last = history.at(-1);
+    this.lastMove.set(last ? [last.from as Key, last.to as Key] : null);
+  }
+
   private terminal(): boolean {
     if (!this.chess.isGameOver()) return false;
     const won = this.chess.isCheckmate() && !this.playerTurn();
-    const reached = this.config.goal === 'win' && won || this.config.goal === 'draw' && (won || this.chess.isDraw());
-    this.finish((this.chess.isCheckmate() ? won ? 'Hai vinto per matto.' : 'Stockfish vince per matto.' : 'Patta.') +
-      (reached ? ' Obiettivo raggiunto.' : ''));
+    const reached = (this.config.goal === 'win' && won) || (this.config.goal === 'draw' && (won || this.chess.isDraw()));
+    this.finish(
+      (this.chess.isCheckmate() ? (won ? 'Hai vinto per matto.' : 'Stockfish vince per matto.') : 'Patta.') +
+        (reached ? ' Obiettivo raggiunto.' : ''),
+    );
     return true;
   }
+
   finish(text: string) {
     ++this.generation;
     this.engine.stop();
-    const winner = text === 'Resa' ? this.config.playerColor === 'white' ? 'b' : 'w' :
-      this.chess.isCheckmate() ? this.chess.turn() === 'w' ? 'b' : 'w' : null;
+    const winner =
+      text === 'Resa'
+        ? this.config.playerColor === 'white'
+          ? 'b'
+          : 'w'
+        : this.chess.isCheckmate()
+          ? this.chess.turn() === 'w'
+            ? 'b'
+            : 'w'
+          : null;
     this.chess.header('Result', winner === 'w' ? '1-0' : winner === 'b' ? '0-1' : '1/2-1/2');
     this.end.set(text);
   }
-  analysis() { void this.router.navigate(['/analysis'], {state: {trainingPgn: this.chess.pgn(), trainingFen: this.config.initialFen}}); }
-  back() { void this.router.navigateByUrl(this.config.returnUrl || '/library'); }
-  ngOnDestroy() { ++this.generation; this.engine.destroy(); }
+
+  analysis() {
+    void this.router.navigate(['/analysis'], { state: { trainingPgn: this.chess.pgn(), trainingFen: this.config.initialFen } });
+  }
+
+  back() {
+    void this.router.navigateByUrl(this.config.returnUrl || '/library');
+  }
+
+  ngOnDestroy() {
+    ++this.generation;
+    this.engine.destroy();
+  }
 }

@@ -23,7 +23,22 @@
         </label>
       </div>
     </header>
-    <button class="ui-row ui-card" (click)="dailyRequested.emit()"><span class="ui-row-copy"><strong>Ripasso del giorno</strong><small>{{ dueCount }} posizioni in scadenza</small></span><span>Inizia ripasso</span></button>
+    <button type="button" class="daily-review-banner ui-card" [class.has-due]="dueCount > 0" (click)="dailyRequested.emit()">
+      <span class="daily-review-glyph" aria-hidden="true">
+        <app-icon name="bolt"></app-icon>
+      </span>
+      <span class="daily-review-copy">
+        <span class="ui-kicker">RIPETIZIONE SPAZIATA</span>
+        <strong>Ripasso del giorno</strong>
+        <small>{{ dueCount > 0 ? dueCount + ' posizioni in scadenza' : '0 posizioni in scadenza · Tutto in pari' }}</small>
+      </span>
+      <span class="daily-review-cta">
+        @if (dueCount > 0) {
+          <span class="daily-due-pill">{{ dueCount }}</span>
+        }
+        <app-icon name="chevron-right"></app-icon>
+      </span>
+    </button>
     @if (isUploadInProgress || uploadResults.length > 0) {
       <section class="upload-results ui-card" aria-live="polite" aria-atomic="true">
         @if (isUploadInProgress) {
@@ -279,7 +294,6 @@
             <h2 class="ui-display">{{ collectionTitle(item.name) }}</h2>
             <p>{{ item.games.length }} partite</p>
           </div>
-          <button class="ui-btn subtle" (click)="repertoireRequested.emit(item.id)">Studia repertorio aperture</button>
           <div class="ui-seg mode-seg" role="group" aria-label="Modalità">
             <button type="button" [class.active]="item.mode === 'puzzle'"
             [attr.aria-pressed]="item.mode === 'puzzle'" (click)="setItemMode(item, 'puzzle')">Puzzle</button>
@@ -296,6 +310,13 @@
             <p class="ui-kicker" aria-live="polite">{{ detailSessionLabel(item) }}</p>
           }
           <section class="detail-settings ui-card">
+            <button type="button" class="ui-row" aria-label="Studia repertorio aperture" (click)="repertoireRequested.emit(item.id)">
+              <span class="ui-row-copy">
+                <span class="ui-row-title">Studia repertorio aperture</span>
+                <span class="ui-row-sub">Allena le varianti del PGN con ripetizione spaziata</span>
+              </span>
+              <app-icon name="chevron-right" class="ui-row-trail"></app-icon>
+            </button>
             @if (item.mode === 'puzzle') {
               <button type="button" class="ui-row" (click)="openSheet('options')">
                 <span class="ui-row-copy">
@@ -395,27 +416,46 @@
                             <div class="game-list">
                               @for (entry of visibleGameEntries(item); track trackByGameEntry($index, entry)) {
                                 <div class="game-row ui-card">
-                                  <span class="game-n" aria-hidden="true">{{ entry.index + 1 }}</span>
-                                  <button type="button" class="game-open" (click)="onGameClick(item, entry.game, entry.index)">
-                                    <strong>{{ gameRowTitle(entry) }}</strong>
-                                    <small>{{ gameRowSub(entry) }}</small>
-                                  </button>
-                                  <div class="game-side">
-                                    @if (item.mode === 'view') { <button class="ui-btn subtle" (click)="onGameClick(item, entry.game, entry.index, true)">Indovina la mossa</button>
-                                      <button class="ui-btn subtle" (click)="reviewRequested.emit({id:item.id,index:entry.index})">Analizza partita</button> }
-                                    @if (entry.game.headers?.['FEN']) { <button class="ui-btn subtle" (click)="playPosition.emit({fen: entry.game.initialFen, result: entry.game.result, title: gameRowTitle(entry)})">Palestra finali</button> }
-                                    @if (item.mode === 'puzzle' && puzzleStatusBadge(item.id, entry.index, entry.game.id); as badge) {
-                                      <app-status-badge [tone]="badge.tone">{{ badge.label }}</app-status-badge>
-                                    }
+                                  <div class="game-row-main">
+                                    <span class="game-n" aria-hidden="true">{{ entry.index + 1 }}</span>
+                                    <button type="button" class="game-open" (click)="onGameClick(item, entry.game, entry.index)">
+                                      <strong>{{ gameRowTitle(entry) }}</strong>
+                                      <small>{{ gameRowSub(entry) }}</small>
+                                    </button>
                                     @if (item.mode === 'puzzle') {
-                                      <button type="button" class="play-as"
-                                        [attr.aria-label]="'Colore con cui giocare la partita ' + (entry.index + 1) + ': ' + playAsLabel(entry.game.id)"
-                                        (click)="cyclePuzzlePlayerColor(entry.game.id)">
-                                        <em>GIOCA CON</em>
-                                        <b>{{ playAsLabel(entry.game.id) }}</b>
-                                      </button>
+                                      <div class="game-side">
+                                        @if (puzzleStatusBadge(item.id, entry.index, entry.game.id); as badge) {
+                                          <app-status-badge [tone]="badge.tone">{{ badge.label }}</app-status-badge>
+                                        }
+                                        <button type="button" class="play-as"
+                                          [attr.aria-label]="'Colore con cui giocare la partita ' + (entry.index + 1) + ': ' + playAsLabel(entry.game.id)"
+                                          (click)="cyclePuzzlePlayerColor(entry.game.id)">
+                                          <em>GIOCA CON</em>
+                                          <b>{{ playAsLabel(entry.game.id) }}</b>
+                                        </button>
+                                      </div>
                                     }
                                   </div>
+                                  @if (item.mode === 'view' || entry.game.headers?.['FEN']) {
+                                    <div class="game-quick-actions">
+                                      @if (item.mode === 'view') {
+                                        <button type="button" class="game-chip" (click)="onGameClick(item, entry.game, entry.index, true)">
+                                          <app-icon name="hint"></app-icon>
+                                          Indovina la mossa
+                                        </button>
+                                        <button type="button" class="game-chip" (click)="reviewRequested.emit({id:item.id,index:entry.index})">
+                                          <app-icon name="chart"></app-icon>
+                                          Analizza partita
+                                        </button>
+                                      }
+                                      @if (entry.game.headers?.['FEN']) {
+                                        <button type="button" class="game-chip" (click)="playPosition.emit({fen: entry.game.initialFen, result: entry.game.result, title: gameRowTitle(entry)})">
+                                          <app-icon name="bolt"></app-icon>
+                                          Palestra finali
+                                        </button>
+                                      }
+                                    </div>
+                                  }
                                 </div>
                               }
                               @if (filteredGameEntries(item).length === 0) {
