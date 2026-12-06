@@ -108,6 +108,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly fenFeedback = signal('');
   readonly pgnFeedback = signal('');
   private importedPgn = '';
+  openRepertoire(id: string) { void this.router.navigate(['/repertoire', id]); }
   reviewLibraryGame(event: {id:string; index:number}) { void this.router.navigate(['/game-review', event.id, event.index]); }
   async openGameReview() {
     const location = this.getCurrentLibraryGameLocation();
