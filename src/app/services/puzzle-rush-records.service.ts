@@ -5,7 +5,10 @@ import { RUSH_MODES, type RushBest, type RushMode, type RushPrefs, type RushRunS
 const STORAGE_KEY = 'puzzle-droid-puzzle-rush-v1';
 const HISTORY_LIMIT = 50;
 
+export interface RushMistake { id: string; fen: string; moves: string[]; label: string; dueAt: number; wrongCount: number }
+
 interface RushStore {
+  mistakes: RushMistake[];
   prefs: RushPrefs;
   filtersByCollection: Record<string, MetadataFilters>;
   best: Record<string, RushBest>;
@@ -18,6 +21,17 @@ const DEFAULT_PREFS: RushPrefs = { collectionId: null, mode: 'blitz3', opponentM
 @Injectable({ providedIn: 'root' })
 export class PuzzleRushRecordsService {
   private readonly store = signal<RushStore>(readStore());
+
+  readonly mistakes = () => this.store().mistakes;
+  saveMistakes(entries: RushMistake[]) {
+    const merged = new Map(this.mistakes().map(entry => [entry.id, entry]));
+    for (const entry of entries) merged.set(entry.id, { ...entry, wrongCount: (merged.get(entry.id)?.wrongCount ?? 0) + 1 });
+    this.write({ ...this.store(), mistakes: [...merged.values()].sort((a,b) => b.dueAt - a.dueAt).slice(0,200) });
+  }
+  reviewMistake(id: string, solved: boolean) {
+    this.write({ ...this.store(), mistakes: this.mistakes().flatMap(entry => entry.id !== id ? [entry] : solved ? [] :
+      [{ ...entry, dueAt: Date.now() + 900000, wrongCount: entry.wrongCount + 1 }]) });
+  }
 
   readonly prefs = () => this.store().prefs;
 
@@ -92,7 +106,7 @@ function isMode(value: unknown): value is RushMode {
 }
 
 function readStore(): RushStore {
-  const empty: RushStore = { prefs: { ...DEFAULT_PREFS }, filtersByCollection: {}, best: {}, history: [] };
+  const empty: RushStore = { mistakes: [], prefs: { ...DEFAULT_PREFS }, filtersByCollection: {}, best: {}, history: [] };
   if (typeof localStorage === 'undefined') return empty;
 
   try {
@@ -110,6 +124,7 @@ function readStore(): RushStore {
     );
 
     return {
+      mistakes: Array.isArray(raw.mistakes) ? raw.mistakes.filter(m => m?.fen && Array.isArray(m.moves)) : [],
       prefs: {
         collectionId: typeof prefs.collectionId === 'string' ? prefs.collectionId : null,
         mode: isMode(prefs.mode) ? prefs.mode : DEFAULT_PREFS.mode,

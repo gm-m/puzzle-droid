@@ -23,6 +23,7 @@ export interface LibraryModeChange {
 }
 
 export interface LibraryGameSelection {
+  guessGame?: PgnLibraryGame;
   itemId: string;
   gameId: string;
   gameTitle: string;
@@ -120,6 +121,9 @@ const DEFAULT_WOODPECKER_TARGET_DAYS = 28;
 export class LibraryPanelComponent {
   @Input() items: PgnLibraryItem[] = [];
   @Input() famousTacticsItems: PgnLibraryItem[] = [];
+  @Input() dueCount = 0;
+  @Output() dailyRequested = new EventEmitter<void>();
+  @Output() bookmarkReview = new EventEmitter<string>();
   @Input() openedItemId: string | null = null;
   @Input() positionBookmarks: PositionBookmark[] = [];
   @Input() currentFen = '';
@@ -889,10 +893,11 @@ export class LibraryPanelComponent {
     });
   }
 
-  onGameClick(item: PgnLibraryItem, game: PgnLibraryGame, gameIndex: number): void {
+  onGameClick(item: PgnLibraryItem, game: PgnLibraryGame, gameIndex: number, guess = false): void {
     const batchConfig = this.buildBatchConfig(item);
 
     this.gameSelected.emit({
+      guessGame: guess ? game : undefined,
       itemId: item.id,
       gameId: game.id,
       gameTitle: this.gameTitle(gameIndex, item),

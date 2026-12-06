@@ -40,6 +40,13 @@ import type { Mistake } from '../../services/refutation.service';
 
 import { SparringStateService } from '../../services/sparring-state.service';
 
+import { updatePuzzleStatsOnSuccess, updatePuzzleStatsOnFailure } from '../../utils/woodpecker-srs';
+import { tacticalThemes } from '../../utils/tactical-themes';
+
+import { DailyReviewService, woodpeckerKey } from '../../services/daily-review.service';
+
+import { GuessTheMoveComponent } from '../guess-the-move/guess-the-move';
+
 interface LibraryGameListEntry {
   id: string;
   index: number;
@@ -50,7 +57,7 @@ type AppView = 'analysis' | 'library' | 'settings';
 
 @Component({
   selector: 'app-chess-workspace',
-  imports: [ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppDialogComponent, AppIconComponent, AppToastComponent],
+  imports: [GuessTheMoveComponent, ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppDialogComponent, AppIconComponent, AppToastComponent],
   templateUrl: './test.html',
   styleUrl: './test.scss',
 })
@@ -100,6 +107,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly showEvalBar = signal(true);
   readonly fenFeedback = signal('');
   readonly pgnFeedback = signal('');
+  readonly guessGame = signal<PgnLibraryGame | null>(null);
+  endGuess(ply: number) { this.guessGame.set(null); this.onMoveJumpRequested(ply); this.analyzePosition(); }
+  readonly daily = inject(DailyReviewService);
+  startDailyReview() { void this.router.navigate(['/daily-review']); }
   readonly sparring = inject(SparringStateService);
   readonly mistake = signal<Mistake | null>(null);
   readonly puzzleMessage = signal('');
@@ -474,7 +485,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   @HostListener('window:keydown', ['$event'])
   onWindowKeyDown(event: KeyboardEvent): void {
-    if (this.libraryGameDetails() !== null) {
+    if (this.guessGame() || this.libraryGameDetails() !== null) {
       return;
     }
 
@@ -878,6 +889,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   onLibraryGameSelected(selection: LibraryGameSelection): void {
+    this.guessGame.set(null);
+    this.mistake.set(null);
     try {
       this.chess.load(selection.initialFen);
     } catch {
@@ -993,6 +1006,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.pgnFeedback.set('');
     this.syncGameState();
     this.setActiveView('analysis');
+    if (selection.guessGame) { this.stockfish.stop(); this.guessGame.set(selection.guessGame); return; }
     this.analyzePosition();
 
     if (selection.mode === 'puzzle') {
@@ -2351,7 +2365,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     const elapsedMs = this.consumePuzzleAttemptElapsedMs();
-    const updatedStats = this.updatePuzzleStatsOnSuccess(session, location.gameIndex, elapsedMs);
+    const updatedStats = updatePuzzleStatsOnSuccess(session, location.gameIndex, elapsedMs);
     const failedQueue = session.failedQueue.filter((entry) => entry !== location.gameIndex);
     const puzzleStatsByIndex = {
       ...session.puzzleStatsByIndex,
@@ -2455,7 +2469,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
-    const updatedStats = this.updatePuzzleStatsOnFailure(session, location.gameIndex, elapsedMs, options?.skipped === true);
+    const updatedStats = updatePuzzleStatsOnFailure(session, location.gameIndex, elapsedMs, options?.skipped === true);
     const failedQueue = Array.from(new Set([...session.failedQueue, location.gameIndex])).sort((a, b) => a - b);
     const solvedIndexes = session.solvedIndexes.filter((index) => index !== location.gameIndex);
     const updatedSession: WoodpeckerSession = {
@@ -2525,106 +2539,6 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     return null;
   }
 
-  private updatePuzzleStatsOnSuccess(session: WoodpeckerSession, puzzleIndex: number, elapsedMs: number): WoodpeckerPuzzleStats {
-    const now = Date.now();
-    const key = String(puzzleIndex);
-    const previous = this.getPuzzleStats(session, puzzleIndex);
-    const nextTotalAttempts = previous.totalAttempts + 1;
-    const nextTotalSolve = previous.totalSolveTimeMs + elapsedMs;
-    const speedFactor = elapsedMs <= 15000 ? 1.25 : elapsedMs <= 45000 ? 1 : 0.8;
-    const nextEase = this.clamp(previous.ease + (elapsedMs <= 15000 ? 0.1 : elapsedMs > 90000 ? -0.15 : 0.02), 1.3, 2.8);
-    const nextInterval = Math.max(1, Math.round(Math.max(1, previous.intervalDays) * nextEase * speedFactor));
-
-    return {
-      ...previous,
-      totalAttempts: nextTotalAttempts,
-      correctAttempts: previous.correctAttempts + 1,
-      totalSolveTimeMs: nextTotalSolve,
-      averageSolveTimeMs: Math.round(nextTotalSolve / nextTotalAttempts),
-      currentStreak: previous.currentStreak + 1,
-      bestStreak: Math.max(previous.bestStreak, previous.currentStreak + 1),
-      ease: nextEase,
-      intervalDays: nextInterval,
-      dueAt: now + nextInterval * ChessWorkspaceComponent.DAY_MS,
-      lastAttemptAt: now,
-      lastElapsedMs: elapsedMs,
-      lastOutcome: 'solved',
-      wrongAttempts: previous.wrongAttempts,
-      skippedAttempts: previous.skippedAttempts,
-    };
-  }
-
-  private updatePuzzleStatsOnFailure(
-    session: WoodpeckerSession,
-    puzzleIndex: number,
-    elapsedMs: number,
-    skipped = false,
-  ): WoodpeckerPuzzleStats {
-    const now = Date.now();
-    const previous = this.getPuzzleStats(session, puzzleIndex);
-    const nextTotalAttempts = previous.totalAttempts + 1;
-    const nextTotalSolve = previous.totalSolveTimeMs + elapsedMs;
-
-    return {
-      ...previous,
-      totalAttempts: nextTotalAttempts,
-      wrongAttempts: previous.wrongAttempts + (skipped ? 0 : 1),
-      skippedAttempts: previous.skippedAttempts + (skipped ? 1 : 0),
-      totalSolveTimeMs: nextTotalSolve,
-      averageSolveTimeMs: Math.round(nextTotalSolve / nextTotalAttempts),
-      currentStreak: 0,
-      ease: Math.max(1.3, previous.ease - 0.2),
-      intervalDays: 1,
-      dueAt: now + 15 * 60 * 1000,
-      lastAttemptAt: now,
-      lastElapsedMs: elapsedMs,
-      lastOutcome: 'failed',
-      correctAttempts: previous.correctAttempts,
-      bestStreak: previous.bestStreak,
-    };
-  }
-
-  private getPuzzleStats(session: WoodpeckerSession, puzzleIndex: number): WoodpeckerPuzzleStats {
-    const key = String(puzzleIndex);
-    const existing = session.puzzleStatsByIndex[key];
-    if (existing) {
-      return {
-        totalAttempts: Math.max(0, Math.trunc(Number(existing.totalAttempts ?? 0))),
-        correctAttempts: Math.max(0, Math.trunc(Number(existing.correctAttempts ?? 0))),
-        wrongAttempts: Math.max(0, Math.trunc(Number(existing.wrongAttempts ?? 0))),
-        skippedAttempts: Math.max(0, Math.trunc(Number(existing.skippedAttempts ?? 0))),
-        totalSolveTimeMs: Math.max(0, Math.trunc(Number(existing.totalSolveTimeMs ?? 0))),
-        averageSolveTimeMs: Math.max(0, Math.trunc(Number(existing.averageSolveTimeMs ?? 0))),
-        currentStreak: Math.max(0, Math.trunc(Number(existing.currentStreak ?? 0))),
-        bestStreak: Math.max(0, Math.trunc(Number(existing.bestStreak ?? 0))),
-        ease: this.clamp(Number(existing.ease ?? 2.1), 1.3, 2.8),
-        intervalDays: Math.max(1, Math.trunc(Number(existing.intervalDays ?? 1))),
-        dueAt: Number.isFinite(Number(existing.dueAt)) ? Number(existing.dueAt) : Date.now(),
-        lastAttemptAt: Number.isFinite(Number(existing.lastAttemptAt)) ? Number(existing.lastAttemptAt) : 0,
-        lastElapsedMs: Math.max(0, Math.trunc(Number(existing.lastElapsedMs ?? 0))),
-        lastOutcome:
-          existing.lastOutcome === 'solved' || existing.lastOutcome === 'failed' ? existing.lastOutcome : 'none',
-      };
-    }
-
-    return {
-      totalAttempts: 0,
-      correctAttempts: 0,
-      wrongAttempts: 0,
-      skippedAttempts: 0,
-      totalSolveTimeMs: 0,
-      averageSolveTimeMs: 0,
-      currentStreak: 0,
-      bestStreak: 0,
-      ease: 2.1,
-      intervalDays: 1,
-      dueAt: Date.now(),
-      lastAttemptAt: 0,
-      lastElapsedMs: 0,
-      lastOutcome: 'none',
-    };
-  }
-
   private recordWoodpeckerAttempt(
     location: { item: PgnLibraryItem; gameIndex: number },
     correct: boolean,
@@ -2648,40 +2562,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private detectTacticalTheme(expectedUci: string): TacticalTheme {
-    const parsed = this.parseUciMove(expectedUci);
-    if (!parsed) {
-      return 'Manovra';
-    }
-
-    if (parsed.promotion) {
-      return 'Promozione';
-    }
-
-    const isWhiteCastle = parsed.from === 'e1' && (parsed.to === 'g1' || parsed.to === 'c1');
-    const isBlackCastle = parsed.from === 'e8' && (parsed.to === 'g8' || parsed.to === 'c8');
-    if (isWhiteCastle || isBlackCastle) {
-      return 'Arrocco';
-    }
-
-    const legalMoves = this.chess.moves({ verbose: true }) as ChessMove[];
-    const matchedMove = legalMoves.find((candidate) => {
-      const candidatePromotion = typeof candidate.promotion === 'string' ? candidate.promotion : undefined;
-      return candidate.from === parsed.from && candidate.to === parsed.to && candidatePromotion === parsed.promotion;
-    });
-
-    if (!matchedMove) {
-      return 'Manovra';
-    }
-
-    if (matchedMove.san.includes('+') || matchedMove.san.includes('#')) {
-      return 'Scacco';
-    }
-
-    if (typeof matchedMove.captured === 'string' && matchedMove.captured.length > 0) {
-      return 'Cattura';
-    }
-
-    return 'Manovra';
+    const location = this.getCurrentLibraryGameLocation();
+    return tacticalThemes(location?.item.games[location.gameIndex], this.chess.fen(), expectedUci)[0];
   }
 
   private markPuzzleAttemptStart(): void {
@@ -3006,6 +2888,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     try {
+      this.daily.refresh();
       localStorage.setItem(ChessWorkspaceComponent.WOODPECKER_STORAGE_KEY, JSON.stringify(this.woodpeckerSessionsByKey));
     } catch {
       // Ignore persistence errors (private mode / quota).
@@ -3051,12 +2934,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private getWoodpeckerSessionKey(item: PgnLibraryItem): string {
-    let hash = this.pgnHashByItem.get(item);
-    if (hash === undefined) {
-      hash = this.hashText(item.pgn);
-      this.pgnHashByItem.set(item, hash);
-    }
-    return `${item.name}|${item.games.length}|${hash}`;
+    return woodpeckerKey(item);
   }
 
   private hasWoodpeckerSessionForItem(item: PgnLibraryItem): boolean {
@@ -3116,7 +2994,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private canHandleLibrarySwipe(): boolean {
-    return this.activeView() === 'analysis' && this.currentLibrarySelection !== null && !this.isWorkspaceOverlayOpen();
+    return !this.guessGame() && this.activeView() === 'analysis' && this.currentLibrarySelection !== null && !this.isWorkspaceOverlayOpen();
   }
 
   private syncOpenedLibraryItemFromQuery(rawItemId: string | null): void {
@@ -3165,6 +3043,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private applyViewState(view: AppView): void {
+    if (view !== 'analysis') this.guessGame.set(null);
     const leavingPuzzle = this.activeView() === 'analysis' && view !== 'analysis' && this.isPuzzleMode();
     this.activeView.set(view);
     if (leavingPuzzle) {

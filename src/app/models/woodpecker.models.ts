@@ -1,4 +1,4 @@
-export type TacticalTheme = 'Scacco' | 'Cattura' | 'Promozione' | 'Arrocco' | 'Manovra';
+export type TacticalTheme = string;
 
 export type WoodpeckerPuzzleCycleStatus = 'unseen' | 'solved' | 'slow' | 'failed';
 
