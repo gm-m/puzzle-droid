@@ -11,4 +11,3 @@ export function woodpeckerKey(item: PgnLibraryItem) {
   }
   return key;
 }
-
