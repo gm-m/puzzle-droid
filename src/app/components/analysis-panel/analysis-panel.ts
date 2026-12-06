@@ -55,6 +55,7 @@ export class AnalysisPanelComponent {
   private dialogTrigger: HTMLElement | null = null;
 
   @Input() mistake: Mistake | null = null;
+  @Output() gameReview = new EventEmitter<void>();
   @Output() playPosition = new EventEmitter<void>();
   @Input() isAnalyzing = false;
   @Input() bestMove = '-';

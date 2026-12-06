@@ -400,7 +400,8 @@
                                     <small>{{ gameRowSub(entry) }}</small>
                                   </button>
                                   <div class="game-side">
-                                    @if (item.mode === 'view') { <button class="ui-btn subtle" (click)="onGameClick(item, entry.game, entry.index, true)">Indovina la mossa</button> }
+                                    @if (item.mode === 'view') { <button class="ui-btn subtle" (click)="onGameClick(item, entry.game, entry.index, true)">Indovina la mossa</button>
+                                      <button class="ui-btn subtle" (click)="reviewRequested.emit({id:item.id,index:entry.index})">Analizza partita</button> }
                                     @if (entry.game.headers?.['FEN']) { <button class="ui-btn subtle" (click)="playPosition.emit({fen: entry.game.initialFen, result: entry.game.result, title: gameRowTitle(entry)})">Palestra finali</button> }
                                     @if (item.mode === 'puzzle' && puzzleStatusBadge(item.id, entry.index, entry.game.id); as badge) {
                                       <app-status-badge [tone]="badge.tone">{{ badge.label }}</app-status-badge>
