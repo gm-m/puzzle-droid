@@ -15,6 +15,9 @@ interface PendingAnalyze {
   multiPv: number;
   skillLevel: number;
   searchMoves?: string[];
+  moveTimeMs?: number;
+  priority?: number;
+  onBestMove?: (uci: string) => void;
   /** Set for one-shot probes: their result goes here instead of the listener. */
   resolve?: (lines: EngineLine[] | null) => void;
 }
@@ -24,6 +27,9 @@ interface PendingAnalyze {
 })
 export class StockfishService {
   private engine?: Worker;
+  private priority = 0;
+  private draining = false;
+  private onBestMove?: (uci: string) => void;
   private listener?: (event: StockfishEvent) => void;
   private readonly lines = new Map<number, EngineLine>();
   private whitePerspectiveFactor = 1;
@@ -52,6 +58,10 @@ export class StockfishService {
       this.handleEngineMessage(rawMessage);
     };
 
+    this.engine.onerror = () => {
+      this.destroy();
+      this.listener?.({ type: 'error', message: 'Engine non disponibile' });
+    };
     this.engine.postMessage('uci');
     this.engine.postMessage('isready');
   }
@@ -65,16 +75,8 @@ export class StockfishService {
     const depth = this.clamp(options.depth, 1, 30);
     const multiPv = this.clamp(options.multiPv, 1, 5);
     const skillLevel = this.clamp(options.skillLevel, 0, 20);
-    this.cancelProbes();
-    this.pendingAnalyze = { fen, depth, multiPv, skillLevel };
-    this.isSearchRunning = false;
-
-    this.lines.clear();
+    this.schedule({ fen, depth, multiPv, skillLevel, priority: 3 });
     this.listener?.({ type: 'line', lines: [] });
-
-    this.engine.postMessage('stop');
-    this.engine.postMessage('isready');
-
     return true;
   }
 
@@ -87,24 +89,54 @@ export class StockfishService {
       return Promise.resolve(null);
     }
 
+    return this.probe({ fen, searchMoves: moves, depth, skillLevel: 20, multiPv: moves.length });
+  }
+
+  evaluatePosition(fen: string, depth: number): Promise<EngineLine | null> {
+    return this.probe({ fen, depth, skillLevel: 20, multiPv: 1 }).then(lines => lines?.[0] ?? null);
+  }
+
+  async findBestMove(fen: string, options: { skillLevel: number; depth?: number; moveTimeMs?: number }): Promise<string | null> {
+    let move: string | null = null;
+    await this.probe({ fen, depth: options.depth ?? 30, multiPv: 1, skillLevel: options.skillLevel,
+      moveTimeMs: options.moveTimeMs, onBestMove: uci => { move = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci) ? uci : null; } });
+    return move;
+  }
+
+  async analyzeSequence(fens: string[], options: { depth: number; multiPv: number },
+    onProgress: (lines: EngineLine[], index: number) => void, signal: AbortSignal): Promise<boolean> {
+    const abort = () => { if (this.priority === 1) this.stop(); };
+    signal.addEventListener('abort', abort);
+    try {
+      for (const [index, fen] of fens.entries()) {
+        if (signal.aborted) return false;
+        const lines = await this.probe({ fen, ...options, skillLevel: 20, priority: 1 });
+        if (!lines || signal.aborted) return false;
+        onProgress(lines, index);
+      }
+      return true;
+    } finally { signal.removeEventListener('abort', abort); }
+  }
+
+  private probe(job: PendingAnalyze): Promise<EngineLine[] | null> {
+    if (!this.engine || this.priority > (job.priority ?? 2)) return Promise.resolve(null);
+    return new Promise(resolve => this.schedule({ ...job, priority: job.priority ?? 2, resolve }));
+  }
+
+  private schedule(job: PendingAnalyze): void {
     this.cancelProbes();
-    return new Promise((resolve) => {
-      this.pendingAnalyze = {
-        fen,
-        depth: this.clamp(depth, 1, 30),
-        multiPv: this.clamp(moves.length, 1, 5),
-        skillLevel: 20,
-        searchMoves: moves,
-        resolve,
-      };
-      this.isSearchRunning = false;
-      this.lines.clear();
-      this.engine!.postMessage('stop');
-      this.engine!.postMessage('isready');
-    });
+    this.draining ||= this.isSearchRunning;
+    this.isSearchRunning = false;
+    this.pendingAnalyze = job;
+    this.priority = job.priority ?? 2;
+    this.lines.clear();
+    this.engine!.postMessage('stop');
+    this.engine!.postMessage('isready');
   }
 
   stop(): void {
+    this.priority = 0;
+    this.draining ||= this.isSearchRunning;
     this.cancelProbes();
     this.pendingAnalyze = null;
     this.isSearchRunning = false;
@@ -114,6 +146,8 @@ export class StockfishService {
   }
 
   destroy(): void {
+    this.priority = 0;
+    this.draining = false;
     this.cancelProbes();
     this.pendingAnalyze = null;
     this.isSearchRunning = false;
@@ -125,17 +159,24 @@ export class StockfishService {
 
   private handleEngineMessage(message: string): void {
     if (message.startsWith('readyok')) {
-      this.startPendingAnalyze();
+      if (!this.draining) this.startPendingAnalyze();
       return;
     }
 
     if (message.startsWith('bestmove')) {
+      if (this.draining) {
+        this.draining = false;
+        this.startPendingAnalyze();
+        return;
+      }
       if (!this.isSearchRunning) {
         return;
       }
 
       this.isSearchRunning = false;
+      this.priority = 0;
       if (this.activeProbe) {
+        this.onBestMove?.(message.split(' ')[1]);
         const resolve = this.activeProbe;
         this.activeProbe = null;
         resolve(this.sortedLines());
@@ -181,16 +222,17 @@ export class StockfishService {
       return;
     }
 
-    const { fen, depth, multiPv, skillLevel, searchMoves, resolve } = this.pendingAnalyze;
+    const { fen, depth, multiPv, skillLevel, searchMoves, resolve, moveTimeMs, onBestMove } = this.pendingAnalyze;
     this.pendingAnalyze = null;
     this.whitePerspectiveFactor = this.getWhitePerspectiveFactor(fen);
     this.activeProbe = resolve ?? null;
+    this.onBestMove = onBestMove;
     this.isSearchRunning = true;
 
-    this.engine.postMessage(`setoption name MultiPV value ${multiPv}`);
-    this.engine.postMessage(`setoption name Skill Level value ${skillLevel}`);
+    this.engine.postMessage(`setoption name MultiPV value ${this.clamp(multiPv, 1, 5)}`);
+    this.engine.postMessage(`setoption name Skill Level value ${this.clamp(skillLevel, 0, 20)}`);
     this.engine.postMessage(`position fen ${fen}`);
-    this.engine.postMessage(`go depth ${depth}${searchMoves?.length ? ` searchmoves ${searchMoves.join(' ')}` : ''}`);
+    this.engine.postMessage(`go depth ${this.clamp(depth, 1, 30)}${moveTimeMs ? ` movetime ${this.clamp(moveTimeMs, 1, 60000)}` : ''}${searchMoves?.length ? ` searchmoves ${searchMoves.join(' ')}` : ''}`);
   }
 
   private parseLine(message: string): EngineLine | null {

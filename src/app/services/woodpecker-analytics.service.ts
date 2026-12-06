@@ -205,7 +205,9 @@ export class WoodpeckerAnalyticsService {
 
   async exportBackupBundle(): Promise<string> {
     const bundle: PuzzleDroidBackupBundle = {
-      version: 1,
+      version: 2,
+      trainingStores: Object.fromEntries(await Promise.all((['bookmarks', 'game-analyses', 'repertoire-progress'] as const)
+        .map(async name => [name, await this.libraryStorage.records<object>(name)]))),
       exportedAt: Date.now(),
       settings: this.readJson(SETTINGS_STORAGE_KEY),
       libraryItems: await this.libraryStorage.loadAll(),
@@ -231,6 +233,12 @@ export class WoodpeckerAnalyticsService {
         return { ok: false, message: 'Formato backup non valido.' };
       }
 
+      if (parsed.version === 2 && parsed.trainingStores) {
+        for (const name of ['bookmarks', 'game-analyses', 'repertoire-progress'] as const) {
+          const values = parsed.trainingStores[name];
+          if (Array.isArray(values)) await this.libraryStorage.saveRecords(name, values, true);
+        }
+      }
       if ('settings' in parsed) {
         this.writeJson(SETTINGS_STORAGE_KEY, parsed.settings ?? null);
       }

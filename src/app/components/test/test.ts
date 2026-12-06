@@ -31,7 +31,7 @@ import { validWoodpeckerCursor, type TacticalTheme, type WoodpeckerPuzzleStats, 
 
 import { WoodpeckerAnalyticsService } from '../../services/woodpecker-analytics.service';
 import { StockfishService } from '../../services/stockfish.service';
-import { LibraryStorageService, type PersistedLibraryItem } from '../../services/library-storage.service';
+import { LibraryService } from '../../services/library.service';
 import { ShellLayoutService } from '../../services/shell-layout.service';
 import { HapticsService } from '../../services/haptics.service';
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
@@ -115,9 +115,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly arePuzzlePiecesHidden = signal(false);
   readonly blindfoldCountdown = signal(0);
 
-  readonly libraryItems = signal<PgnLibraryItem[]>([]);
-  readonly famousTacticsItems = signal<PgnLibraryItem[]>([]);
-  readonly isLibraryLoading = signal(true);
+  private readonly library = inject(LibraryService);
+  readonly libraryItems = this.library.items;
+  readonly famousTacticsItems = this.library.famous;
+  readonly isLibraryLoading = this.library.isLoading;
   readonly isLibraryUploadInProgress = signal(false);
   readonly libraryUploadResults = signal<LibraryUploadResult[]>([]);
   readonly libraryOpenedItemId = signal<string | null>(null);
@@ -127,7 +128,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly isWorkspaceOverlayOpen = computed(() => this.isLibraryGamePickerOpen() || this.libraryGameDetails() !== null);
   readonly libraryGameFilter = signal('');
   readonly woodpeckerSession = signal<WoodpeckerSession | null>(null);
-  readonly positionBookmarks = signal<PositionBookmark[]>([]);
+  readonly positionBookmarks = this.library.bookmarks;
   readonly puzzlePlayerColorByGameId = signal<Record<string, PuzzlePlayerColor>>({});
   readonly activeBatchConfig = signal<PuzzleBatchConfig | null>(null);
   readonly batchQueue = signal<number[]>([]);
@@ -164,7 +165,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     value: Record<string, LibraryWoodpeckerSessionInfo>;
   } | null = null;
   private readonly pgnHashByItem = new WeakMap<PgnLibraryItem, string>();
-  private readonly libraryStorage = inject(LibraryStorageService);
+
   private readonly normalProgress = inject(NormalPuzzleProgressService);
   private readonly puzzleOptions = inject(LibraryPuzzleOptionsService);
   private readonly shell = inject(ShellLayoutService);
@@ -203,7 +204,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   ngOnInit(): void {
     void this.initializeLibrary();
-    this.loadPositionBookmarks();
+
     this.loadPuzzlePlayerColors();
     this.loadWoodpeckerSessions();
     this.routeParamsSubscription = this.route.paramMap.subscribe((params) => {
@@ -647,7 +648,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       const parsedItems = parsed.flatMap(({ item }) => (item ? [item] : []));
       this.libraryUploadResults.set(parsed.map(({ result }) => result));
       if (parsedItems.length > 0) {
-        this.libraryItems.update((items) => [...parsedItems, ...items]);
+
         if (!(await this.persistLibraryItems(parsedItems))) {
           this.libraryUploadResults.set(
             parsed.map(({ result }) =>
@@ -673,10 +674,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   onLibraryModeChanged(change: LibraryModeChange): void {
-    this.libraryItems.update((items) =>
-      items.map((item) => (item.id === change.id ? { ...item, mode: change.mode } : item)),
-    );
-    void this.persistLibraryItemById(change.id);
+    void this.library.updateMode(change.id, change.mode).catch(() => this.showToast('Impossibile salvare la modalità.', 'error'));
   }
 
   onLibraryPuzzlePlayerColorChanged(change: LibraryPuzzlePlayerColorChange): void {
@@ -697,8 +695,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const removingCurrentSelection = this.currentLibrarySelection?.itemId === itemId;
     const removingOpenedItem = this.libraryOpenedItemId() === itemId;
     const removedGameIds = new Set(this.findLibraryItemById(itemId)?.games.map((game) => game.id) ?? []);
-    this.libraryItems.update((items) => items.filter((item) => item.id !== itemId));
-    this.libraryStorage.deleteItem(itemId).catch(() => this.showToast('Impossibile rimuovere il PGN dall’archivio locale.', 'error'));
+    this.library.deleteItem(itemId).catch(() => this.showToast('Impossibile rimuovere il PGN dall’archivio locale.', 'error'));
     if (removedGameIds.size > 0) {
       this.puzzlePlayerColorByGameId.update((colors) =>
         Object.fromEntries(Object.entries(colors).filter(([gameId]) => !removedGameIds.has(gameId))),
@@ -2546,30 +2543,6 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     };
   }
 
-  private normalizePositionBookmark(value: unknown, index: number): PositionBookmark | null {
-    if (!value || typeof value !== 'object') {
-      return null;
-    }
-
-    const candidate = value as Partial<PositionBookmark>;
-    const fen = typeof candidate.fen === 'string' ? candidate.fen.trim() : '';
-    const title = typeof candidate.title === 'string' ? candidate.title.trim() : '';
-    if (!fen || !title) {
-      return null;
-    }
-
-    return {
-      id:
-        typeof candidate.id === 'string' && candidate.id.trim().length > 0
-          ? candidate.id.trim()
-          : `${Date.now()}-${index}-${this.hashText(`${title}|${fen}`)}`,
-      title,
-      note: typeof candidate.note === 'string' ? candidate.note.trim() : '',
-      fen,
-      createdAt: Number.isFinite(Number(candidate.createdAt)) ? Number(candidate.createdAt) : Date.now(),
-    };
-  }
-
   private updatePuzzleStatsOnFailure(
     session: WoodpeckerSession,
     puzzleIndex: number,
@@ -2906,81 +2879,17 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   private async initializeLibrary(): Promise<void> {
     try {
-      await Promise.all([this.loadLibraryItems(), this.loadFamousTacticsItems()]);
+      await this.library.load();
+    } catch {
+      this.showToast('Impossibile caricare la libreria.', 'error');
     } finally {
       this.isLibraryReady = true;
-      this.isLibraryLoading.set(false);
+
     }
 
     const params = this.route.snapshot.queryParamMap;
     this.syncOpenedLibraryItemFromQuery(params.get('libraryItem'));
     this.tryResumeWoodpeckerFromQuery(params.get('resumeWoodpecker'), params.get('pgnId'), params.get('puzzleIndex'));
-  }
-
-  private async loadLibraryItems(): Promise<void> {
-    try {
-      const persisted = await this.libraryStorage.loadAll();
-      const restored = persisted
-        .map((entry, index) => this.normalizePersistedLibraryItem(entry, index))
-        .filter((item): item is PersistedLibraryItem => item !== null)
-        .map((item) => {
-          const games = pgnParser.parsePgnGames(item.pgn, item.id);
-          const firstGame = games[0];
-
-          return {
-            id: item.id,
-            name: item.name,
-            pgn: item.pgn,
-            mode: item.mode,
-            woodpeckerInitialTargetDays: this.getNormalizedTargetDays(item.woodpeckerInitialTargetDays),
-            createdAt: item.createdAt,
-            games,
-            event: firstGame?.event,
-            white: firstGame?.white,
-            black: firstGame?.black,
-            result: firstGame?.result,
-          } as PgnLibraryItem;
-        });
-
-      // Keep anything imported while the archive was still loading.
-      this.libraryItems.update((current) => {
-        const restoredIds = new Set(restored.map((item) => item.id));
-        return [...current.filter((item) => !restoredIds.has(item.id)), ...restored];
-      });
-    } catch {
-      this.showToast('Impossibile caricare la libreria salvata.', 'error');
-    }
-  }
-
-  private async loadFamousTacticsItems(): Promise<void> {
-    const items = await Promise.all(
-      FAMOUS_TACTICS_ASSETS.map(async (assetName) => {
-        const response = await fetch(`assets/pgn/${assetName}`).catch(() => null);
-        if (!response?.ok) {
-          return null;
-        }
-
-        const pgn = await response.text();
-        const itemId = famousTacticsItemId(assetName);
-        const games = pgnParser.parsePgnGames(pgn, itemId);
-        const firstGame = games[0];
-
-        return {
-          id: itemId,
-          name: formatAssetPgnName(assetName),
-          pgn,
-          mode: 'puzzle',
-          woodpeckerInitialTargetDays: ChessWorkspaceComponent.WOODPECKER_INITIAL_TARGET_DAYS,
-          games,
-          event: firstGame?.event,
-          white: firstGame?.white,
-          black: firstGame?.black,
-          result: firstGame?.result,
-        } as PgnLibraryItem;
-      }),
-    );
-
-    this.famousTacticsItems.set(items.filter((item): item is PgnLibraryItem => item !== null));
   }
 
   private allLibraryItems(): PgnLibraryItem[] {
@@ -2991,33 +2900,6 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     return this.allLibraryItems().find((item) => item.id === itemId) ?? null;
   }
 
-  private loadPositionBookmarks(): void {
-    if (typeof localStorage === 'undefined') {
-      return;
-    }
-
-    try {
-      const raw = localStorage.getItem(ChessWorkspaceComponent.POSITION_BOOKMARKS_STORAGE_KEY);
-      if (!raw) {
-        return;
-      }
-
-      const parsed = JSON.parse(raw) as unknown;
-      if (!Array.isArray(parsed)) {
-        return;
-      }
-
-      const restored = parsed
-        .map((entry, index) => this.normalizePositionBookmark(entry, index))
-        .filter((bookmark): bookmark is PositionBookmark => bookmark !== null)
-        .sort((left, right) => right.createdAt - left.createdAt);
-
-      this.positionBookmarks.set(restored);
-    } catch {
-      this.positionBookmarks.set([]);
-    }
-  }
-
   private async persistLibraryItemById(itemId: string): Promise<void> {
     const item = this.libraryItems().find((entry) => entry.id === itemId);
     if (item) {
@@ -3026,17 +2908,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private async persistLibraryItems(items: PgnLibraryItem[]): Promise<boolean> {
-    const serialized: PersistedLibraryItem[] = items.map((item) => ({
-      id: item.id,
-      name: item.name,
-      pgn: item.pgn,
-      mode: item.mode,
-      woodpeckerInitialTargetDays: this.getNormalizedTargetDays(item.woodpeckerInitialTargetDays),
-      createdAt: item.createdAt,
-    }));
-
     try {
-      await this.libraryStorage.putItems(serialized);
+      await this.library.save(items);
       return true;
     } catch {
       this.showToast(
@@ -3048,15 +2921,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private persistPositionBookmarks(): void {
-    if (typeof localStorage === 'undefined') {
-      return;
-    }
-
-    try {
-      localStorage.setItem(ChessWorkspaceComponent.POSITION_BOOKMARKS_STORAGE_KEY, JSON.stringify(this.positionBookmarks()));
-    } catch {
-      // Ignore persistence errors (private mode / quota).
-    }
+    void this.library.persistBookmarks().catch(() => this.showToast('Impossibile salvare i bookmark.', 'error'));
   }
 
   private loadPuzzlePlayerColors(): void {
@@ -3093,35 +2958,6 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     } catch {
       // Ignore persistence errors (private mode / quota).
     }
-  }
-
-  private normalizePersistedLibraryItem(value: unknown, index: number): PersistedLibraryItem | null {
-    if (!value || typeof value !== 'object') {
-      return null;
-    }
-
-    const candidate = value as Partial<PersistedLibraryItem>;
-    const rawPgn = typeof candidate.pgn === 'string' ? candidate.pgn.trim() : '';
-    if (!rawPgn) {
-      return null;
-    }
-
-    const name =
-      typeof candidate.name === 'string' && candidate.name.trim().length > 0
-        ? candidate.name.trim()
-        : `PGN importato ${index + 1}`;
-
-    return {
-      id:
-        typeof candidate.id === 'string' && candidate.id.trim().length > 0
-          ? candidate.id.trim()
-          : `${Date.now()}-${index}-${name}`,
-      name,
-      pgn: rawPgn,
-      mode: candidate.mode === 'puzzle' ? 'puzzle' : 'view',
-      woodpeckerInitialTargetDays: this.getNormalizedTargetDays(candidate.woodpeckerInitialTargetDays),
-      createdAt: typeof candidate.createdAt === 'number' ? candidate.createdAt : undefined,
-    };
   }
 
   private loadWoodpeckerSessions(): void {

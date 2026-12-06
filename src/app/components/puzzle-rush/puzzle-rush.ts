@@ -17,7 +17,7 @@ import {
   type RushSummary,
 } from '../../models/puzzle-rush.models';
 import { HapticsService } from '../../services/haptics.service';
-import { LibraryStorageService } from '../../services/library-storage.service';
+import { LibraryService } from '../../services/library.service';
 import { PuzzleRushRecordsService } from '../../services/puzzle-rush-records.service';
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
 import { SettingsService } from '../../services/settings.service';
@@ -48,7 +48,7 @@ const LOW_TIME_MS = 15_000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PuzzleRushComponent implements OnInit, OnDestroy {
-  private readonly storage = inject(LibraryStorageService);
+  private readonly storage = inject(LibraryService);
   private readonly records = inject(PuzzleRushRecordsService);
   private readonly review = inject(PuzzleRushReviewService);
   private readonly injector = inject(Injector);
@@ -450,26 +450,13 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
 
   private async loadCollections(): Promise<void> {
     try {
-      const [persisted, famous] = await Promise.all([
-        this.storage.loadAll().catch(() => []),
-        Promise.all(
-          FAMOUS_TACTICS_ASSETS.map(async (assetName) => {
-            const response = await fetch(`assets/pgn/${assetName}`).catch(() => null);
-            return response?.ok
-              ? { id: famousTacticsItemId(assetName), name: formatAssetPgnName(assetName), pgn: await response.text() }
-              : null;
-          }),
-        ),
-      ]);
-
-      const sources = [...persisted, ...famous.filter((entry) => entry !== null)].filter(
-        (entry) => typeof entry.pgn === 'string' && typeof entry.id === 'string',
-      );
+      await this.storage.load();
+      const sources = this.storage.all();
       this.collections.set(
         sources.map((source) => ({
           id: source.id,
           name: source.name,
-          puzzles: buildRushPuzzles(pgnParser.parsePgnGames(source.pgn, source.id)),
+          puzzles: buildRushPuzzles(source.games),
         })),
       );
     } finally {
