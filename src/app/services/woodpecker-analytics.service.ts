@@ -82,7 +82,7 @@ export class WoodpeckerAnalyticsService {
     } else {
       entry.wrongAttempts += 1;
       entry.currentStreak = 0;
-      entry.themeErrors[input.theme] += 1;
+      entry.themeErrors = { ...entry.themeErrors, [input.theme]: (Object.hasOwn(entry.themeErrors, input.theme) ? entry.themeErrors[input.theme] : 0) + 1 };
     }
 
     entry.attempts = [...entry.attempts.slice(-399), attempt];
@@ -115,6 +115,10 @@ export class WoodpeckerAnalyticsService {
     };
 
     this.persistAnalytics();
+  }
+
+  themeResults(pgnId: string) {
+    return Object.values(this.analyticsByPgnId[pgnId]?.puzzlePerformance ?? {});
   }
 
   getDashboardData(pgnId: string): WoodpeckerDashboardData | null {

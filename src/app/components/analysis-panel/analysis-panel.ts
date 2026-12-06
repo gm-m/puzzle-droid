@@ -18,6 +18,8 @@ export interface LineMoveSelection {
 }
 
 export interface PositionBookmark {
+  dueAt?: number;
+  intervalDays?: number;
   id: string;
   title: string;
   note: string;

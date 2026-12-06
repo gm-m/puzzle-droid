@@ -397,6 +397,10 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
 
     const durationMs = Date.now() - this.startedAt;
     const solved = run.results.filter((result) => result.solved);
+    this.records.saveMistakes(run.results.filter(r => !r.solved && r.review.moves.length).map(r => ({
+      id: [collection.id, r.gameIndex, r.review.fen].join(':'), fen: r.review.fen, moves: r.review.moves,
+      label: r.title, dueAt: Date.now(), wrongCount: 1,
+    })));
     const recorded =
       run.results.length > 0
         ? this.records.recordRun({

@@ -42,6 +42,13 @@
           <div><dt>Streak</dt><dd>{{ vm.currentStreak }}</dd></div>
         </dl>
       </section>
+      @if (themes().length) {
+        <section class="ui-card status-overview"><h2>Accuratezza per tema</h2>
+          @for (theme of themes(); track theme.label) {
+            <a class="ui-btn" routerLink="/daily-review" [queryParams]="{item: vm.pgnId, theme: theme.label}">{{ theme.label }} · {{ theme.accuracy }}%</a>
+          }
+        </section>
+      }
       <section class="status-overview ui-card">
         <div class="section-heading">
           <h2>Stato puzzle</h2>

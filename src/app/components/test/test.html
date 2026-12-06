@@ -59,7 +59,7 @@
     </header>
   }
 
-  @if (activeView() === 'analysis' && !isPuzzleMode()) {
+  @if (activeView() === 'analysis' && !isPuzzleMode() && !guessGame()) {
     <header class="app-topbar"
       [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
       [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null">
@@ -105,7 +105,9 @@
   <div class="content-area" [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
     [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null"
     (touchstart)="onContentTouchStart($event)" (touchend)="onContentTouchEnd($event)" (touchcancel)="onContentTouchCancel()">
-    @if (activeView() === 'analysis') {
+    @if (activeView() === 'analysis' && guessGame(); as game) {
+      <app-guess-the-move [game]="game" (closed)="endGuess($event)"/>
+    } @else if (activeView() === 'analysis') {
       <section class="poc-shell">
         <app-analysis-panel
           class="analysis-workspace-panel"
@@ -211,6 +213,7 @@
 
     @if (activeView() === 'library') {
       <app-library-panel
+        [dueCount]="daily.dueItems().length" (dailyRequested)="startDailyReview()" (bookmarkReview)="daily.markBookmark($event)"
         [items]="libraryItems()"
         [famousTacticsItems]="famousTacticsItems()"
         [isLoading]="isLibraryLoading()"

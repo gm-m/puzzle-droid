@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
   HardSetPuzzleSummary,
@@ -15,6 +15,9 @@ import { StatusBadgeComponent, type StatusBadgeTone } from '../ui/status-badge/s
 import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 import { Subscription } from 'rxjs';
 
+import { LibraryService } from '../../services/library.service';
+import { tacticalThemes } from '../../utils/tactical-themes';
+
 @Component({
   selector: 'app-woodpecker-dashboard',
   standalone: true,
@@ -25,6 +28,21 @@ import { Subscription } from 'rxjs';
 export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
   readonly data = signal<WoodpeckerDashboardData | null>(null);
   readonly availablePgns = signal<Array<{ pgnId: string; pgnName: string }>>([]);
+  private readonly library = inject(LibraryService);
+  readonly themes = computed(() => {
+    const id = this.data()?.pgnId;
+    const item = this.library.all().find(i => i.id === id);
+    const counts = new Map<string, {hits:number; total:number}>();
+    if (item) for (const p of this.analytics.themeResults(item.id)) {
+      for (const theme of tacticalThemes(item.games[p.puzzleIndex])) {
+        const count = counts.get(theme) ?? {hits:0,total:0};
+        count.hits += p.correctAttempts;
+        count.total += p.correctAttempts + p.wrongAttempts + p.skippedAttempts;
+        counts.set(theme,count);
+      }
+    }
+    return [...counts].map(([label,c]) => ({label, accuracy:Math.round(100*c.hits/c.total)})).sort((a,b) => a.accuracy-b.accuracy);
+  });
   readonly tabs = [
     { id: 'overview', label: 'Panoramica' },
     { id: 'review', label: 'Ripasso' },
@@ -70,6 +88,7 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    void this.library.load();
     this.availablePgns.set(this.analytics.getAvailablePgns());
     this.routeSub = this.route.paramMap.subscribe((params) => {
       this.activeTab.set('overview');
