@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { LibraryStorageService, type PersistedLibraryItem } from './library-storage.service';
+import { TRAINING_STORES, LibraryStorageService, type TrainingStore } from './library-storage.service';
 import { NORMAL_PROGRESS_STORAGE_KEY } from './normal-puzzle-progress.service';
 import { PUZZLE_OPTIONS_STORAGE_KEY } from './library-puzzle-options.service';
 import {
@@ -210,6 +210,7 @@ export class WoodpeckerAnalyticsService {
   async exportBackupBundle(): Promise<string> {
     const bundle: PuzzleDroidBackupBundle = {
       version: 2,
+      rushRecords: this.readJson('puzzle-droid-puzzle-rush-v1'),
       trainingStores: Object.fromEntries(await Promise.all((['bookmarks', 'game-analyses', 'repertoire-progress'] as const)
         .map(async name => [name, await this.libraryStorage.records<object>(name)]))),
       exportedAt: Date.now(),
@@ -237,24 +238,27 @@ export class WoodpeckerAnalyticsService {
         return { ok: false, message: 'Formato backup non valido.' };
       }
 
-      if (parsed.version === 2 && parsed.trainingStores) {
-        for (const name of ['bookmarks', 'game-analyses', 'repertoire-progress'] as const) {
-          const values = parsed.trainingStores[name];
-          if (Array.isArray(values)) await this.libraryStorage.saveRecords(name, values, true);
+      if (parsed.version !== 1 && parsed.version !== 2) return { ok:false, message:'Versione backup non supportata.' };
+      const training: Partial<Record<TrainingStore, object[]>> = {};
+      if (parsed.version === 2) {
+        for (const name of Object.keys(TRAINING_STORES) as TrainingStore[]) {
+          const values = parsed.trainingStores?.[name];
+          if (values === undefined) continue;
+          if (!Array.isArray(values) || !values.every(row => row && typeof row === 'object' &&
+            typeof Reflect.get(row,TRAINING_STORES[name]) === 'string')) throw Error('Archivio non valido.');
+          training[name] = values;
         }
       }
-      if ('settings' in parsed) {
-        this.writeJson(SETTINGS_STORAGE_KEY, parsed.settings ?? null);
+      if ('libraryItems' in parsed || Object.keys(training).length) {
+        const items = parsed.libraryItems ?? await this.libraryStorage.loadAll();
+        if (!Array.isArray(items) || !items.every(entry => entry && typeof entry.id === 'string' && typeof entry.pgn === 'string')) {
+          throw Error('Libreria non valida.');
+        }
+        await this.libraryStorage.replaceAll(items,training);
+        if (training.bookmarks) localStorage.removeItem('puzzle-droid-position-bookmarks-v1');
       }
-      if ('libraryItems' in parsed) {
-        const libraryItems = Array.isArray(parsed.libraryItems) ? parsed.libraryItems : [];
-        await this.libraryStorage.replaceAll(
-          libraryItems.filter(
-            (entry): entry is PersistedLibraryItem =>
-              Boolean(entry) && typeof entry === 'object' && typeof entry.id === 'string' && typeof entry.pgn === 'string',
-          ),
-        );
-      }
+      if ('settings' in parsed) this.writeJson(SETTINGS_STORAGE_KEY, parsed.settings ?? null);
+      if ('rushRecords' in parsed) this.writeJson('puzzle-droid-puzzle-rush-v1', parsed.rushRecords);
       if ('woodpeckerSessions' in parsed) {
         this.writeJson(WOODPECKER_STORAGE_KEY, parsed.woodpeckerSessions ?? {});
       }

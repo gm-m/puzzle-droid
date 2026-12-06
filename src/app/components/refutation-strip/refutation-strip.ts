@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, inject, input, output, signal } from '@angular/core';
 import { Chess } from 'chess.js';
 import { RefutationService, type Mistake, type MoveRefutation } from '../../services/refutation.service';
 import { HapticsService } from '../../services/haptics.service';
@@ -22,6 +22,7 @@ import { scoreLabel } from '../../utils/training-chess';
     </app-dialog>`
 })
 export class RefutationStripComponent implements OnDestroy {
+  readonly visibility = output<boolean>();
   readonly mistake = input.required<Mistake>();
   readonly opened = signal(false);
   readonly initial = signal('');
@@ -45,7 +46,7 @@ export class RefutationStripComponent implements OnDestroy {
     this.initial.set(board.fen());
     this.result.set(null);
     this.cursor.set(0);
-    this.opened.set(true);
+    this.opened.set(true); this.visibility.emit(true);
     this.message.set('Calcolo della risposta…');
     try {
       const result = await this.service.explain(mistake);
@@ -60,6 +61,6 @@ export class RefutationStripComponent implements OnDestroy {
   }
 
   step(delta: number) { clearInterval(this.timer); this.cursor.update(n => n + delta); }
-  close() { ++this.generation; clearInterval(this.timer); this.opened.set(false); }
+  close() { ++this.generation; clearInterval(this.timer); if (this.opened()) this.visibility.emit(false); this.opened.set(false); }
   ngOnDestroy() { this.close(); }
 }

@@ -176,8 +176,8 @@
           <section class="puzzle-status">
             <div class="puzzle-status-toolbar">
               <!-- <p class="section-tag">Modalità Puzzle</p> -->
-              @if (mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) { <app-refutation-strip [mistake]="mistake"/> }
-              @if (puzzleMessage.includes('risolto')) { <button class="ui-btn" (click)="playPosition.emit()">Converti vs Stockfish</button> }
+              @if (mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) { <app-refutation-strip [mistake]="mistake" (visibility)="refutationVisibility.emit($event)"/> }
+              @if (puzzleCompleted) { <button class="ui-btn" (click)="playPosition.emit()">Converti vs Stockfish</button> }
               <p class="puzzle-status-message" role="status" aria-live="polite" [title]="puzzleMessage || ''">{{ puzzleMessage || 'Trova la continuazione corretta del PGN.' }}</p>
               <div class="puzzle-status-actions">
                 <button

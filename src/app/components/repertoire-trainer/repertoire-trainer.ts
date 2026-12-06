@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LibraryService } from '../../services/library.service';
 import { RepertoireService, type Chapter, type DrillMode } from '../../services/repertoire.service';
+import { arrow } from '../../utils/training-chess';
 import type { PgnMoveNode } from '../../utils/pgn-tree-parser';
 import type { BoardMove } from '../chess-board/chess-board';
 import { TrainingBoardComponent } from '../training-board/training-board';
@@ -13,7 +14,7 @@ import { TrainingBoardComponent } from '../training-board/training-board';
       @if (node(); as n) {
         <p>{{ chapter()?.title }} · {{ path().join(' ') }}</p>
         <app-training-board [fen]="n.fen" [orientation]="color() === 'w' ? 'white' : 'black'" [enabled]="!busy() && !completed()"
-          [suggestion]="hint() || guided() ? n.children[0]?.uci : undefined" (moved)="play($event)"/>
+          [suggestion]="guided() ? n.children[0]?.uci : undefined" [hintSquare]="hint() ? (arrow(n.children[0]?.uci)?.from ?? null) : null" (moved)="play($event)"/>
         @if (guided()) { <p>{{ n.children[0]?.comment }}</p> }
         <p>{{ comment() }}</p>
         <div class="actions">
@@ -35,6 +36,7 @@ import { TrainingBoardComponent } from '../training-board/training-board';
       <a class="ui-btn" routerLink="/library">Torna alla libreria</a></main>`
 })
 export class RepertoireTrainerComponent implements OnInit {
+  readonly arrow = arrow;
   private library = inject(LibraryService);
   private service = inject(RepertoireService);
   private route = inject(ActivatedRoute);
@@ -89,7 +91,7 @@ export class RepertoireTrainerComponent implements OnInit {
   async play(move: BoardMove) {
     const node = this.node();
     if (!node || this.busy() || this.completed()) return;
-    const child = node.children.find(c => c.uci === move.from+move.to+(move.promotion ?? ''));
+    const child = this.service.continuation(node, move.from + move.to + (move.promotion ?? ''));
     // Rebuild destinations after every attempt, including a guided repetition on the same FEN.
     this.busy.set(true);
     try {

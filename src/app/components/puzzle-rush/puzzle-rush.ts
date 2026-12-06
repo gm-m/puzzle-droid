@@ -22,7 +22,6 @@ import { PuzzleRushRecordsService } from '../../services/puzzle-rush-records.ser
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
 import { SettingsService } from '../../services/settings.service';
 import { ShellLayoutService } from '../../services/shell-layout.service';
-import { FAMOUS_TACTICS_ASSETS, famousTacticsItemId, formatAssetPgnName, pgnParser } from '../../utils/pgn-parser';
 import { PuzzleRushRun, buildRushPuzzles, orderRushPuzzles, type RushMoveOutcome, type RushPuzzle } from './puzzle-rush-run';
 import { PuzzleRushReviewComponent } from './puzzle-rush-review';
 

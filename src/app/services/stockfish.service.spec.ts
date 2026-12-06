@@ -46,6 +46,38 @@ describe('StockfishService', () => {
     expect(await result).toBeNull();
   });
 
+  it('drains a stopped batch before starting an interactive search', async () => {
+    const progress = vi.fn();
+    const batch = service.analyzeSequence([blackToMoveFen,blackToMoveFen], {depth:12,multiPv:1},progress,new AbortController().signal);
+    receive('readyok');
+    service.analyze(blackToMoveFen,{depth:16,multiPv:1,skillLevel:20});
+    receive('readyok');
+    expect(posted).not.toContain('go depth 16');
+    receive('bestmove e7e5');
+    expect(posted).toContain('go depth 16');
+    expect(await batch).toBe(false);
+    expect(progress).not.toHaveBeenCalled();
+    expect(await service.evaluateMoves(blackToMoveFen,['e7e5'],10)).toBeNull();
+  });
+
+  it('uses the strength-limited bestmove even when it differs from the principal variation', async () => {
+    const best = service.findBestMove(blackToMoveFen,{skillLevel:8,moveTimeMs:350});
+    receive('readyok');
+    expect(posted).toContain('setoption name UCI_Elo value 1500');
+    receive('info depth 10 score cp 35 pv c7c5');
+    receive('bestmove e7e5');
+    expect(await best).toBe('e7e5');
+  });
+
+  it('aborts a pending batch without starting another position', async () => {
+    const controller = new AbortController();
+    const progress = vi.fn();
+    const batch = service.analyzeSequence([blackToMoveFen,blackToMoveFen],{depth:12,multiPv:1},progress,controller.signal);
+    controller.abort(); receive('readyok');
+    expect(await batch).toBe(false);
+    expect(posted.some(message => message.startsWith('go '))).toBe(false);
+  });
+
   it('should resolve a running probe with null when stopped', async () => {
     const result = service.evaluateMoves(blackToMoveFen, ['e7e5'], 12);
     receive('readyok');

@@ -26,7 +26,7 @@ import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progre
 import { LibraryPuzzleOptionsService } from '../../services/library-puzzle-options.service';
 import type { EngineLine, EngineScore, StockfishEvent } from '../../models/engine.models';
 import type { LibraryMode, PgnLibraryGame, PgnLibraryItem, PuzzleBatchConfig, PuzzlePlayerColor } from '../../models/library.models';
-import { FAMOUS_TACTICS_ASSETS, STARTING_FEN, famousTacticsItemId, formatAssetPgnName, pgnParser } from '../../utils/pgn-parser';
+import { STARTING_FEN, pgnParser } from '../../utils/pgn-parser';
 import { validWoodpeckerCursor, type TacticalTheme, type WoodpeckerPuzzleStats, type WoodpeckerSession } from '../../models/woodpecker.models';
 
 import { WoodpeckerAnalyticsService } from '../../services/woodpecker-analytics.service';
@@ -43,7 +43,8 @@ import { SparringStateService } from '../../services/sparring-state.service';
 import { updatePuzzleStatsOnSuccess, updatePuzzleStatsOnFailure } from '../../utils/woodpecker-srs';
 import { tacticalThemes } from '../../utils/tactical-themes';
 
-import { DailyReviewService, woodpeckerKey } from '../../services/daily-review.service';
+import { woodpeckerKey } from '../../utils/woodpecker-key';
+import { DailyReviewService } from '../../services/daily-review.service';
 
 import { GuessTheMoveComponent } from '../guess-the-move/guess-the-move';
 
@@ -68,7 +69,6 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   private static readonly PUZZLE_ENGINE_CHECK_DEPTH = 12;
   private static readonly PUZZLE_ALTERNATIVE_TOLERANCE_CP = 50;
   private static readonly DAY_MS = 24 * 60 * 60 * 1000;
-  private static readonly POSITION_BOOKMARKS_STORAGE_KEY = 'puzzle-droid-position-bookmarks-v1';
   private static readonly WOODPECKER_MAX_CYCLES = 7;
   private static readonly WOODPECKER_INITIAL_TARGET_DAYS = 28;
   private static readonly WOODPECKER_STORAGE_KEY = 'puzzle-droid-woodpecker-sessions-v1';
@@ -107,6 +107,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly showEvalBar = signal(true);
   readonly fenFeedback = signal('');
   readonly pgnFeedback = signal('');
+  startEndgame(event: {fen: string; result?: string; title?: string}) {
+    if (!event.title) { void this.sparring.start(event.fen); return; }
+    const goal = event.result === '1/2-1/2' ? 'draw' : event.result === '1-0' || event.result === '0-1' ? 'win' : 'free';
+    void this.sparring.start(event.fen, goal, event.title);
+  }
   private importedPgn = '';
   openRepertoire(id: string) { void this.router.navigate(['/repertoire', id]); }
   reviewLibraryGame(event: {id:string; index:number}) { void this.router.navigate(['/game-review', event.id, event.index]); }
@@ -179,6 +184,20 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   private currentWoodpeckerSessionKey: string | null = null;
   private woodpeckerSessionsByKey: Record<string, WoodpeckerSession> = {};
   private puzzleAttemptStartedAt: number | null = null;
+  private refutationStartedAt: number | null = null;
+  private clockBeforeRefutation: number | null = null;
+  pauseForRefutation(open: boolean) {
+    if (open) {
+      this.refutationStartedAt = Date.now();
+      this.clockBeforeRefutation = this.puzzleClockStartedAt();
+      this.stopPuzzleClock();
+    } else if (this.refutationStartedAt !== null) {
+      const elapsed = Date.now() - this.refutationStartedAt;
+      if (this.clockBeforeRefutation !== null) this.puzzleClockStartedAt.set(this.clockBeforeRefutation + elapsed);
+      if (this.puzzleAttemptStartedAt !== null) this.puzzleAttemptStartedAt += elapsed;
+      this.refutationStartedAt = null;
+    }
+  }
   private readonly puzzleClockStartedAt = signal<number | null>(null);
   private puzzleReturnUrl = '/library';
   private libraryPickerTriggerElement: HTMLElement | null = null;
@@ -195,7 +214,6 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     sessions: Record<string, WoodpeckerSession>;
     value: Record<string, LibraryWoodpeckerSessionInfo>;
   } | null = null;
-  private readonly pgnHashByItem = new WeakMap<PgnLibraryItem, string>();
 
   private readonly normalProgress = inject(NormalPuzzleProgressService);
   private readonly puzzleOptions = inject(LibraryPuzzleOptionsService);
@@ -216,6 +234,13 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     private readonly route: ActivatedRoute,
   ) {
     this.settings = this.settingsService.settings;
+
+    effect(onCleanup => {
+      if (this.activeView() !== 'library') return;
+      this.daily.refresh();
+      const timer = setInterval(() => this.daily.refresh(), 60_000);
+      onCleanup(() => clearInterval(timer));
+    });
 
     effect(() => {
       const hidden = this.libraryOpenedItemId() !== null || (this.activeView() === 'analysis' && this.isPuzzleMode());
@@ -499,7 +524,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   @HostListener('window:keydown', ['$event'])
   onWindowKeyDown(event: KeyboardEvent): void {
-    if (this.guessGame() || this.libraryGameDetails() !== null) {
+    if (this.refutationStartedAt !== null || this.guessGame() || this.libraryGameDetails() !== null) {
       return;
     }
 
@@ -608,99 +633,23 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.isLibraryUploadInProgress.set(true);
     this.libraryUploadResults.set([]);
-    const uploadId = Date.now();
-    const existingByContent = new Map(this.libraryItems().map((item) => [item.pgn.trim(), item.name]));
-
     try {
-      const parsed = await Promise.all(
-        Array.from(files).map(async (file, index): Promise<{ item: PgnLibraryItem | null; result: LibraryUploadResult }> => {
-          try {
-            if (!file.name.toLowerCase().endsWith('.pgn')) {
-              return {
-                item: null,
-                result: { fileName: file.name, status: 'error', message: 'Formato non supportato: usa un file .pgn.' },
-              };
-            }
-
-            const pgn = await file.text();
-            if (!pgn.trim()) {
-              return {
-                item: null,
-                result: { fileName: file.name, status: 'error', message: 'Il file è vuoto.' },
-              };
-            }
-
-            const duplicateOf = existingByContent.get(pgn.trim());
-            if (duplicateOf !== undefined) {
-              return {
-                item: null,
-                result: { fileName: file.name, status: 'error', message: `Già presente in libreria come "${duplicateOf}".` },
-              };
-            }
-            existingByContent.set(pgn.trim(), file.name);
-
-            const itemId = `${uploadId}-${index}-${file.name}`;
-            const games = pgnParser.parsePgnGames(pgn, itemId).filter((game) => game.positions.length > 1);
-            const firstGame = games[0];
-            if (!firstGame) {
-              return {
-                item: null,
-                result: { fileName: file.name, status: 'error', message: 'Nessuna partita con mosse valide trovata.' },
-              };
-            }
-
-            return {
-              item: {
-                id: itemId,
-                name: file.name,
-                pgn,
-                mode: 'view',
-                woodpeckerInitialTargetDays: ChessWorkspaceComponent.WOODPECKER_INITIAL_TARGET_DAYS,
-                createdAt: uploadId - index,
-                games,
-                event: firstGame.event,
-                white: firstGame.white,
-                black: firstGame.black,
-                result: firstGame.result,
-              },
-              result: {
-                fileName: file.name,
-                status: 'success',
-                message: `${games.length} ${games.length === 1 ? 'partita importata' : 'partite importate'}.`,
-              },
-            };
-          } catch {
-            return {
-              item: null,
-              result: { fileName: file.name, status: 'error', message: 'Impossibile leggere o analizzare il file.' },
-            };
-          }
-        }),
-      );
-
-      const parsedItems = parsed.flatMap(({ item }) => (item ? [item] : []));
-      this.libraryUploadResults.set(parsed.map(({ result }) => result));
-      if (parsedItems.length > 0) {
-
-        if (!(await this.persistLibraryItems(parsedItems))) {
-          this.libraryUploadResults.set(
-            parsed.map(({ result }) =>
-              result.status === 'success'
-                ? { ...result, status: 'error', message: `${result.message} Non salvato: spazio di archiviazione esaurito.` }
-                : result,
-            ),
-          );
-          return;
+      const results: LibraryUploadResult[] = [];
+      for (const file of Array.from(files)) {
+        try {
+          if (!file.name.toLowerCase().endsWith('.pgn')) throw Error('Formato non supportato: usa un file .pgn.');
+          const pgn = await file.text();
+          if (!pgn.trim()) throw Error('Il file è vuoto.');
+          const item = await this.library.importPgn(file.name, pgn, 'view');
+          results.push({fileName:file.name, status:'success', message:item.games.length +
+            (item.games.length === 1 ? ' partita importata.' : ' partite importate.')});
+        } catch (error) {
+          results.push({fileName:file.name, status:'error', message:error instanceof Error ? error.message : 'Importazione non riuscita.'});
         }
       }
-
-      const failedCount = parsed.length - parsedItems.length;
-      this.showToast(
-        failedCount > 0
-          ? `${parsedItems.length} file importati, ${failedCount} non importati.`
-          : `${parsedItems.length} ${parsedItems.length === 1 ? 'file importato' : 'file importati'} correttamente.`,
-        failedCount > 0 ? 'error' : 'success',
-      );
+      this.libraryUploadResults.set(results);
+      const imported = results.filter(r => r.status === 'success').length;
+      this.showToast(imported + ' file importati su ' + results.length + '.', imported === results.length ? 'success' : 'error');
     } finally {
       this.isLibraryUploadInProgress.set(false);
     }

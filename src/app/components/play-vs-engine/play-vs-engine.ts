@@ -15,11 +15,14 @@ import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet
 @Component({
   selector: 'app-play-vs-engine', imports: [TrainingBoardComponent, FormsModule, EvalBarComponent, AppBottomSheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush, styleUrl: '../training-board/training-page.scss',
+  styles: ['.sparring-board { width:min(100%, 58vh); margin:auto; display:flex; align-items:stretch; gap:.4rem } .sparring-board app-training-board { min-width:0; flex:1 }'],
   template: `<main id="main-content"><h1>{{ config.title || 'Gioca contro Stockfish' }}</h1>
     <p>Obiettivo · {{ config.goal === 'win' ? 'Vinci' : config.goal === 'draw' ? 'Patta' : 'Partita libera' }}</p>
-    <app-training-board [fen]="fen()" [enabled]="!setup() && !busy() && !end() && playerTurn()" [orientation]="config.playerColor"
+    <div class="sparring-board">
+      @if (showEval) { <app-eval-bar [score]="score()"/> }
+      <app-training-board [fen]="fen()" [enabled]="!setup() && !busy() && !end() && playerTurn()" [orientation]="config.playerColor"
       [suggestion]="hint()" (moved)="play($event)"/>
-    @if (showEval) { <app-eval-bar [score]="score()"/> }
+    </div>
     <p>{{ chess.history().join(' ') }}</p>
     <p role="status">{{ end() || message() }}</p>
     <div class="actions">
@@ -64,6 +67,16 @@ export class PlayVsEngineComponent implements OnDestroy {
   private best?: string;
   private before = '';
   private generation = 0;
+
+  async ngOnInit() {
+    if (!this.config.title || this.config.goal !== 'free') return;
+    this.engine.init();
+    const line = await this.engine.evaluatePosition(this.fen(), 12);
+    if (!this.setup() || this.generation || this.config.goal !== 'free' || !line) return;
+    const sign = this.config.playerColor === 'white' ? 1 : -1;
+    this.config.goal = sign * asCentipawns(line.score) >= 200 ? 'win' : 'draw';
+    this.message.set('Obiettivo suggerito dalla valutazione iniziale.');
+  }
 
   playerTurn() { return this.chess.turn() === (this.config.playerColor === 'white' ? 'w' : 'b'); }
   async start() {
@@ -116,7 +129,16 @@ export class PlayVsEngineComponent implements OnDestroy {
     if (!move) { this.message.set('Risposta del motore non disponibile.'); return; }
     this.chess.move(move);
     this.fen.set(this.chess.fen());
-    if (!this.terminal()) this.message.set('Tocca a te.');
+    if (!this.terminal()) {
+      if (this.showEval) {
+        this.busy.set(true);
+        const line = await this.engine.evaluatePosition(this.fen(), 12);
+        if (generation !== this.generation) return;
+        this.score.set(line?.score ?? null);
+        this.busy.set(false);
+      }
+      this.message.set('Tocca a te.');
+    }
   }
 
   undo(show = false) {
@@ -136,7 +158,14 @@ export class PlayVsEngineComponent implements OnDestroy {
       (reached ? ' Obiettivo raggiunto.' : ''));
     return true;
   }
-  finish(text: string) { ++this.generation; this.engine.stop(); this.end.set(text); }
+  finish(text: string) {
+    ++this.generation;
+    this.engine.stop();
+    const winner = text === 'Resa' ? this.config.playerColor === 'white' ? 'b' : 'w' :
+      this.chess.isCheckmate() ? this.chess.turn() === 'w' ? 'b' : 'w' : null;
+    this.chess.header('Result', winner === 'w' ? '1-0' : winner === 'b' ? '0-1' : '1/2-1/2');
+    this.end.set(text);
+  }
   analysis() { void this.router.navigate(['/analysis'], {state: {trainingPgn: this.chess.pgn(), trainingFen: this.config.initialFen}}); }
   back() { void this.router.navigateByUrl(this.config.returnUrl || '/library'); }
   ngOnDestroy() { ++this.generation; this.engine.destroy(); }

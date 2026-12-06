@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Chess } from 'chess.js';
-import { DailyReviewService, woodpeckerKey, type DailyReviewItem } from '../../services/daily-review.service';
+import { DailyReviewService, type DailyReviewItem } from '../../services/daily-review.service';
 import { LibraryService } from '../../services/library.service';
 import { tacticalThemes } from '../../utils/tactical-themes';
 import { TrainingBoardComponent } from '../training-board/training-board';
@@ -43,7 +43,7 @@ export class DailyReviewComponent implements OnInit {
     if (this.theme && item) {
       this.queue = item.games.flatMap((game,index) => {
         if (!tacticalThemes(game).includes(this.theme!)) return [];
-        const entry = this.daily.puzzle(item, index, woodpeckerKey(item));
+        const entry = this.daily.puzzle(item, index);
         return entry ? [entry] : [];
       });
     } else this.queue = this.daily.dueItems();

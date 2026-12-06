@@ -189,6 +189,7 @@ export interface WoodpeckerDashboardData {
 
 export interface PuzzleDroidBackupBundle {
   version: 1 | 2;
+  rushRecords?: unknown;
   trainingStores?: Record<string, object[]>;
   exportedAt: number;
   settings: unknown;
