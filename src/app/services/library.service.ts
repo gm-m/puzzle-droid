@@ -1,7 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { PositionBookmark } from '../components/analysis-panel/analysis-panel';
-import type { LibraryMode, PgnLibraryItem } from '../models/library.models';
+import type { LibraryMode, PgnLibraryItem, PositionBookmark } from '../models/library.models';
 import { FAMOUS_TACTICS_ASSETS, famousTacticsItemId, formatAssetPgnName, pgnParser } from '../utils/pgn-parser';
+import { woodpeckerKey } from '../utils/woodpecker-key';
+import type { WoodpeckerSession } from '../models/woodpecker.models';
 import { LibraryStorageService, type PersistedLibraryItem } from './library-storage.service';
 
 const BOOKMARK_KEY = 'puzzle-droid-position-bookmarks-v1';
@@ -15,7 +16,9 @@ export class LibraryService {
   readonly bookmarks = signal<PositionBookmark[]>([]);
   readonly isLoading = signal(true);
   private loadPromise?: Promise<void>;
-  private bookmarksEdited = false;
+  private bookmarksReady?: Promise<void>;
+  private bookmarkWrite: Promise<void> = Promise.resolve();
+  private libraryWrite: Promise<unknown> = Promise.resolve();
 
   load(): Promise<void> {
     return this.loadPromise ??= Promise.all([
@@ -25,7 +28,7 @@ export class LibraryService {
         return response?.ok ? this.parse({ id: famousTacticsItemId(asset), name: formatAssetPgnName(asset),
           pgn: await response.text(), mode: 'puzzle' }) : null;
       })).then(rows => this.famous.set(rows.filter(row => row !== null))),
-      this.loadBookmarks(),
+      this.bookmarksReady ??= this.loadBookmarks(),
     ]).then(() => {}).finally(() => this.isLoading.set(false));
   }
 
@@ -33,17 +36,33 @@ export class LibraryService {
     const saved = await this.storage.records<PositionBookmark>('bookmarks');
     let legacy: PositionBookmark[] = [];
     try { legacy = JSON.parse(localStorage.getItem(BOOKMARK_KEY) ?? '[]'); } catch { /* Invalid legacy JSON. */ }
-    if (this.bookmarksEdited) return;
-    const merged = new Map([...Array.isArray(legacy) ? legacy : [], ...saved]
-      .filter(b => b?.fen && b.title).map(b => [b.id, b]));
+    const merged = new Map<string, PositionBookmark>();
+    for (const [index,b] of [...(Array.isArray(legacy) ? legacy : []), ...saved, ...this.bookmarks()].entries()) {
+      if (typeof b?.fen !== 'string' || typeof b.title !== 'string' || !b.title.trim()) continue;
+      const id = b.id || 'legacy-' + index;
+      merged.set(id, {...b, id, note: b.note || '', createdAt: Number(b.createdAt) || 0});
+    }
     this.bookmarks.set([...merged.values()].sort((a, b) => b.createdAt - a.createdAt));
-    if (legacy?.length) await this.persistBookmarks();
+    if (Array.isArray(legacy) && legacy.length) {
+      await this.storage.saveRecords('bookmarks', this.bookmarks(), true);
+      localStorage.removeItem(BOOKMARK_KEY);
+    }
   }
 
-  async persistBookmarks(): Promise<void> {
-    this.bookmarksEdited = true;
-    await this.storage.saveRecords('bookmarks', this.bookmarks(), true);
-    localStorage.removeItem(BOOKMARK_KEY);
+  persistBookmarks(): Promise<void> {
+    this.bookmarksReady ??= this.loadBookmarks();
+    const write = this.bookmarkWrite.then(async () => {
+      await this.bookmarksReady;
+      await this.storage.saveRecords('bookmarks', this.bookmarks(), true);
+    });
+    this.bookmarkWrite = write.catch(() => {});
+    return write;
+  }
+
+  private enqueue<T>(action: () => Promise<T>): Promise<T> {
+    const next = this.libraryWrite.then(action);
+    this.libraryWrite = next.catch(() => {});
+    return next;
   }
 
   private parse(row: PersistedLibraryItem): PgnLibraryItem {
@@ -54,20 +73,38 @@ export class LibraryService {
   }
 
   async importPgn(name: string, pgn: string, mode: LibraryMode): Promise<PgnLibraryItem> {
-    await this.load();
-    if (this.items().some(item => item.pgn.trim() === pgn.trim())) throw Error('PGN già presente in libreria.');
-    const item = this.parse({ id: crypto.randomUUID(), name, pgn, mode, createdAt: Date.now() });
-    if (!item.games.some(game => game.positions.length > 1 || game.headers?.['FEN'])) throw Error('Nessuna partita valida.');
-    await this.save([item]);
-    return item;
+    return this.enqueue(async () => {
+      await this.load();
+      const duplicate = this.items().find(item => item.pgn.trim() === pgn.trim());
+      if (duplicate) throw Error('Già presente in libreria come "' + duplicate.name + '".');
+      const item = this.parse({ id: crypto.randomUUID(), name, pgn, mode, createdAt: Date.now() });
+      if (!item.games.some(game => game.positions.length > 1 || game.headers?.['FEN'])) {
+        throw Error('Nessuna partita con mosse valide trovata.');
+      }
+      await this.save([item]);
+      return item;
+    });
   }
 
-  async appendGames(id: string, games: string[]): Promise<PgnLibraryItem> {
-    const original = this.items().find(item => item.id === id && item.mode === 'puzzle');
-    if (!original) throw Error('Collezione puzzle non trovata.');
-    const item = this.parse({ ...original, pgn: [original.pgn, ...games].join('\n\n') });
-    await this.save([item]);
-    return item;
+  appendGames(id: string, games: string[]): Promise<PgnLibraryItem> {
+    return this.enqueue(async () => {
+      const original = this.items().find(item => item.id === id && item.mode === 'puzzle');
+      if (!original) throw Error('Collezione puzzle non trovata.');
+      const item = this.parse({ ...original, pgn: [original.pgn, ...games].join('\n\n') });
+      // Legacy sessions include the content hash in their key. Preserve the existing
+      // puzzle statistics when appending changes both the count and hash.
+      const storageKey = 'puzzle-droid-woodpecker-sessions-v1';
+      const sessions: Record<string, WoodpeckerSession> = JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {};
+      const previousKey = woodpeckerKey(original);
+      const session = sessions[previousKey] ?? sessions[id];
+      await this.save([item]);
+      if (session) {
+        delete sessions[previousKey];
+        sessions[id] = {...session, gameCount:item.games.length, completed:false};
+        localStorage.setItem(storageKey, JSON.stringify(sessions));
+      }
+      return item;
+    });
   }
 
   createGeneratedCollection(name: string, games: string[], mode: LibraryMode) {

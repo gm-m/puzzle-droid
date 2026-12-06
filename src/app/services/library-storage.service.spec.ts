@@ -55,6 +55,21 @@ describe('LibraryStorageService', () => {
     expect(service.snapshot().map((entry) => entry.id)).toEqual(['one']);
   });
 
+  it('upgrades a version 1 database in place and rolls back an invalid multi-store restore', async () => {
+    await new Promise<void>((resolve,reject) => {
+      const open = indexedDB.open('puzzle-droid',1);
+      open.onupgradeneeded = () => open.result.createObjectStore('library-items',{keyPath:'id'}).put(item('original',1));
+      open.onsuccess = () => { open.result.close(); resolve(); };
+      open.onerror = () => reject(open.error);
+    });
+    const service = createService();
+    expect((await service.loadAll())[0].id).toBe('original');
+    await service.saveRecords('repertoire-progress',[{nodeKey:'chapter:A',dueAt:1}]);
+    await expect(service.replaceAll([item('new',2)],{'repertoire-progress':[{missingKey:1}]})).rejects.toThrow();
+    expect((await service.loadAll())[0].id).toBe('original');
+    expect(await service.record('repertoire-progress','chapter:A')).toEqual({nodeKey:'chapter:A',dueAt:1});
+  });
+
   it('should replace all items', async () => {
     const service = createService();
     await service.putItems([item('old', 1)]);

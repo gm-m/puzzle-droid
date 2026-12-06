@@ -28,6 +28,7 @@ interface PendingAnalyze {
 export class StockfishService {
   private engine?: Worker;
   private priority = 0;
+  private batchOwner?: AbortSignal;
   private draining = false;
   private onBestMove?: (uci: string) => void;
   private listener?: (event: StockfishEvent) => void;
@@ -105,11 +106,12 @@ export class StockfishService {
 
   async analyzeSequence(fens: string[], options: { depth: number; multiPv: number },
     onProgress: (lines: EngineLine[], index: number) => void, signal: AbortSignal): Promise<boolean> {
-    const abort = () => { if (this.priority === 1) this.stop(); };
+    this.batchOwner = signal;
+    const abort = () => { if (this.priority === 1 && this.batchOwner === signal) this.stop(); };
     signal.addEventListener('abort', abort);
     try {
       for (const [index, fen] of fens.entries()) {
-        if (signal.aborted) return false;
+        if (signal.aborted || this.batchOwner !== signal) return false;
         const lines = await this.probe({ fen, ...options, skillLevel: 20, priority: 1 });
         if (!lines || signal.aborted) return false;
         onProgress(lines, index);
@@ -154,6 +156,7 @@ export class StockfishService {
     this.engine?.postMessage('stop');
     this.engine?.terminate();
     this.engine = undefined;
+    this.listener = undefined;
     this.lines.clear();
   }
 
@@ -229,6 +232,10 @@ export class StockfishService {
     this.onBestMove = onBestMove;
     this.isSearchRunning = true;
 
+    // LimitStrength overrides Skill Level. Use Elo only for the two rated presets in sparring.
+    const elo = moveTimeMs && skillLevel === 8 ? 1500 : moveTimeMs && skillLevel === 15 ? 2000 : null;
+    this.engine.postMessage('setoption name UCI_LimitStrength value ' + (elo !== null));
+    if (elo !== null) this.engine.postMessage('setoption name UCI_Elo value ' + elo);
     this.engine.postMessage(`setoption name MultiPV value ${this.clamp(multiPv, 1, 5)}`);
     this.engine.postMessage(`setoption name Skill Level value ${this.clamp(skillLevel, 0, 20)}`);
     this.engine.postMessage(`position fen ${fen}`);

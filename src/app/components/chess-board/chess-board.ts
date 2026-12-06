@@ -163,7 +163,7 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
     this.pendingPromotion.set({ from, to, color: piece.color });
   }
 
-  private syncBoard(): void {
+  syncBoard(): void {
     this.boardApi?.set({ ...this.boardConfig(), addPieceZIndex: this.is3d });
   }
 

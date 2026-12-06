@@ -14,17 +14,7 @@ export interface DailyReviewItem {
   sessionKey?: string; fen: string; solutionUci: string[]; dueAt: number; priority: number; label: string;
 }
 
-const keys = new WeakMap<PgnLibraryItem, string>();
-export function woodpeckerKey(item: PgnLibraryItem) {
-  let key = keys.get(item);
-  if (!key) {
-    let hash = 0;
-    for (let i = 0; i < item.pgn.length; i++) hash = ((hash << 5) - hash + item.pgn.charCodeAt(i)) | 0;
-    key = [item.name, item.games.length, Math.abs(hash).toString(36)].join('|');
-    keys.set(item, key);
-  }
-  return key;
-}
+import { woodpeckerKey } from '../utils/woodpecker-key';
 
 @Injectable({ providedIn: 'root' })
 export class DailyReviewService {
@@ -59,10 +49,14 @@ export class DailyReviewService {
     return due.sort((a,b) => a.dueAt - b.dueAt || b.priority - a.priority);
   });
 
-  puzzle(item: PgnLibraryItem, index: number, sessionKey: string): DailyReviewItem | null {
+  puzzle(item: PgnLibraryItem, index: number, sessionKey = this.sessions()[woodpeckerKey(item)] ? woodpeckerKey(item) : item.id): DailyReviewItem | null {
     const game = item.games[index];
     if (!game) return null;
-    const start = this.options.get(item.id).autoFirstMove ? 1 : 0;
+    let color: string | undefined;
+    try { color = JSON.parse(localStorage.getItem('puzzle-droid-puzzle-player-colors-v1') ?? '{}')?.[game.id]; } catch { /* Older preferences. */ }
+    const turn = game.initialFen.split(' ')[1] === 'w' ? 'white' : 'black';
+    const opponentFirst = color === 'white' || color === 'black' ? color !== turn : this.options.get(item.id).autoFirstMove;
+    const start = opponentFirst ? 1 : 0;
     if (game.uciMoves.length <= start) return null;
     return { id:item.id + ':' + index, source:'woodpecker', sessionKey, pgnId:item.id, puzzleIndex:index,
       fen:game.positions[start].fen, solutionUci:game.uciMoves.slice(start), dueAt:0, priority:0, label:item.name + ' · ' + (index + 1) };
@@ -79,8 +73,10 @@ export class DailyReviewService {
     if (item.source === 'bookmark') {
       this.library.bookmarks.update(rows => rows.map(b => {
         if (b.id !== item.id) return b;
-        const intervalDays = solved ? Math.max(1, Math.round((b.intervalDays ?? 0.5) * 2.2)) : 1;
-        return {...b, intervalDays, dueAt: Date.now() + (solved ? intervalDays * 86400000 : 900000)};
+        const streak = solved ? (b.srs?.streak ?? 0) + 1 : 0;
+        const ease = Math.max(1.3, (b.srs?.ease ?? 2.5) + (solved ? 0.1 : -0.2));
+        const intervalDays = streak < 2 ? 1 : streak === 2 ? 6 : Math.round((b.intervalDays ?? 1)*ease);
+        return {...b, intervalDays, srs:{ease,streak}, dueAt: Date.now() + (solved ? intervalDays * 86400000 : 900000)};
       }));
       await this.library.persistBookmarks();
     }
@@ -92,7 +88,8 @@ export class DailyReviewService {
       if (session && collection) {
         const stats = (solved ? updatePuzzleStatsOnSuccess : updatePuzzleStatsOnFailure)(session, index, elapsedMs);
         session.puzzleStatsByIndex[index] = stats;
-        session.failedQueue = [...new Set([...session.failedQueue.filter(i => i !== index), ...solved ? [] : [index]])];
+        session.failedQueue = session.failedQueue.filter(i => i !== index);
+        if (!solved) session.failedQueue.push(index);
         localStorage.setItem(SESSION_KEY, JSON.stringify(sessions));
         this.analytics.recordAttempt({pgnId:collection.id, pgnName:collection.name, puzzleIndex:index, correct:solved, elapsedMs,
           cycle:session.cycle, targetDays:session.targetDays, theme:tacticalThemes(collection.games[index])[0], skipped:false, session});

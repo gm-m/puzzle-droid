@@ -17,15 +17,7 @@ export interface LineMoveSelection {
   moveIndex: number;
 }
 
-export interface PositionBookmark {
-  dueAt?: number;
-  intervalDays?: number;
-  id: string;
-  title: string;
-  note: string;
-  fen: string;
-  createdAt: number;
-}
+export type { PositionBookmark } from '../../models/library.models';
 
 interface MoveEntry {
   index: number;
@@ -54,6 +46,8 @@ export class AnalysisPanelComponent {
 
   private dialogTrigger: HTMLElement | null = null;
 
+  @Output() refutationVisibility = new EventEmitter<boolean>();
+  @Input() puzzleCompleted = false;
   @Input() mistake: Mistake | null = null;
   @Output() gameReview = new EventEmitter<void>();
   @Output() playPosition = new EventEmitter<void>();

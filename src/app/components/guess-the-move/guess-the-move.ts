@@ -20,9 +20,11 @@ import type { Mistake } from '../../services/refutation.service';
         @if (mistake(); as wrong) { <app-refutation-strip [mistake]="wrong"/> }
         @if (answered()) {
           <button class="ui-btn accent" (click)="advance()">Continua con la linea del maestro</button>
+          @if (!revealed()) { <button class="ui-btn" (click)="reveal()">Mostra mossa del maestro</button> }
           <button class="ui-btn" (click)="retry()">Riprova</button>
         }
       } @else {
+        @if (comment()) { <p>{{ comment() }}</p> }
         <h2>Riepilogo</h2><p>{{ average() }}% · {{ exact() }} mosse del maestro · {{ alternatives() }} alternative valide</p>
         @for (ply of missed(); track ply) {
           <button class="ui-btn" (click)="closed.emit(ply)">Rivedi {{ game().positions[ply+1].label }} in Analisi</button>
@@ -43,6 +45,7 @@ export class GuessTheMoveComponent implements OnDestroy {
   private engine = inject(StockfishService);
   readonly setup = signal(true);
   readonly index = signal(0);
+  readonly revealed = signal(false);
   readonly answered = signal(false);
   readonly busy = signal(false);
   readonly message = signal('');
@@ -66,7 +69,7 @@ export class GuessTheMoveComponent implements OnDestroy {
     this.nextTurn();
   }
   private nextTurn() {
-    this.answered.set(false); this.mistake.set(null);
+    this.answered.set(false); this.revealed.set(false); this.mistake.set(null);
     if (this.index() >= this.game().uciMoves.length) return;
     const turn = this.position().fen.split(' ')[1] === 'w' ? 'white' : 'black';
     if (this.color !== 'both' && turn !== this.color) {
@@ -80,6 +83,7 @@ export class GuessTheMoveComponent implements OnDestroy {
     this.index.update(n => n+1);
     this.nextTurn();
   }
+  reveal() { this.revealed.set(true); this.message.set('Il maestro ha giocato ' + this.game().positions[this.index()+1].san + '.'); }
   retry() { this.answered.set(false); this.mistake.set(null); this.message.set('Riprova.'); }
   async play(move: BoardMove) {
     if (this.busy() || this.answered()) return;
@@ -104,7 +108,8 @@ export class GuessTheMoveComponent implements OnDestroy {
       } else label = 'Valutazione non disponibile.';
     }
     if (!this.scores.has(ply)) this.scores.set(ply, points);
-    this.message.set(label + ' Il maestro ha giocato ' + this.game().positions[ply+1].san + '.');
+    this.revealed.set(points === 80);
+    this.message.set(label + (points === 80 ? ' Il maestro ha giocato ' + this.game().positions[ply+1].san + '.' : ''));
     this.busy.set(false); this.answered.set(true);
   }
   ngOnDestroy() { this.alive = false; clearTimeout(this.timer); }

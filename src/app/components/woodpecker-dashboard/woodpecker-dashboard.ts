@@ -88,7 +88,10 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    void this.library.load();
+    void this.library.load().then(() => {
+      const id = this.route.snapshot.paramMap.get('pgnId');
+      if (id) this.data.set(this.analytics.getDashboardData(id));
+    });
     this.availablePgns.set(this.analytics.getAvailablePgns());
     this.routeSub = this.route.paramMap.subscribe((params) => {
       this.activeTab.set('overview');

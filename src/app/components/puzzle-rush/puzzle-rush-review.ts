@@ -77,22 +77,23 @@ export class PuzzleRushReviewComponent implements OnChanges {
 
   restart(): void {
     const { fen, moves } = this.result.review;
-    const retry = new PuzzleRushRun([{
-      gameIndex: this.result.gameIndex,
-      title: this.result.title,
-      initialFen: fen,
-      plyCount: moves.length,
-      moves: () => moves,
-    }], { opponentMovesFirst: false, maxStrikes: 1 });
-
+    const retry = this.makeRetry(fen, moves);
     const san = this.result.review.playedSan;
     this.mistake.set(san && new Chess(fen).moves().includes(san) ? { fen, move: san } : null);
     this.solutionVisible.set(false);
     this.cursor.set(0);
-    this.retry = retry.nextPuzzle() ? retry : null;
+    this.retry = retry;
     this.message.set(this.retry ? `Muove il ${this.orientation === 'white' ? 'Bianco' : 'Nero'}.` : 'Posizione pronta per l’analisi.');
     this.position.set(this.frames[0]);
     this.updateLegalMoves();
+  }
+
+  private makeRetry(fen: string, moves: string[]): PuzzleRushRun | null {
+    const run = new PuzzleRushRun([{
+      gameIndex: this.result.gameIndex, title: this.result.title, initialFen: fen,
+      plyCount: moves.length, moves: () => moves,
+    }], { opponentMovesFirst: false, maxStrikes: 1 });
+    return run.nextPuzzle() ? run : null;
   }
 
   onMove(move: BoardMove): void {
@@ -110,7 +111,8 @@ export class PuzzleRushReviewComponent implements OnChanges {
     this.position.set(positionOf(retry.chess, 'move' in outcome ? outcome.move : undefined));
 
     if (outcome.kind === 'solved' || outcome.kind === 'failed' || outcome.kind === 'skipped') {
-      this.retry = null;
+      const missed = retry.results.at(-1)?.review;
+      this.retry = outcome.kind === 'failed' && missed ? this.makeRetry(missed.fen, missed.moves) : null;
       this.message.set(
         outcome.kind === 'solved' ? 'Puzzle risolto!' :
           outcome.kind === 'failed' ? 'Mossa errata. Puoi riprovare o vedere la soluzione.' :

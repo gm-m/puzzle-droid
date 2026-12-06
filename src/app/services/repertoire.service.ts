@@ -12,15 +12,27 @@ export type DrillMode = 'learn' | 'review';
 export class RepertoireService {
   private db = inject(LibraryStorageService);
   private itemId = '';
+  private readonly alternatives = new Map<string, Map<string, PgnMoveNode>>();
   readonly progress = signal(new Map<string,RepertoireNodeProgress>());
   async load(item: PgnLibraryItem): Promise<Chapter[]> {
     this.itemId = item.id;
     const rows = await this.db.records<RepertoireNodeProgress>('repertoire-progress');
     this.progress.set(new Map(rows.filter(r => r.nodeKey.startsWith(item.id + ':')).map(r => [r.nodeKey,r])));
+    this.alternatives.clear();
     return pgnParser.splitPgnIntoGames(item.pgn).map((text,index) => {
       const root = parsePgnTree(text);
-      return {title:item.games[index]?.event || 'Capitolo ' + (index+1),root,positions:treePositions(root)};
+      const positions = treePositions(root);
+      for (const node of positions) {
+        const key = normalizedFen(node.fen);
+        const moves = this.alternatives.get(key) ?? new Map<string,PgnMoveNode>();
+        for (const child of node.children) if (!moves.has(child.uci)) moves.set(child.uci,child);
+        this.alternatives.set(key,moves);
+      }
+      return {title:item.games[index]?.event || 'Capitolo ' + (index+1), root, positions};
     });
+  }
+  continuation(node: PgnMoveNode, uci: string) {
+    return node.children.find(child => child.uci === uci) ?? this.alternatives.get(normalizedFen(node.fen))?.get(uci);
   }
   key(node: PgnMoveNode) { return this.itemId + ':' + normalizedFen(node.fen); }
   stats(node: PgnMoveNode) { return this.progress().get(this.key(node)); }

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { AnalyzedPly, GameAnalysisRecord } from '../../models/game-analysis.models';
 import type { PgnLibraryGame, PgnLibraryItem } from '../../models/library.models';
 import { GameAnalysisService } from '../../services/game-analysis.service';
@@ -82,7 +82,8 @@ export class GameReviewComponent implements OnInit, OnDestroy {
     this.status.set(game ? '' : 'Partita non trovata.');
     if (game) {
       const cached = await this.analysis.cached(this.key);
-      if (cached) this.restore(cached);
+      if (cached?.plies.length === game.uciMoves.length && cached?.plies.every((p,i) =>
+        p.playedUci === game.uciMoves[i] && p.fenBefore === game.positions[i].fen)) this.restore(cached);
     }
   }
   private restore(record: GameAnalysisRecord) {

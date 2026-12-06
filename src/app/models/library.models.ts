@@ -1,5 +1,16 @@
 export type LibraryMode = 'view' | 'puzzle';
 
+export interface PositionBookmark {
+  id: string;
+  title: string;
+  note: string;
+  fen: string;
+  createdAt: number;
+  dueAt?: number;
+  intervalDays?: number;
+  srs?: { ease: number; streak: number };
+}
+
 export type PuzzlePlayerColor = 'auto' | 'white' | 'black';
 
 export interface PgnLibraryPosition {

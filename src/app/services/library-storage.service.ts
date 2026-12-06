@@ -77,19 +77,33 @@ export class LibraryStorageService {
     if (!db) writeLegacy(this.cache);
   }
 
-  async replaceAll(items: PersistedLibraryItem[]): Promise<void> {
+  async replaceAll(items: PersistedLibraryItem[], training: Partial<Record<TrainingStore, object[]>> = {}): Promise<void> {
     await this.loadAll();
 
     const db = await this.openDb();
+    const replacements = new Map<string, object[]>([[STORE_NAME, items], ...Object.entries(training) as [string,object[]][]]);
     if (db) {
-      await runTransaction(db, 'readwrite', (store) => {
-        store.clear();
-        items.forEach((item) => store.put(item));
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction([...replacements.keys()], 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('Ripristino annullato.'));
+        try {
+          for (const [name, rows] of replacements) {
+            const store = tx.objectStore(name);
+            store.clear();
+            rows.forEach(row => store.put(row));
+          }
+        } catch (error) {
+          tx.abort();
+          reject(error);
+        }
       });
+    } else {
+      for (const [name,rows] of Object.entries(training)) await this.saveRecords(name as TrainingStore,rows,true);
+      writeLegacy(items);
     }
-
     this.cache = sortNewestFirst(items);
-    if (!db) writeLegacy(this.cache);
   }
 
   async record<T>(name: TrainingStore, key: string): Promise<T | undefined> {
@@ -189,7 +203,8 @@ function runTransaction(db: IDBDatabase, mode: IDBTransactionMode, work: (store:
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'));
-    work(transaction.objectStore(name));
+    try { work(transaction.objectStore(name)); }
+    catch (error) { transaction.abort(); reject(error); }
   });
 }
 
