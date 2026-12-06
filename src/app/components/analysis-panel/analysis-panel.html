@@ -176,8 +176,6 @@
           <section class="puzzle-status">
             <div class="puzzle-status-toolbar">
               <!-- <p class="section-tag">Modalità Puzzle</p> -->
-              @if (mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) { <app-refutation-strip [mistake]="mistake" (visibility)="refutationVisibility.emit($event)"/> }
-              @if (puzzleCompleted) { <button class="ui-btn" (click)="playPosition.emit()">Converti vs Stockfish</button> }
               <p class="puzzle-status-message" role="status" aria-live="polite" [title]="puzzleMessage || ''">{{ puzzleMessage || 'Trova la continuazione corretta del PGN.' }}</p>
               <div class="puzzle-status-actions">
                 <button
@@ -245,6 +243,19 @@
                 }
               </div>
             </div>
+            @if ((mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) || puzzleCompleted) {
+              <div class="puzzle-followup-actions">
+                @if (mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) {
+                  <app-refutation-strip [mistake]="mistake" (visibility)="refutationVisibility.emit($event)" />
+                }
+                @if (puzzleCompleted) {
+                  <button type="button" class="puzzle-followup-chip" (click)="playPosition.emit()">
+                    <app-icon name="bolt"></app-icon>
+                    Converti vs Stockfish
+                  </button>
+                }
+              </div>
+            }
             @if (showBatchDrillInfo) {
               <div class="batch-drill-status">
                 <span class="batch-drill-badge">{{ batchDrillProgressLabel }}</span>

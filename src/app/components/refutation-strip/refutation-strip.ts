@@ -4,24 +4,92 @@ import { RefutationService, type Mistake, type MoveRefutation } from '../../serv
 import { HapticsService } from '../../services/haptics.service';
 import { TrainingBoardComponent } from '../training-board/training-board';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
+import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { scoreLabel } from '../../utils/training-chess';
 
 @Component({
-  selector: 'app-refutation-strip', imports: [TrainingBoardComponent, AppDialogComponent],
+  selector: 'app-refutation-strip',
+  imports: [TrainingBoardComponent, AppDialogComponent, AppIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<button class="ui-btn subtle" (click)="explain()">Perché è sbagliata?</button>
+  styles: [`
+    .ref-trigger {
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 12px;
+      border: 1px solid var(--danger-border);
+      border-radius: 999px;
+      background: var(--bad-soft);
+      color: var(--bad);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ref-trigger app-icon { font-size: 14px; }
+    .ref-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .ref-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border-radius: 12px; background: var(--surface-2n); font-size: 13.5px; font-weight: 600;
+    }
+    .ref-score {
+      padding: 2px 8px; border-radius: 999px; background: var(--bad-soft); color: var(--bad);
+      font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+    }
+    .ref-pv { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ref-move {
+      padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px;
+      background: var(--bg); color: var(--ink); font-family: var(--font-mono); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .ref-move.active { border-color: var(--accent); background: var(--primary-soft); color: var(--accent); }
+    .ref-controls { display: flex; align-items: center; gap: 8px; }
+    .ref-controls .ref-close { flex: 1; }
+  `],
+  template: `
+    <button type="button" class="ref-trigger" (click)="explain()">
+      <app-icon name="info"></app-icon>
+      Perché è sbagliata?
+    </button>
     <app-dialog [open]="opened()" title="Confutazione" (closed)="close()">
       @if (opened()) {
-        <app-training-board [fen]="result()?.frames?.[cursor()] ?? initial()" [orientation]="orientation()"
-          [suggestion]="cursor() === 0 ? wrongUci() : undefined" arrowColor="red"/>
-        <p aria-live="polite">{{ message() }} {{ result()?.pvSan?.slice(0, cursor())?.join(' ') }}</p>
-        <button class="ui-btn" aria-label="Mossa precedente" [disabled]="!cursor()" (click)="step(-1)">◀</button>
-        <button class="ui-btn" aria-label="Mossa successiva" [disabled]="cursor() >= (result()?.pvUci?.length ?? 0)" (click)="step(1)">▶</button>
-        <button class="ui-btn ink" (click)="close()">Torna al puzzle</button>
+        <div class="ref-body">
+          <div class="ref-meta" aria-live="polite">
+            <span>{{ message() }}</span>
+            @if (result()?.score; as sc) {
+              <span class="ref-score">{{ formatScore(sc) }}</span>
+            }
+          </div>
+          <app-training-board
+            [fen]="result()?.frames?.[cursor()] ?? initial()"
+            [orientation]="orientation()"
+            [suggestion]="cursor() === 0 ? wrongUci() : undefined"
+            arrowColor="red"
+          />
+          @if (result()?.pvSan?.length) {
+            <div class="ref-pv">
+              @for (san of result()!.pvSan; track $index) {
+                <button type="button" class="ref-move" [class.active]="cursor() === $index + 1" (click)="jump($index + 1)">
+                  {{ san }}
+                </button>
+              }
+            </div>
+          }
+          <div class="ref-controls">
+            <button type="button" class="ui-icon-btn" aria-label="Mossa precedente" [disabled]="!cursor()" (click)="step(-1)">
+              <app-icon name="previous"></app-icon>
+            </button>
+            <button type="button" class="ui-icon-btn" aria-label="Mossa successiva" [disabled]="cursor() >= (result()?.pvUci?.length ?? 0)" (click)="step(1)">
+              <app-icon name="next"></app-icon>
+            </button>
+            <button type="button" class="ui-btn ink ref-close" (click)="close()">Torna al puzzle</button>
+          </div>
+        </div>
       }
-    </app-dialog>`
+    </app-dialog>
+  `,
 })
 export class RefutationStripComponent implements OnDestroy {
+  readonly formatScore = scoreLabel;
   readonly visibility = output<boolean>();
   readonly mistake = input.required<Mistake>();
   readonly opened = signal(false);
@@ -46,21 +114,41 @@ export class RefutationStripComponent implements OnDestroy {
     this.initial.set(board.fen());
     this.result.set(null);
     this.cursor.set(0);
-    this.opened.set(true); this.visibility.emit(true);
+    this.opened.set(true);
+    this.visibility.emit(true);
     this.message.set('Calcolo della risposta…');
     try {
       const result = await this.service.explain(mistake);
       if (token !== this.generation) return;
       this.result.set(result);
-      this.message.set(result.playedSan + ' · ' + (result.score ? scoreLabel(result.score) : 'Nessuna linea disponibile'));
+      this.message.set(result.score ? `Dopo ${result.playedSan}` : `${result.playedSan} · Nessuna linea disponibile`);
       this.timer = setInterval(() => {
-        if (this.cursor() < result.pvUci.length) this.cursor.update(n => n + 1);
+        if (this.cursor() < result.pvUci.length) this.cursor.update((n) => n + 1);
         else clearInterval(this.timer);
       }, 750);
-    } catch { if (token === this.generation) this.message.set('Motore non disponibile.'); }
+    } catch {
+      if (token === this.generation) this.message.set('Motore non disponibile.');
+    }
   }
 
-  step(delta: number) { clearInterval(this.timer); this.cursor.update(n => n + delta); }
-  close() { ++this.generation; clearInterval(this.timer); if (this.opened()) this.visibility.emit(false); this.opened.set(false); }
-  ngOnDestroy() { this.close(); }
+  step(delta: number) {
+    clearInterval(this.timer);
+    this.cursor.update((n) => n + delta);
+  }
+
+  jump(ply: number) {
+    clearInterval(this.timer);
+    this.cursor.set(ply);
+  }
+
+  close() {
+    ++this.generation;
+    clearInterval(this.timer);
+    if (this.opened()) this.visibility.emit(false);
+    this.opened.set(false);
+  }
+
+  ngOnDestroy() {
+    this.close();
+  }
 }

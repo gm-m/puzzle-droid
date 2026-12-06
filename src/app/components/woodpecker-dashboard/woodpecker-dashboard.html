@@ -43,10 +43,29 @@
         </dl>
       </section>
       @if (themes().length) {
-        <section class="ui-card status-overview"><h2>Accuratezza per tema</h2>
-          @for (theme of themes(); track theme.label) {
-            <a class="ui-btn" routerLink="/daily-review" [queryParams]="{item: vm.pgnId, theme: theme.label}">{{ theme.label }} · {{ theme.accuracy }}%</a>
-          }
+        <section class="ui-card status-overview">
+          <div class="section-heading">
+            <h2>Accuratezza per tema</h2>
+            <span class="games-count">tocca per allenare</span>
+          </div>
+          <ul class="theme-list">
+            @for (theme of themes(); track theme.label) {
+              <li>
+                <a class="theme-row" routerLink="/daily-review" [queryParams]="{item: vm.pgnId, theme: theme.label}">
+                  <span class="theme-row-copy">
+                    <span class="theme-row-head">
+                      <strong>{{ theme.label }}</strong>
+                      <span class="theme-acc" [class.good]="theme.accuracy >= 80" [class.warn]="theme.accuracy >= 60 && theme.accuracy < 80" [class.bad]="theme.accuracy < 60">{{ theme.accuracy }}%</span>
+                    </span>
+                    <span class="theme-bar" aria-hidden="true">
+                      <i [style.width.%]="theme.accuracy" [class.good]="theme.accuracy >= 80" [class.warn]="theme.accuracy >= 60 && theme.accuracy < 80" [class.bad]="theme.accuracy < 60"></i>
+                    </span>
+                  </span>
+                  <app-icon name="chevron-right" class="theme-chevron"></app-icon>
+                </a>
+              </li>
+            }
+          </ul>
         </section>
       }
       <section class="status-overview ui-card">
