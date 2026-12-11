@@ -213,7 +213,7 @@
 
     @if (activeView() === 'library') {
       <app-library-panel
-        [dueCount]="daily.dueItems().length" (dailyRequested)="startDailyReview()" (bookmarkReview)="daily.markBookmark($event)"
+        [dueCount]="daily.dueItems().length" (dailyRequested)="startDailyReview()" (rushRequested)="openRush()" (bookmarkReview)="daily.markBookmark($event)"
         [items]="libraryItems()"
         [famousTacticsItems]="famousTacticsItems()"
         [isLoading]="isLibraryLoading()"

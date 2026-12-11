@@ -16,6 +16,7 @@ import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progre
 import { HapticsService } from '../../services/haptics.service';
 import { MetadataFilterFieldsComponent } from './metadata-filter-fields';
 import { buildMetadataFields, matchesMetadata, NO_METADATA_FILTERS, toggleMetadataFilter, type MetadataField, type MetadataFilters } from '../../utils/metadata-filters';
+import { STARTING_FEN } from '../../utils/pgn-parser';
 
 export interface LibraryModeChange {
   id: string;
@@ -99,7 +100,7 @@ interface LibraryFilteredGameEntry {
 
 type BookmarkSortOption = 'newest' | 'oldest' | 'title';
 type CollectionSortOption = 'recent' | 'name' | 'size';
-type LibrarySheet = 'sort' | 'filters' | 'options' | 'file';
+type LibrarySheet = 'sort' | 'filters' | 'options' | 'file' | 'repertoire';
 
 const COMPACT_LAYOUT_QUERY = '(max-width: 767px)';
 const GAME_LIST_PAGE_SIZE = 100;
@@ -123,6 +124,7 @@ export class LibraryPanelComponent {
   @Input() famousTacticsItems: PgnLibraryItem[] = [];
   @Input() dueCount = 0;
   @Output() dailyRequested = new EventEmitter<void>();
+  @Output() readonly rushRequested = new EventEmitter<void>();
   @Output() bookmarkReview = new EventEmitter<string>();
   @Input() openedItemId: string | null = null;
   @Input() positionBookmarks: PositionBookmark[] = [];
@@ -220,6 +222,36 @@ export class LibraryPanelComponent {
     this.haptics.tap();
   }
 
+  allCollections(): PgnLibraryItem[] {
+    return [...this.items, ...this.famousTacticsItems];
+  }
+
+  onQuickPlayEngine(): void {
+    this.haptics.tap();
+    this.playPosition.emit({ fen: STARTING_FEN });
+  }
+
+  onQuickRush(): void {
+    this.haptics.tap();
+    this.rushRequested.emit();
+  }
+
+  onQuickRepertoire(): void {
+    this.haptics.tap();
+    const collections = this.allCollections();
+    if (collections.length === 1) {
+      this.repertoireRequested.emit(collections[0].id);
+      return;
+    }
+    this.openSheet('repertoire');
+  }
+
+  selectRepertoireItem(itemId: string): void {
+    this.haptics.tap();
+    this.closeSheet();
+    this.repertoireRequested.emit(itemId);
+  }
+
   /* ---------- Bottom sheets ---------- */
 
   openSheet(sheet: LibrarySheet, item: PgnLibraryItem | null = null): void {
@@ -246,6 +278,8 @@ export class LibraryPanelComponent {
         return 'Opzioni puzzle';
       case 'file':
         return this.collectionTitle(this.sheetItem()?.name ?? 'File');
+      case 'repertoire':
+        return 'Scegli un PGN per il repertorio';
       default:
         return '';
     }
