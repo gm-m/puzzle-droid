@@ -417,6 +417,14 @@
                 <app-icon name="copy"></app-icon>
                 Copia FEN corrente
               </button>
+              <button type="button" class="quick-action" (click)="copyPgnRequested.emit()">
+                <app-icon name="copy"></app-icon>
+                Copia PGN
+              </button>
+              <button type="button" class="quick-action" (click)="exportPgnRequested.emit()">
+                <app-icon name="books"></app-icon>
+                Esporta file .pgn
+              </button>
               <button type="button" class="quick-action" (click)="onRotateBoardFromQuickMenu()">
                 <app-icon name="rotate"></app-icon>
                 Ruota scacchiera ({{ boardOrientation === 'white' ? 'bianco in basso' : 'nero in basso' }})

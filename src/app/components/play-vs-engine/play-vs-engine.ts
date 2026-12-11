@@ -99,6 +99,13 @@ import { MaterialBarComponent } from '../ui/material-bar/material-bar';
                     <app-icon name="chart"></app-icon>
                     Analizza questa partita
                   </button>
+                  <button type="button" class="ui-btn ghost" (click)="copyPgn()">
+                    <app-icon name="copy"></app-icon>
+                    Copia PGN
+                  </button>
+                  <button type="button" class="ui-btn subtle" (click)="downloadPgn()">
+                    Esporta .pgn
+                  </button>
                 } @else if (!setup()) {
                   @if (!busy() && !playerTurn()) {
                     <button type="button" class="ui-btn ink" (click)="reply()">Chiedi risposta al motore</button>
@@ -332,6 +339,33 @@ export class PlayVsEngineComponent implements OnInit, OnDestroy {
 
   analysis() {
     void this.router.navigate(['/analysis'], { state: { trainingPgn: this.chess.pgn(), trainingFen: this.config.initialFen } });
+  }
+
+  async copyPgn() {
+    const pgn = this.chess.pgn().trim();
+    if (!pgn || !navigator?.clipboard?.writeText) {
+      this.message.set('Impossibile copiare il PGN.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(pgn);
+      this.message.set('PGN copiato negli appunti.');
+    } catch {
+      this.message.set('Impossibile copiare il PGN.');
+    }
+  }
+
+  downloadPgn() {
+    const pgn = this.chess.pgn().trim();
+    if (!pgn) return;
+    const blob = new Blob([pgn + '\n'], { type: 'application/x-chess-pgn' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'partita-vs-stockfish.pgn';
+    a.click();
+    URL.revokeObjectURL(url);
+    this.message.set('File PGN esportato.');
   }
 
   back() {

@@ -1131,6 +1131,23 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.showToast(`Bookmark caricato: ${bookmark.title}`, 'success');
   }
 
+  async onLibraryPgnPasted(payload: { name: string; pgn: string; mode: LibraryMode }): Promise<void> {
+    this.isLibraryUploadInProgress.set(true);
+    try {
+      const item = await this.library.importPgn(payload.name, payload.pgn, payload.mode);
+      this.libraryUploadResults.set([
+        { fileName: item.name, status: 'success', message: `${item.games.length} partite importate.` },
+      ]);
+      this.showToast(`"${item.name}" importato in libreria.`, 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'PGN non valido.';
+      this.libraryUploadResults.set([{ fileName: payload.name, status: 'error', message }]);
+      this.showToast(message, 'error');
+    } finally {
+      this.isLibraryUploadInProgress.set(false);
+    }
+  }
+
   async copyCurrentFen(): Promise<void> {
     const fen = this.currentFen().trim();
     if (!fen) {
@@ -1149,6 +1166,57 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     } catch {
       this.showToast('Impossibile copiare la FEN.', 'error');
     }
+  }
+
+  buildCurrentPgn(): string {
+    const startFen = this.historyInitialFen || ChessWorkspaceComponent.STARTING_FEN;
+    const game = new Chess();
+    if (startFen !== ChessWorkspaceComponent.STARTING_FEN) {
+      game.load(startFen);
+      game.header('SetUp', '1', 'FEN', startFen);
+    }
+    for (const uci of this.moveHistory()) {
+      const from = uci.slice(0, 2);
+      const to = uci.slice(2, 4);
+      const promotion = uci.length > 4 ? uci[4] : undefined;
+      if (!game.move({ from, to, promotion })) break;
+    }
+    return game.pgn();
+  }
+
+  async copyCurrentPgn(): Promise<void> {
+    const pgn = this.buildCurrentPgn().trim();
+    if (!pgn) {
+      this.showToast('Nessun PGN disponibile da copiare.', 'error');
+      return;
+    }
+    if (!navigator?.clipboard?.writeText) {
+      this.showToast('Clipboard non disponibile in questo browser.', 'error');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(pgn);
+      this.showToast('PGN copiato negli appunti.', 'success');
+    } catch {
+      this.showToast('Impossibile copiare il PGN.', 'error');
+    }
+  }
+
+  exportCurrentPgn(): void {
+    const pgn = this.buildCurrentPgn().trim();
+    if (!pgn) {
+      this.showToast('Nessun PGN disponibile da esportare.', 'error');
+      return;
+    }
+    const blob = new Blob([pgn + '\n'], { type: 'application/x-chess-pgn' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const base = (this.currentLibraryGameTitle() || 'partita').toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'partita';
+    a.download = `${base}.pgn`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.showToast('File PGN esportato.', 'success');
   }
 
   resetBoard(): void {

@@ -16,6 +16,15 @@
           >
           <app-icon [name]="settings().darkMode ? 'sun' : 'moon'"></app-icon>
         </button>
+        <button
+          type="button"
+          class="ui-icon-btn"
+          aria-label="Incolla PGN da testo"
+          title="Incolla PGN"
+          (click)="openPastePgn()"
+          >
+          <app-icon name="edit"></app-icon>
+        </button>
         <label class="ui-btn ink upload-btn" [class.loading]="isUploadInProgress" aria-describedby="pgn-upload-help">
           <app-icon name="plus"></app-icon>
           {{ isUploadInProgress ? 'Importa…' : 'Carica' }}
@@ -617,6 +626,32 @@
                                             }
                                           }
                                         </app-bottom-sheet>
+
+                                        <app-dialog [open]="isPastePgnOpen" title="Incolla PGN" (closed)="closePastePgn()">
+                                          @if (isPastePgnOpen) {
+                                            <form class="bookmark-form" (submit)="$event.preventDefault(); submitPastePgn(pastePgnName, pastePgnText)">
+                                              <label>
+                                                Nome raccolta
+                                                <input #pastePgnName type="text" maxlength="80" placeholder="Es. Partite del torneo" />
+                                              </label>
+                                              <div class="ui-seg" role="group" aria-label="Modalità raccolta">
+                                                <button type="button" [class.active]="pastePgnMode === 'view'" (click)="pastePgnMode = 'view'">Visualizzazione</button>
+                                                <button type="button" [class.active]="pastePgnMode === 'puzzle'" (click)="pastePgnMode = 'puzzle'">Puzzle</button>
+                                              </div>
+                                              <label>
+                                                Testo PGN
+                                                <textarea #pastePgnText autofocus rows="6" placeholder="1. e4 e5 2. Nf3 Nc6 ..." spellcheck="false" required></textarea>
+                                              </label>
+                                              @if (pastePgnError) {
+                                                <p class="bookmark-form-error" role="alert">{{ pastePgnError }}</p>
+                                              }
+                                              <div class="dialog-actions">
+                                                <button type="button" class="ui-btn subtle" (click)="closePastePgn()">Annulla</button>
+                                                <button type="submit" class="ui-btn ink">Importa PGN</button>
+                                              </div>
+                                            </form>
+                                          }
+                                        </app-dialog>
 
                                         <!-- ==================== Conferme ==================== -->
                                         <app-dialog [open]="itemPendingRemoval !== null" title="Rimuovere il PGN?" (closed)="cancelItemRemoval()">
