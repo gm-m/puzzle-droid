@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { LibraryService } from '../../services/library.service';
 import { NavigationService } from '../../services/navigation.service';
 import { RepertoireService, type Chapter, type DrillMode } from '../../services/repertoire.service';
+import { SoundService } from '../../services/sound.service';
 import { arrow } from '../../utils/training-chess';
 import type { PgnMoveNode } from '../../utils/pgn-tree-parser';
 import type { BoardMove } from '../chess-board/chess-board';
@@ -185,6 +186,7 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 export class RepertoireTrainerComponent implements OnInit {
   readonly arrow = arrow;
   readonly nav = inject(NavigationService);
+  private sound = inject(SoundService);
   private library = inject(LibraryService);
   private service = inject(RepertoireService);
   private route = inject(ActivatedRoute);
@@ -264,6 +266,7 @@ export class RepertoireTrainerComponent implements OnInit {
     try {
       if (!child) {
         await this.service.record(node, false);
+        this.sound.play('error');
         this.hint.set(false);
         this.message.set('Mossa fuori repertorio. Riprova.');
         return;
@@ -272,11 +275,13 @@ export class RepertoireTrainerComponent implements OnInit {
         this.demonstrated = child;
         this.guided.set(false);
         this.hint.set(false);
+        this.sound.playMove({ san: child.san });
         this.comment.set(child.comment ?? '');
         this.message.set('Ripeti la mossa senza aiuti.');
         return;
       }
       await this.service.record(node, true);
+      this.sound.playMove({ san: child.san });
       this.comment.set(child.comment ?? '');
       this.path.update((p) => [...p, child.san]);
       const reply = this.service.reply(child, this.mode, this.color());
@@ -289,6 +294,7 @@ export class RepertoireTrainerComponent implements OnInit {
       }
       this.node.set(reply ?? child);
       this.completed.set(true);
+      this.sound.play('success');
       this.message.set(this.demonstrated && child !== this.demonstrated ? 'Alternativa valida.' : 'Linea completata.');
     } catch {
       this.message.set('Impossibile salvare il progresso.');

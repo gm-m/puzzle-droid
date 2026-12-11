@@ -5,6 +5,7 @@ import { Chess } from 'chess.js';
 import type { Key } from 'chessground/types';
 import type { EngineScore } from '../../models/engine.models';
 import type { SparringConfig } from '../../models/sparring.models';
+import { SoundService } from '../../services/sound.service';
 import { StockfishService } from '../../services/stockfish.service';
 import { asCentipawns } from '../../utils/training-chess';
 import { STARTING_FEN } from '../../utils/pgn-parser';
@@ -163,6 +164,7 @@ import { AppIconComponent } from '../ui/app-icon/app-icon';
 })
 export class PlayVsEngineComponent implements OnInit, OnDestroy {
   private readonly engine = inject(StockfishService);
+  private readonly sound = inject(SoundService);
   private readonly router = inject(Router);
   readonly config: SparringConfig = { initialFen: STARTING_FEN, playerColor: 'white', goal: 'free', ...history.state?.sparring };
   readonly chess = new Chess(this.config.initialFen);
@@ -218,6 +220,7 @@ export class PlayVsEngineComponent implements OnInit, OnDestroy {
     this.lost.set(false);
     this.hint.set(undefined);
     const played = this.chess.move(move);
+    this.sound.playMove(played);
     this.lastMove.set([played.from as Key, played.to as Key]);
     this.fen.set(this.chess.fen());
     if (this.terminal()) return;
@@ -254,6 +257,7 @@ export class PlayVsEngineComponent implements OnInit, OnDestroy {
       return;
     }
     const played = this.chess.move(move);
+    this.sound.playMove(played);
     this.lastMove.set([played.from as Key, played.to as Key]);
     this.fen.set(this.chess.fen());
     if (!this.terminal()) {

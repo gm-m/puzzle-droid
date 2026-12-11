@@ -55,7 +55,7 @@ export class SettingsPanelComponent {
     this.updateSetting('highlightLastMove', checked);
   }
 
-  onToggleChange(key: 'autoQueen' | 'puzzleEngineCheck', event: Event): void {
+  onToggleChange(key: 'autoQueen' | 'puzzleEngineCheck' | 'soundEnabled', event: Event): void {
     this.updateSetting(key, (event.target as HTMLInputElement).checked);
   }
 
