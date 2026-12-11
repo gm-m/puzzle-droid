@@ -1,0 +1,202 @@
+.layout-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* ==================== Topbar ==================== */
+
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding:
+    calc(var(--space-3) + var(--safe-top))
+    var(--space-4)
+    var(--space-3);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.topbar-main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.topbar-title-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.15;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+
+.topbar-kicker {
+  margin: 0 0 0.1rem;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.topbar-context {
+  margin: 0.18rem 0 0;
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.topbar-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.topbar-turn,
+.topbar-game-picker {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  padding: 0;
+  background: var(--surface-2n);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.topbar-turn-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface-elevated);
+}
+
+.topbar-turn.black .topbar-turn-dot {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+/* ==================== Content ==================== */
+
+.content-area {
+  width: 100%;
+  max-width: 1680px;
+  min-width: 0;
+  flex: 1;
+  margin-inline: auto;
+  padding: clamp(var(--space-3), 2.2vw, 1.8rem);
+  padding-bottom: calc(clamp(var(--space-3), 2.2vw, 1.8rem) + var(--tabbar-space, 0px));
+}
+
+.poc-shell {
+  width: 100%;
+  display: grid;
+  gap: var(--space-5);
+  grid-template-columns: minmax(320px, 600px) minmax(320px, 1fr);
+  grid-template-areas:
+    'board engine'
+    'board moves';
+  justify-content: center;
+  align-content: start;
+  align-items: start;
+}
+
+.board-section {
+  --eval-bar-width: 2rem;
+  grid-area: board;
+  display: flex;
+  gap: 0.75rem;
+  align-items: stretch;
+  align-self: start;
+  width: 100%;
+}
+
+.board-host {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  aspect-ratio: 1;
+}
+
+@media (min-width: 901px) {
+  .content-area {
+    padding-left: calc(clamp(var(--space-3), 2.2vw, 1.8rem) + var(--tabbar-rail-space, 0px));
+    padding-bottom: clamp(var(--space-3), 2.2vw, 1.8rem);
+  }
+}
+
+@media (min-width: 1200px) {
+  .poc-shell {
+    grid-template-columns: 3fr 2fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .poc-shell {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .board-section {
+    max-width: 100%;
+    order: 1;
+  }
+
+  /* Compact topbar: the tab bar already tells which view is active. */
+  .app-topbar {
+    padding:
+      calc(var(--space-2) + var(--safe-top))
+      var(--space-4)
+      var(--space-2);
+  }
+
+  .topbar-kicker {
+    display: none;
+  }
+
+  .topbar-title-wrap h1 {
+    font-size: 18px;
+  }
+
+  .topbar-context {
+    margin-top: 0;
+  }
+
+  .topbar-turn,
+  .topbar-game-picker {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+  }
+}

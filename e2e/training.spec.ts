@@ -100,3 +100,39 @@ test('plays a real engine reply, resigns and opens the played game', async ({pag
   await page.getByRole('heading',{name:'Varianti engine'}).waitFor();
   await expect.poll(() => page.locator('app-chess-board .sr-only').textContent()).toMatch(/ w \S+ \S+ \d+ 2/);
 });
+
+test('keeps the analysis board layout when playing from a position', async ({page}) => {
+  const board = page.locator('cg-board');
+  await play(board, 'e2', 'e4');
+  const position = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  const boardDescription = page.locator('app-chess-board .sr-only');
+  await expect.poll(() => boardDescription.textContent()).toContain(position);
+  const widths = [1280, 390];
+  const analysisBoards = [];
+  for (const width of widths) {
+    await page.setViewportSize({width, height: 800});
+    analysisBoards.push(await board.boundingBox());
+  }
+
+  await page.getByRole('button', {name: 'Apri azioni rapide'}).click();
+  await page.getByRole('button', {name: 'Gioca da questa posizione'}).click();
+  await page.getByRole('checkbox', {name: /Mostra barra eval/}).check();
+  await page.getByRole('button', {name: 'Inizia partita'}).click();
+  await expect.poll(() => boardDescription.textContent()).toContain(position);
+
+  for (const [index, width] of widths.entries()) {
+    await page.setViewportSize({width, height: 800});
+    const classic = analysisBoards[index]!;
+    // The evaluation bar animates its width after it is enabled in setup.
+    await expect.poll(async () => (await board.boundingBox())?.x).toBeCloseTo(classic.x, 0);
+    await expect.poll(async () => (await board.boundingBox())?.width).toBeCloseTo(classic.width, 0);
+    const playing = (await board.boundingBox())!;
+    const moves = (await page.getByRole('heading', {name: 'Mosse giocate'}).boundingBox())!;
+    if (width > 900) {
+      expect(moves.x).toBeGreaterThan(playing.x + playing.width);
+    } else {
+      expect(moves.y).toBeGreaterThan(playing.y + playing.height);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  }
+});

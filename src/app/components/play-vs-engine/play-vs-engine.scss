@@ -1,0 +1,25 @@
+@use '../board-layout';
+@use '../training-board/training-controls';
+
+.game-panel {
+  grid-area: engine / engine / moves / moves;
+  order: 2;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+
+  h2 {
+    margin: 0;
+    font: 700 1rem var(--font-display);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.empty-history {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}

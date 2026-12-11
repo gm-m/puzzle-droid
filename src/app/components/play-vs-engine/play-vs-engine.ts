@@ -18,102 +18,97 @@ import { AppIconComponent } from '../ui/app-icon/app-icon';
   selector: 'app-play-vs-engine',
   imports: [TrainingBoardComponent, FormsModule, EvalBarComponent, AppBottomSheetComponent, AppIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: '../training-board/training-page.scss',
+  styleUrl: './play-vs-engine.scss',
   template: `
-    <main id="main-content">
-      <header class="tp-head">
-        <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="back()">
-          <app-icon name="arrow-left"></app-icon>
-        </button>
-        <div class="tp-head-copy">
-          <span class="ui-kicker">SPARRING MOTORE</span>
-          <h1 class="ui-display">{{ config.title || 'Gioca contro Stockfish' }}</h1>
+    <main id="main-content" class="layout-shell" tabindex="-1">
+      <header class="app-topbar">
+        <div class="topbar-main">
+          <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="back()">
+            <app-icon name="arrow-left"></app-icon>
+          </button>
+          <div class="topbar-title-wrap">
+            <p class="topbar-kicker">Partita</p>
+            <h1>{{ config.title || 'Gioca contro Stockfish' }}</h1>
+            <p class="topbar-context">
+              {{ presets[level].label }} · {{ config.goal === 'win' ? 'Vinci' : config.goal === 'draw' ? 'Patta' : 'Partita libera' }}
+            </p>
+          </div>
         </div>
-        <div class="tp-head-trail">
-          <span class="tp-pill" [class.accent]="config.goal === 'win'" [class.warn]="config.goal === 'draw'">
-            {{ config.goal === 'win' ? 'Vinci' : config.goal === 'draw' ? 'Patta' : 'Libera' }}
-          </span>
-        </div>
+        <span class="topbar-turn" [class.black]="chess.turn() === 'b'"
+          [attr.title]="chess.turn() === 'w' ? 'Al tratto: Bianco' : 'Al tratto: Nero'">
+          <span class="topbar-turn-dot" aria-hidden="true"></span>
+          <span aria-hidden="true">{{ chess.turn() === 'w' ? 'B' : 'N' }}</span>
+          <span class="sr-only">Al tratto: {{ chess.turn() === 'w' ? 'Bianco' : 'Nero' }}</span>
+        </span>
       </header>
 
-      <div class="tp-layout">
-        <div class="tp-board-col">
-          <section class="ui-card tp-board-card">
-            <div class="tp-board-wrap">
-              @if (showEval) {
-                <app-eval-bar [score]="score()" />
-              }
-              <app-training-board
-                [fen]="fen()"
-                [enabled]="!setup() && !busy() && !end() && playerTurn()"
-                [orientation]="config.playerColor"
-                [suggestion]="hint()"
-                [lastMove]="lastMove()"
-                (moved)="play($event)"
-              />
-            </div>
-            <div class="tp-board-meta">
-              <span class="tp-turn">
-                <span class="tp-turn-dot" [class.black]="chess.turn() === 'b'" aria-hidden="true"></span>
-                {{ busy() ? 'Stockfish sta pensando…' : playerTurn() ? 'Tocca a te' : 'Turno di Stockfish' }}
-              </span>
-              <span class="tp-pill">{{ presets[level].label }}</span>
-            </div>
+      <div class="content-area">
+        <section class="poc-shell">
+          <section class="board-section">
+            <app-eval-bar [score]="score()" [hidden]="!showEval" />
+            <app-training-board class="board-host"
+              [fen]="fen()"
+              [enabled]="!setup() && !busy() && !end() && playerTurn()"
+              [orientation]="config.playerColor"
+              [suggestion]="hint()"
+              [lastMove]="lastMove()"
+              (moved)="play($event)"
+            />
           </section>
-        </div>
 
-        <div class="tp-side-col">
-          @if (end() || message()) {
-            <p class="tp-banner" [class.bad]="lost()" [class.good]="end().includes('Obiettivo raggiunto') || end().includes('Hai vinto')" role="status">
-              {{ end() || message() }}
-            </p>
-          }
-
-          <section class="ui-card tp-card">
-            <span class="ui-kicker">MOSSE GIOCATE</span>
-            @if (chess.history().length) {
-              <div class="tp-move-strip">
-                @for (san of chess.history(); track $index) {
-                  <span>
-                    @if ($index % 2 === 0) {
-                      <span class="tp-move-num">{{ $index / 2 + 1 }}.</span>
-                    }
-                    {{ san }}
-                  </span>
-                }
-              </div>
-            } @else {
-              <p class="tp-head-sub">Nessuna mossa ancora giocata.</p>
+          <aside class="game-panel">
+            @if (end() || busy() || message()) {
+              <p class="tp-banner" [class.bad]="lost()" [class.good]="end().includes('Obiettivo raggiunto') || end().includes('Hai vinto')" role="status">
+                {{ end() || (busy() ? 'Stockfish sta pensando…' : message()) }}
+              </p>
             }
 
-            <div class="tp-actions tp-actions-grow">
-              @if (lost()) {
-                <button type="button" class="ui-btn ink" (click)="undo()">Annulla mossa</button>
-                <button type="button" class="ui-btn ghost" (click)="undo(true)">
-                  <app-icon name="hint"></app-icon>
-                  Vedi mossa migliore
-                </button>
+            <section class="ui-card tp-card">
+              <h2>Mosse giocate</h2>
+              @if (chess.history().length) {
+                <div class="tp-move-strip">
+                  @for (san of chess.history(); track $index) {
+                    <span>
+                      @if ($index % 2 === 0) {
+                        <span class="tp-move-num">{{ $index / 2 + 1 }}.</span>
+                      }
+                      {{ san }}
+                    </span>
+                  }
+                </div>
+              } @else {
+                <p class="empty-history">Nessuna mossa ancora giocata.</p>
               }
-              @if (end()) {
-                <button type="button" class="ui-btn accent" (click)="analysis()">
-                  <app-icon name="chart"></app-icon>
-                  Analizza questa partita
-                </button>
-              } @else if (!setup()) {
-                @if (!busy() && !playerTurn()) {
-                  <button type="button" class="ui-btn ink" (click)="reply()">Chiedi risposta al motore</button>
+
+              <div class="tp-actions tp-actions-grow">
+                @if (lost()) {
+                  <button type="button" class="ui-btn ink" (click)="undo()">Annulla mossa</button>
+                  <button type="button" class="ui-btn ghost" (click)="undo(true)">
+                    <app-icon name="hint"></app-icon>
+                    Vedi mossa migliore
+                  </button>
                 }
-                @if (!lost() && !busy() && chess.history().length >= 2) {
-                  <button type="button" class="ui-btn ghost" (click)="undoPair()">Annulla mossa</button>
+                @if (end()) {
+                  <button type="button" class="ui-btn accent" (click)="analysis()">
+                    <app-icon name="chart"></app-icon>
+                    Analizza questa partita
+                  </button>
+                } @else if (!setup()) {
+                  @if (!busy() && !playerTurn()) {
+                    <button type="button" class="ui-btn ink" (click)="reply()">Chiedi risposta al motore</button>
+                  }
+                  @if (!lost() && !busy() && chess.history().length >= 2) {
+                    <button type="button" class="ui-btn ghost" (click)="undoPair()">Annulla mossa</button>
+                  }
+                  <button type="button" class="ui-btn danger-soft" (click)="finish('Resa')">
+                    <app-icon name="surrender"></app-icon>
+                    Abbandona partita
+                  </button>
                 }
-                <button type="button" class="ui-btn danger-soft" (click)="finish('Resa')">
-                  <app-icon name="surrender"></app-icon>
-                  Abbandona partita
-                </button>
-              }
-            </div>
-          </section>
-        </div>
+              </div>
+            </section>
+          </aside>
+        </section>
       </div>
 
       <app-bottom-sheet [open]="setup()" title="Gioca da questa posizione" (closed)="back()">
