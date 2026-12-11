@@ -125,6 +125,7 @@ export class LibraryPanelComponent {
   @Input() dueCount = 0;
   @Output() dailyRequested = new EventEmitter<void>();
   @Output() readonly rushRequested = new EventEmitter<void>();
+  @Output() readonly boardEditorRequested = new EventEmitter<void>();
   @Output() bookmarkReview = new EventEmitter<string>();
   @Input() openedItemId: string | null = null;
   @Input() positionBookmarks: PositionBookmark[] = [];
@@ -261,6 +262,11 @@ export class LibraryPanelComponent {
   onQuickRush(): void {
     this.haptics.tap();
     this.rushRequested.emit();
+  }
+
+  onQuickBoardEditor(): void {
+    this.haptics.tap();
+    this.boardEditorRequested.emit();
   }
 
   onQuickRepertoire(): void {
