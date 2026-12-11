@@ -136,6 +136,7 @@ export class LibraryPanelComponent {
   @Input() puzzlePlayerColorByGameId: Record<string, PuzzlePlayerColor> = {};
 
   @Output() readonly filesSelected = new EventEmitter<FileList | null>();
+  @Output() readonly pgnPasted = new EventEmitter<{ name: string; pgn: string; mode: LibraryMode }>();
   @Output() readonly uploadResultsDismissed = new EventEmitter<void>();
   @Output() readonly modeChanged = new EventEmitter<LibraryModeChange>();
   @Output() repertoireRequested = new EventEmitter<string>();
@@ -166,6 +167,9 @@ export class LibraryPanelComponent {
   editingBookmarkId: string | null = null;
   isBookmarkCreateOpen = false;
   bookmarkCreateError = '';
+  isPastePgnOpen = false;
+  pastePgnError = '';
+  pastePgnMode: LibraryMode = 'view';
   bookmarkPendingDeleteId: string | null = null;
   bookmarkSearch = '';
   bookmarkSort: BookmarkSortOption = 'newest';
@@ -210,6 +214,29 @@ export class LibraryPanelComponent {
     const input = event.target as HTMLInputElement;
     this.filesSelected.emit(input.files);
     input.value = '';
+  }
+
+  openPastePgn(): void {
+    this.pastePgnError = '';
+    this.pastePgnMode = 'view';
+    this.isPastePgnOpen = true;
+    this.haptics.tap();
+  }
+
+  closePastePgn(): void {
+    this.isPastePgnOpen = false;
+    this.pastePgnError = '';
+  }
+
+  submitPastePgn(nameInput: HTMLInputElement, pgnInput: HTMLTextAreaElement): void {
+    const pgn = pgnInput.value.trim();
+    if (!pgn) {
+      this.pastePgnError = 'Incolla almeno una partita in formato PGN.';
+      return;
+    }
+    const name = nameInput.value.trim() || 'PGN incollato';
+    this.pgnPasted.emit({ name, pgn, mode: this.pastePgnMode });
+    this.closePastePgn();
   }
 
   setActiveTab(tab: LibraryViewTab): void {

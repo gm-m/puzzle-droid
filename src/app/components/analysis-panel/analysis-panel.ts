@@ -127,6 +127,8 @@ export class AnalysisPanelComponent {
   @Output() readonly bestMoveArrowToggled = new EventEmitter<boolean>();
   @Output() readonly savePositionBookmark = new EventEmitter<{ title: string; note: string }>();
   @Output() readonly copyFenRequested = new EventEmitter<void>();
+  @Output() readonly copyPgnRequested = new EventEmitter<void>();
+  @Output() readonly exportPgnRequested = new EventEmitter<void>();
   @Output() readonly openLibraryGamePickerRequested = new EventEmitter<void>();
   @Output() readonly shuffleBatch = new EventEmitter<void>();
   @Output() readonly puzzlePlayerColorChanged = new EventEmitter<PuzzlePlayerColor>();
