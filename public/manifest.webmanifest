@@ -1,0 +1,19 @@
+{
+  "name": "Puzzle Droid",
+  "short_name": "Puzzle Droid",
+  "description": "Analizza posizioni, studia partite PGN e allena la tattica con il metodo Woodpecker, Puzzle Rush e ripetizione spaziata.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#f1eee7",
+  "theme_color": "#f1eee7",
+  "lang": "it",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
