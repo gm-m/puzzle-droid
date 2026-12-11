@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { LibraryService } from '../../services/library.service';
+import { NavigationService } from '../../services/navigation.service';
 import { RepertoireService, type Chapter, type DrillMode } from '../../services/repertoire.service';
 import { arrow } from '../../utils/training-chess';
 import type { PgnMoveNode } from '../../utils/pgn-tree-parser';
@@ -11,7 +12,7 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 
 @Component({
   selector: 'app-repertoire-trainer',
-  imports: [RouterLink, TrainingBoardComponent, AppIconComponent, EmptyStateComponent],
+  imports: [TrainingBoardComponent, AppIconComponent, EmptyStateComponent],
   providers: [RepertoireService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../training-board/training-page.scss',
@@ -32,9 +33,9 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
   template: `
     <main id="main-content">
       <header class="tp-head">
-        <a class="ui-icon-btn" routerLink="/library" aria-label="Torna alla libreria" title="Torna alla libreria">
+        <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="nav.back('/library')">
           <app-icon name="arrow-left"></app-icon>
-        </a>
+        </button>
         <div class="tp-head-copy">
           <span class="ui-kicker">REPERTORIO APERTURE</span>
           <h1 class="ui-display">{{ title() }}</h1>
@@ -183,6 +184,7 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 })
 export class RepertoireTrainerComponent implements OnInit {
   readonly arrow = arrow;
+  readonly nav = inject(NavigationService);
   private library = inject(LibraryService);
   private service = inject(RepertoireService);
   private route = inject(ActivatedRoute);

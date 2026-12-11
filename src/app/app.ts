@@ -2,6 +2,7 @@ import { Component, HostBinding, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AppTabBarComponent } from './components/ui/app-tab-bar/app-tab-bar';
 import { NativeShellService } from './services/native-shell.service';
+import { NavigationService } from './services/navigation.service';
 import { SettingsService } from './services/settings.service';
 import { ShellLayoutService } from './services/shell-layout.service';
 
@@ -17,6 +18,7 @@ export class App {
   constructor() {
     // Registers the theme effect and native integrations (back button, status bar).
     inject(SettingsService);
+    inject(NavigationService);
     inject(NativeShellService).init();
   }
 

@@ -4,6 +4,7 @@ import { Chess } from 'chess.js';
 import type { Key } from 'chessground/types';
 import { DailyReviewService, type DailyReviewItem } from '../../services/daily-review.service';
 import { LibraryService } from '../../services/library.service';
+import { NavigationService } from '../../services/navigation.service';
 import { tacticalThemes } from '../../utils/tactical-themes';
 import { TrainingBoardComponent } from '../training-board/training-board';
 import type { BoardMove } from '../chess-board/chess-board';
@@ -21,9 +22,9 @@ import type { Mistake } from '../../services/refutation.service';
   template: `
     <main id="main-content">
       <header class="tp-head">
-        <a class="ui-icon-btn" routerLink="/library" aria-label="Torna alla libreria" title="Torna alla libreria">
+        <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="nav.back('/library')">
           <app-icon name="arrow-left"></app-icon>
-        </a>
+        </button>
         <div class="tp-head-copy">
           <span class="ui-kicker">{{ theme ? 'ALLENAMENTO TEMATICO' : 'RIPETIZIONE SPAZIATA' }}</span>
           <h1 class="ui-display">{{ theme || 'Ripasso del giorno' }}</h1>
@@ -131,6 +132,7 @@ import type { Mistake } from '../../services/refutation.service';
 })
 export class DailyReviewComponent implements OnInit {
   readonly daily = inject(DailyReviewService);
+  readonly nav = inject(NavigationService);
   private readonly library = inject(LibraryService);
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
   readonly theme = this.params.get('theme');

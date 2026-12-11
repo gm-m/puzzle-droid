@@ -1,7 +1,19 @@
 <main id="main-content" class="dashboard" tabindex="-1">
   @if (data(); as vm) {
     <header class="dash-title">
-      <h1 class="ui-display">{{ vm.pgnName }}</h1>
+      <div class="dash-title-row">
+        <h1 class="ui-display">{{ vm.pgnName }}</h1>
+        @if (availablePgns().length > 1) {
+          <label class="dash-pgn-switcher">
+            <span class="sr-only">Cambia raccolta Woodpecker</span>
+            <select [value]="vm.pgnId" (change)="onPgnSwitch($event)">
+              @for (pgn of availablePgns(); track trackByPgn($index, pgn)) {
+                <option [value]="pgn.pgnId">{{ pgn.pgnName }}</option>
+              }
+            </select>
+          </label>
+        }
+      </div>
       <div class="cycle-badges">
         <span>Ciclo {{ vm.currentCycle }}</span>
         <span>Target {{ vm.targetDays }} giorni</span>

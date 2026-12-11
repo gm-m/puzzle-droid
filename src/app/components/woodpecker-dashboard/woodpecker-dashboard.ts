@@ -94,6 +94,7 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
     });
     this.availablePgns.set(this.analytics.getAvailablePgns());
     this.routeSub = this.route.paramMap.subscribe((params) => {
+      this.availablePgns.set(this.analytics.getAvailablePgns());
       this.activeTab.set('overview');
       this.trendScope.set('pgn');
       const pgnId = params.get('pgnId');
@@ -115,6 +116,13 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
     this.routeSub = null;
+  }
+
+  onPgnSwitch(event: Event): void {
+    const pgnId = (event.target as HTMLSelectElement).value;
+    if (pgnId && pgnId !== this.data()?.pgnId) {
+      void this.router.navigate(['/woodpecker-dashboard', pgnId]);
+    }
   }
 
   riskClass(risk: 'basso' | 'medio' | 'alto'): string {
