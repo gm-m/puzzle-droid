@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import type { Key } from 'chessground/types';
 import type { PgnLibraryGame } from '../../models/library.models';
 import type { BoardMove } from '../chess-board/chess-board';
+import { SoundService } from '../../services/sound.service';
 import { StockfishService } from '../../services/stockfish.service';
 import { asCentipawns } from '../../utils/training-chess';
 import { TrainingBoardComponent } from '../training-board/training-board';
@@ -206,6 +207,7 @@ export class GuessTheMoveComponent implements OnDestroy {
   readonly game = input.required<PgnLibraryGame>();
   readonly closed = output<number>();
   private engine = inject(StockfishService);
+  private sound = inject(SoundService);
   readonly setup = signal(true);
   readonly index = signal(0);
   readonly revealed = signal(false);
@@ -306,6 +308,7 @@ export class GuessTheMoveComponent implements OnDestroy {
     const expected = this.game().uciMoves[ply];
     if (actual === expected) {
       if (!this.scores.has(ply)) this.scores.set(ply, 100);
+      this.sound.play('success');
       this.tone.set('good');
       this.message.set('Mossa del maestro!');
       this.advance();
@@ -333,6 +336,7 @@ export class GuessTheMoveComponent implements OnDestroy {
     if (!this.scores.has(ply)) this.scores.set(ply, points);
     this.revealed.set(points === 80);
     this.message.set(label + (points === 80 ? ' Il maestro ha giocato ' + this.game().positions[ply + 1].san + '.' : ''));
+    this.sound.play(points === 80 ? 'move' : 'error');
     this.busy.set(false);
     this.answered.set(true);
   }

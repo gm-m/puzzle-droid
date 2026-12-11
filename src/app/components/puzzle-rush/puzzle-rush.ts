@@ -17,6 +17,7 @@ import {
   type RushSummary,
 } from '../../models/puzzle-rush.models';
 import { HapticsService } from '../../services/haptics.service';
+import { SoundService } from '../../services/sound.service';
 import { LibraryService } from '../../services/library.service';
 import { PuzzleRushRecordsService } from '../../services/puzzle-rush-records.service';
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
@@ -53,6 +54,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   private readonly injector = inject(Injector);
   private readonly shell = inject(ShellLayoutService);
   private readonly haptics = inject(HapticsService);
+  private readonly sound = inject(SoundService);
   readonly settings = inject(SettingsService).settings;
 
   readonly modes = RUSH_MODE_ORDER.map((id) => ({ id, ...RUSH_MODES[id] }));
@@ -284,6 +286,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
     switch (outcome.kind) {
       case 'correct':
         this.lastMove.set([outcome.move.from as Key, outcome.move.to as Key]);
+        this.sound.playMove(outcome.move);
         this.syncBoard();
         if (run.isOpponentToMove) {
           this.scheduleStep(OPPONENT_MOVE_DELAY_MS, () => this.handleOutcome(run.playOpponentMove()));
@@ -294,6 +297,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
         this.score.set(run.score);
         this.syncBoard();
         this.haptics.success();
+        this.sound.play('success');
         this.showFeedback('good', 'Risolto!');
         this.scheduleStep(NEXT_PUZZLE_DELAY_MS, () => this.loadNextPuzzle());
         return;
@@ -301,6 +305,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
         this.strikes.set(run.strikes);
         this.syncBoard();
         this.haptics.error();
+        this.sound.play('error');
         this.showFeedback('bad', `Sbagliato: la mossa era ${outcome.expectedSan}`);
         this.scheduleStep(FAILED_PUZZLE_DELAY_MS, () =>
           run.isOutOfStrikes ? this.finish('strikes') : this.loadNextPuzzle(),

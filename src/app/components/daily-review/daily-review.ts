@@ -5,6 +5,7 @@ import type { Key } from 'chessground/types';
 import { DailyReviewService, type DailyReviewItem } from '../../services/daily-review.service';
 import { LibraryService } from '../../services/library.service';
 import { NavigationService } from '../../services/navigation.service';
+import { SoundService } from '../../services/sound.service';
 import { tacticalThemes } from '../../utils/tactical-themes';
 import { TrainingBoardComponent } from '../training-board/training-board';
 import type { BoardMove } from '../chess-board/chess-board';
@@ -133,6 +134,7 @@ import type { Mistake } from '../../services/refutation.service';
 export class DailyReviewComponent implements OnInit {
   readonly daily = inject(DailyReviewService);
   readonly nav = inject(NavigationService);
+  private readonly sound = inject(SoundService);
   private readonly library = inject(LibraryService);
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
   readonly theme = this.params.get('theme');
@@ -197,6 +199,7 @@ export class DailyReviewComponent implements OnInit {
     const chess = new Chess(beforeFen);
     const played = chess.move(move);
     if (played.lan !== item.solutionUci[this.ply]) {
+      this.sound.play('error');
       this.mistake.set({ fen: beforeFen, move: played.lan });
       void this.grade(false);
       return;
@@ -206,6 +209,9 @@ export class DailyReviewComponent implements OnInit {
     if (this.ply < item.solutionUci.length) {
       const reply = chess.move(item.solutionUci[this.ply++]);
       this.lastMove.set([reply.from as Key, reply.to as Key]);
+      this.sound.playMove(reply);
+    } else {
+      this.sound.play('success');
     }
     this.fen.set(chess.fen());
     if (this.ply === item.solutionUci.length) void this.grade(true);

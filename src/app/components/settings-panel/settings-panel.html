@@ -88,6 +88,14 @@
           </span>
           <input id="puzzle-engine-check" type="checkbox" class="ui-switch" [checked]="settings().puzzleEngineCheck" (change)="onToggleChange('puzzleEngineCheck', $event)" />
         </label>
+
+        <label class="ui-row" for="sound-enabled">
+          <span class="ui-row-copy">
+            <span class="ui-row-title">Effetti sonori</span>
+            <span class="ui-row-sub">Suoni per mosse, catture, scacchi ed esiti dei puzzle</span>
+          </span>
+          <input id="sound-enabled" type="checkbox" class="ui-switch" [checked]="settings().soundEnabled" (change)="onToggleChange('soundEnabled', $event)" />
+        </label>
       </div>
     </section>
 

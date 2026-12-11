@@ -9,6 +9,8 @@ export interface AppSettings {
   autoQueen: boolean;
   /** In puzzles, ask Stockfish whether a move different from the solution is just as good. */
   puzzleEngineCheck: boolean;
+  /** Play synthesized board and training sound effects. */
+  soundEnabled: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -20,4 +22,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   highlightLastMove: true,
   autoQueen: false,
   puzzleEngineCheck: false,
+  soundEnabled: true,
 };

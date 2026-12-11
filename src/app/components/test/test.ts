@@ -35,6 +35,7 @@ import { StockfishService } from '../../services/stockfish.service';
 import { LibraryService } from '../../services/library.service';
 import { ShellLayoutService } from '../../services/shell-layout.service';
 import { HapticsService } from '../../services/haptics.service';
+import { SoundService } from '../../services/sound.service';
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
 
 import type { Mistake } from '../../services/refutation.service';
@@ -221,6 +222,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   private readonly puzzleOptions = inject(LibraryPuzzleOptionsService);
   private readonly shell = inject(ShellLayoutService);
   private readonly haptics = inject(HapticsService);
+  private readonly sound = inject(SoundService);
   private readonly rushReview = inject(PuzzleRushReviewService);
 
   @ViewChild('boardHostRef', { read: ElementRef })
@@ -1031,6 +1033,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
+    this.sound.playMove(playedMove);
     this.boardLastMove.set([playedMove.from as Key, playedMove.to as Key]);
     const branch = this.moveHistory().slice(0, this.moveCursor());
     const uci = this.toUci(playedMove.from as Key, playedMove.to as Key, playedMove.promotion);
@@ -2167,6 +2170,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   private handlePuzzleSolved(solvedUci?: string, theme: TacticalTheme = 'Manovra'): void {
     this.stopPuzzleClock();
     this.haptics.success();
+    this.sound.play('success');
     this.clearBlindfoldTimer();
     this.arePuzzlePiecesHidden.set(false);
     const location = this.getCurrentLibraryGameLocation();
@@ -2286,6 +2290,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     fallbackMessage: string,
   ): void {
     this.haptics.error();
+    this.sound.play('error');
     this.batchHasMistake.set(true);
     const elapsedMs = this.consumePuzzleAttemptElapsedMs();
     if (this.isWoodpeckerEnabledForCurrentSelection() && location) {
