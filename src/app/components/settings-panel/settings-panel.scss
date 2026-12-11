@@ -46,6 +46,29 @@
   overflow: hidden;
 }
 
+.board-preview-shell {
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2n);
+  display: flex;
+  justify-content: center;
+}
+
+.board-preview-wrap {
+  width: min(240px, 100%);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: var(--shadow-sm);
+
+  app-chess-board {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
 .ui-row.static {
   cursor: default;
 }
