@@ -5,6 +5,7 @@ import type { AnalyzedPly, GameAnalysisRecord } from '../../models/game-analysis
 import type { PgnLibraryGame, PgnLibraryItem } from '../../models/library.models';
 import { GameAnalysisService } from '../../services/game-analysis.service';
 import { LibraryService } from '../../services/library.service';
+import { NavigationService } from '../../services/navigation.service';
 import { StockfishService } from '../../services/stockfish.service';
 import { pgnParser } from '../../utils/pgn-parser';
 import { TrainingBoardComponent } from '../training-board/training-board';
@@ -54,9 +55,9 @@ import { EvalGraphComponent } from './eval-graph';
   template: `
     <main id="main-content">
       <header class="tp-head">
-        <a class="ui-icon-btn" routerLink="/library" aria-label="Torna alla libreria" title="Torna alla libreria">
+        <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="nav.back('/library')">
           <app-icon name="arrow-left"></app-icon>
-        </a>
+        </button>
         <div class="tp-head-copy">
           <span class="ui-kicker">ANALISI PARTITA</span>
           <h1 class="ui-display">{{ game() ? gameTitle(game()!) : 'Analisi partita' }}</h1>
@@ -275,6 +276,7 @@ import { EvalGraphComponent } from './eval-graph';
 })
 export class GameReviewComponent implements OnInit, OnDestroy {
   readonly library = inject(LibraryService);
+  readonly nav = inject(NavigationService);
   private readonly analysis = inject(GameAnalysisService);
   private readonly engine = inject(StockfishService);
   private readonly params = inject(ActivatedRoute).snapshot.paramMap;
