@@ -21,6 +21,7 @@ import { SettingsPanelComponent } from '../settings-panel/settings-panel';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { AppToastComponent } from '../ui/app-toast/app-toast';
+import { MaterialBarComponent } from '../ui/material-bar/material-bar';
 import { SettingsService } from '../../services/settings.service';
 import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progress.service';
 import { LibraryPuzzleOptionsService } from '../../services/library-puzzle-options.service';
@@ -60,7 +61,7 @@ type AppView = 'analysis' | 'library' | 'settings';
 
 @Component({
   selector: 'app-chess-workspace',
-  imports: [GuessTheMoveComponent, ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppDialogComponent, AppIconComponent, AppToastComponent],
+  imports: [GuessTheMoveComponent, ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppDialogComponent, AppIconComponent, AppToastComponent, MaterialBarComponent],
   templateUrl: './test.html',
   styleUrl: './test.scss',
 })

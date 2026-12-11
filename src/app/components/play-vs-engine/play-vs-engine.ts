@@ -14,10 +14,11 @@ import type { BoardMove } from '../chess-board/chess-board';
 import { EvalBarComponent } from '../eval-bar/eval-bar';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
+import { MaterialBarComponent } from '../ui/material-bar/material-bar';
 
 @Component({
   selector: 'app-play-vs-engine',
-  imports: [TrainingBoardComponent, FormsModule, EvalBarComponent, AppBottomSheetComponent, AppIconComponent],
+  imports: [TrainingBoardComponent, FormsModule, EvalBarComponent, AppBottomSheetComponent, AppIconComponent, MaterialBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './play-vs-engine.scss',
   template: `
@@ -46,15 +47,19 @@ import { AppIconComponent } from '../ui/app-icon/app-icon';
       <div class="content-area">
         <section class="poc-shell">
           <section class="board-section">
-            <app-eval-bar [score]="score()" [hidden]="!showEval" />
-            <app-training-board class="board-host"
-              [fen]="fen()"
-              [enabled]="!setup() && !busy() && !end() && playerTurn()"
-              [orientation]="config.playerColor"
-              [suggestion]="hint()"
-              [lastMove]="lastMove()"
-              (moved)="play($event)"
-            />
+            <app-material-bar [fen]="fen()" [color]="config.playerColor === 'white' ? 'black' : 'white'" [showLabel]="true" />
+            <div class="board-stage">
+              <app-eval-bar [score]="score()" [hidden]="!showEval" />
+              <app-training-board class="board-host"
+                [fen]="fen()"
+                [enabled]="!setup() && !busy() && !end() && playerTurn()"
+                [orientation]="config.playerColor"
+                [suggestion]="hint()"
+                [lastMove]="lastMove()"
+                (moved)="play($event)"
+              />
+            </div>
+            <app-material-bar [fen]="fen()" [color]="config.playerColor" [showLabel]="true" />
           </section>
 
           <aside class="game-panel">

@@ -13,11 +13,12 @@ import { TrainingBoardComponent } from '../training-board/training-board';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { EmptyStateComponent } from '../ui/empty-state/empty-state';
+import { MaterialBarComponent } from '../ui/material-bar/material-bar';
 import { EvalGraphComponent } from './eval-graph';
 
 @Component({
   selector: 'app-game-review',
-  imports: [FormsModule, RouterLink, TrainingBoardComponent, AppBottomSheetComponent, AppIconComponent, EmptyStateComponent, EvalGraphComponent],
+  imports: [FormsModule, RouterLink, TrainingBoardComponent, AppBottomSheetComponent, AppIconComponent, EmptyStateComponent, MaterialBarComponent, EvalGraphComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../training-board/training-page.scss',
   styles: [`
@@ -75,6 +76,7 @@ import { EvalGraphComponent } from './eval-graph';
               @let active = plies()[selected()];
               <section class="ui-card tp-board-card">
                 <app-eval-graph [plies]="plies()" [selected]="selected()" (select)="selected.set($event)" />
+                <app-material-bar [fen]="active.fenBefore" [color]="active.fenBefore.split(' ')[1] === 'w' ? 'black' : 'white'" />
                 <div class="tp-board-wrap">
                   <app-training-board
                     [fen]="active.fenBefore"
@@ -82,6 +84,7 @@ import { EvalGraphComponent } from './eval-graph';
                     [suggestion]="active.bestUci"
                   />
                 </div>
+                <app-material-bar [fen]="active.fenBefore" [color]="active.fenBefore.split(' ')[1] === 'w' ? 'white' : 'black'" />
                 <div class="gr-compare">
                   <div class="gr-compare-moves">
                     <span>Giocata: {{ active.playedSan }}{{ badges[active.classification] }}</span>

@@ -135,9 +135,17 @@
   --eval-bar-width: 2rem;
   grid-area: board;
   display: flex;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 6px;
   align-items: stretch;
   align-self: start;
+  width: 100%;
+}
+
+.board-stage {
+  display: flex;
+  gap: 0.75rem;
+  align-items: stretch;
   width: 100%;
 }
 
