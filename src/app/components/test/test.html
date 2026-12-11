@@ -181,6 +181,7 @@
           (copyFenRequested)="copyCurrentFen()"
           (copyPgnRequested)="copyCurrentPgn()"
           (exportPgnRequested)="exportCurrentPgn()"
+          (boardEditorRequested)="openBoardEditor(currentFen())"
           (surrenderPuzzle)="onPuzzleSurrender()"
           (skipPuzzleMove)="onPuzzleSkipMove()"
           (hintPuzzleMove)="onPuzzleHint()"
@@ -223,7 +224,7 @@
 
     @if (activeView() === 'library') {
       <app-library-panel
-        [dueCount]="daily.dueItems().length" (dailyRequested)="startDailyReview()" (rushRequested)="openRush()" (bookmarkReview)="daily.markBookmark($event)"
+        [dueCount]="daily.dueItems().length" (dailyRequested)="startDailyReview()" (rushRequested)="openRush()" (boardEditorRequested)="openBoardEditor()" (bookmarkReview)="daily.markBookmark($event)"
         [items]="libraryItems()"
         [famousTacticsItems]="famousTacticsItems()"
         [isLoading]="isLibraryLoading()"

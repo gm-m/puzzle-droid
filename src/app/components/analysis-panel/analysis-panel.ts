@@ -129,6 +129,7 @@ export class AnalysisPanelComponent {
   @Output() readonly copyFenRequested = new EventEmitter<void>();
   @Output() readonly copyPgnRequested = new EventEmitter<void>();
   @Output() readonly exportPgnRequested = new EventEmitter<void>();
+  @Output() readonly boardEditorRequested = new EventEmitter<void>();
   @Output() readonly openLibraryGamePickerRequested = new EventEmitter<void>();
   @Output() readonly shuffleBatch = new EventEmitter<void>();
   @Output() readonly puzzlePlayerColorChanged = new EventEmitter<PuzzlePlayerColor>();

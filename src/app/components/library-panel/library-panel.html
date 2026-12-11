@@ -64,6 +64,11 @@
         <strong>Repertorio</strong>
         <small>Aperture SRS</small>
       </button>
+      <button type="button" class="launcher-tile ui-card" (click)="onQuickBoardEditor()">
+        <span class="launcher-icon" aria-hidden="true"><app-icon name="edit"></app-icon></span>
+        <strong>Editor</strong>
+        <small>Crea posizione</small>
+      </button>
     </div>
     @if (isUploadInProgress || uploadResults.length > 0) {
       <section class="upload-results ui-card" aria-live="polite" aria-atomic="true">

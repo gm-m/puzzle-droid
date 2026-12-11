@@ -25,6 +25,7 @@ export const routes: Routes = [
   { path: 'repertoire/:itemId', loadComponent: () => import('./components/repertoire-trainer/repertoire-trainer').then(m => m.RepertoireTrainerComponent) },
   { path: 'daily-review', loadComponent: () => import('./components/daily-review/daily-review').then(m => m.DailyReviewComponent) },
   { path: 'play', loadComponent: () => import('./components/play-vs-engine/play-vs-engine').then(m => m.PlayVsEngineComponent) },
+  { path: 'board-editor', loadComponent: () => import('./components/board-editor/board-editor').then(m => m.BoardEditorComponent) },
   {
     path: ':view',
     component: ChessWorkspaceComponent,

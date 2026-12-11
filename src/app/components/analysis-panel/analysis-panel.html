@@ -400,6 +400,10 @@
             <p class="quick-menu-title">Azioni rapide</p>
             @if (moves.length) { <button class="quick-action" (click)="gameReview.emit()">Analizza partita</button> }
             <button class="quick-action" (click)="playPosition.emit()">Gioca da questa posizione</button>
+            <button type="button" class="quick-action" (click)="boardEditorRequested.emit()">
+              <app-icon name="board"></app-icon>
+              Editor scacchiera
+            </button>
             <label class="quick-option" [class.disabled]="hideEngine">
               <input
                 type="checkbox"

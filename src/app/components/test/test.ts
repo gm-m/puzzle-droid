@@ -134,6 +134,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly daily = inject(DailyReviewService);
   startDailyReview() { void this.router.navigate(['/daily-review']); }
   openRush() { void this.router.navigate(['/rush']); }
+  openBoardEditor(fen?: string) {
+    void this.router.navigate(['/board-editor'], fen ? { state: { editorFen: fen } } : undefined);
+  }
   readonly sparring = inject(SparringStateService);
   readonly mistake = signal<Mistake | null>(null);
   readonly puzzleMessage = signal('');
