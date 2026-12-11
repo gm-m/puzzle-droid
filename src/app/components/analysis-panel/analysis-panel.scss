@@ -91,57 +91,6 @@
   }
 }
 
-.bookmark-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay);
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  z-index: 60;
-}
-
-.bookmark-modal,
-.woodpecker-modal {
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.bookmark-modal {
-  width: min(460px, 100%);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-color);
-  background: var(--surface-elevated);
-  box-shadow: var(--shadow-lg);
-  padding: var(--space-4);
-  display: grid;
-  gap: var(--space-3);
-
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 1rem;
-    color: var(--text-primary);
-  }
-}
-
-.bookmark-modal-close {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.5rem;
-  background: var(--surface-2);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
-  padding: 0;
-}
-
 .bookmark-modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -387,53 +336,14 @@
   background: color-mix(in srgb, var(--warning-soft) 74%, var(--surface-1));
 }
 
-.woodpecker-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
-  background: var(--overlay);
-}
-
-.woodpecker-modal {
-  width: min(460px, 100%);
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  background: var(--surface-elevated);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-lg);
-
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  h3,
-  p {
-    margin: 0;
-  }
-}
-
 .woodpecker-modal-content {
   display: grid;
   gap: var(--space-2);
   color: var(--text-secondary);
-}
 
-.woodpecker-modal-close {
-  width: var(--control-height);
-  height: var(--control-height);
-  padding: 0;
-  border: 1px solid var(--border-color);
-  background: var(--surface-2);
-  color: var(--text-primary);
+  p {
+    margin: 0;
+  }
 }
 
 .engine-cog {

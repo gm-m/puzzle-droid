@@ -80,6 +80,7 @@ export class SettingsService {
     const pieceSet3d = PIECE_SET_3D_BY_SET[settings.pieceSet];
 
     body.classList.toggle('theme-dark', settings.darkMode);
+    this.document.querySelector('meta[name="theme-color"]')?.setAttribute('content', settings.darkMode ? '#0e0f12' : '#f1eee7');
     body.classList.toggle('is3d', settings.is3d);
     body.dataset['board3d'] = board3d;
     body.dataset['pieceSet3d'] = pieceSet3d;

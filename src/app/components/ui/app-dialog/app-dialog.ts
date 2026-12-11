@@ -23,7 +23,14 @@ export class AppDialogComponent implements OnChanges {
     if (!changes['open']) return;
     if (this.open) {
       this.trigger = document.activeElement as HTMLElement | null;
-      setTimeout(() => this.dialog?.nativeElement.querySelector<HTMLElement>('[autofocus], button, input, select, textarea')?.focus());
+      setTimeout(() => {
+        const el = this.dialog?.nativeElement;
+        const target =
+          el?.querySelector<HTMLElement>('.content [autofocus]') ??
+          el?.querySelector<HTMLElement>('[autofocus]') ??
+          el?.querySelector<HTMLElement>('button, input, select, textarea');
+        target?.focus();
+      });
     } else if (!changes['open'].firstChange) {
       const trigger = this.trigger;
       this.trigger = null;
