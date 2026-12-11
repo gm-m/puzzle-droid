@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { LibraryMode, PgnLibraryItem, PositionBookmark } from '../models/library.models';
 import { FAMOUS_TACTICS_ASSETS, famousTacticsItemId, formatAssetPgnName, pgnParser } from '../utils/pgn-parser';
+import { validatePgnInBackground } from '../utils/pgn-import-validator';
 import { woodpeckerKey } from '../utils/woodpecker-key';
 import type { WoodpeckerSession } from '../models/woodpecker.models';
 import { LibraryStorageService, type PersistedLibraryItem } from './library-storage.service';
@@ -77,10 +78,11 @@ export class LibraryService {
       await this.load();
       const duplicate = this.items().find(item => item.pgn.trim() === pgn.trim());
       if (duplicate) throw Error('Già presente in libreria come "' + duplicate.name + '".');
-      const item = this.parse({ id: crypto.randomUUID(), name, pgn, mode, createdAt: Date.now() });
-      if (!item.games.some(game => game.positions.length > 1 || game.headers?.['FEN'])) {
+      const isValid = await validatePgnInBackground(pgn);
+      if (!isValid) {
         throw Error('Nessuna partita con mosse valide trovata.');
       }
+      const item = this.parse({ id: crypto.randomUUID(), name, pgn, mode, createdAt: Date.now() });
       await this.save([item]);
       return item;
     });
