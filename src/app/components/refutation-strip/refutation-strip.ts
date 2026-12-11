@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, inject, input, output, signal } from '@angular/core';
 import { Chess } from 'chess.js';
 import { RefutationService, type Mistake, type MoveRefutation } from '../../services/refutation.service';
 import { HapticsService } from '../../services/haptics.service';
 import { TrainingBoardComponent } from '../training-board/training-board';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
+import { isPlainKeyEvent } from '../../utils/keyboard';
 import { scoreLabel } from '../../utils/training-chess';
 
 @Component({
@@ -139,6 +140,25 @@ export class RefutationStripComponent implements OnDestroy {
   jump(ply: number) {
     clearInterval(this.timer);
     this.cursor.set(ply);
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (!this.opened() || !isPlainKeyEvent(event)) return;
+    const max = this.result()?.pvUci?.length ?? 0;
+    if (event.key === 'ArrowLeft' && this.cursor() > 0) {
+      event.preventDefault();
+      this.step(-1);
+    } else if (event.key === 'ArrowRight' && this.cursor() < max) {
+      event.preventDefault();
+      this.step(1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      this.jump(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      this.jump(max);
+    }
   }
 
   close() {

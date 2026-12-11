@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, Input, OnChanges, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Chess } from 'chess.js';
 import type { Move } from 'chess.js';
 import type { Key } from 'chessground/types';
 import type { RushPuzzleResult } from '../../models/puzzle-rush.models';
+import { isPlainKeyEvent } from '../../utils/keyboard';
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
 import { SettingsService } from '../../services/settings.service';
 import { ChessBoardComponent, type BoardMove } from '../chess-board/chess-board';
@@ -134,6 +135,24 @@ export class PuzzleRushReviewComponent implements OnChanges {
     if (frame) {
       this.cursor.set(ply);
       this.position.set(frame);
+    }
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (!this.solutionVisible() || !isPlainKeyEvent(event)) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      this.goToPly(this.cursor() - 1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      this.goToPly(this.cursor() + 1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      this.goToPly(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      this.goToPly(this.lastPly);
     }
   }
 

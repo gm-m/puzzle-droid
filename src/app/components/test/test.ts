@@ -26,6 +26,7 @@ import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progre
 import { LibraryPuzzleOptionsService } from '../../services/library-puzzle-options.service';
 import type { EngineLine, EngineScore, StockfishEvent } from '../../models/engine.models';
 import type { LibraryMode, PgnLibraryGame, PgnLibraryItem, PuzzleBatchConfig, PuzzlePlayerColor } from '../../models/library.models';
+import { isPlainKeyEvent } from '../../utils/keyboard';
 import { STARTING_FEN, pgnParser } from '../../utils/pgn-parser';
 import { validWoodpeckerCursor, type TacticalTheme, type WoodpeckerPuzzleStats, type WoodpeckerSession } from '../../models/woodpecker.models';
 
@@ -542,16 +543,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       }
     }
 
-    if (this.activeView() !== 'analysis' || !this.isDesktopViewport() || this.isPuzzleActive()) {
-      return;
-    }
-
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
-      return;
-    }
-
-    const target = event.target as HTMLElement | null;
-    if (this.isEditableTarget(target)) {
+    if (this.activeView() !== 'analysis' || this.isPuzzleActive() || !isPlainKeyEvent(event)) {
       return;
     }
 
@@ -564,6 +556,39 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (event.key === 'ArrowRight') {
       event.preventDefault();
       this.nextMove();
+      return;
+    }
+
+    if (event.key === 'Home') {
+      event.preventDefault();
+      this.firstMove();
+      return;
+    }
+
+    if (event.key === 'End') {
+      event.preventDefault();
+      this.lastMove();
+      return;
+    }
+
+    if (event.key === 'f' || event.key === 'F') {
+      event.preventDefault();
+      this.rotateBoard();
+      return;
+    }
+
+    if (event.key === ' ' && !this.isEngineHidden()) {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('button, a, [role="button"]')) {
+        return;
+      }
+      event.preventDefault();
+      if (this.isAnalyzing()) {
+        this.stockfish.stop();
+        this.isAnalyzing.set(false);
+      } else {
+        this.analyzePosition();
+      }
     }
   }
 

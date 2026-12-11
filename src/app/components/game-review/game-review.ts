@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { AnalyzedPly, GameAnalysisRecord } from '../../models/game-analysis.models';
@@ -7,6 +7,7 @@ import { GameAnalysisService } from '../../services/game-analysis.service';
 import { LibraryService } from '../../services/library.service';
 import { NavigationService } from '../../services/navigation.service';
 import { StockfishService } from '../../services/stockfish.service';
+import { isPlainKeyEvent } from '../../utils/keyboard';
 import { pgnParser } from '../../utils/pgn-parser';
 import { TrainingBoardComponent } from '../training-board/training-board';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
@@ -344,6 +345,24 @@ export class GameReviewComponent implements OnInit, OnDestroy {
   step(delta: number): void {
     const next = Math.max(0, Math.min(this.plies().length - 1, this.selected() + delta));
     this.selected.set(next);
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (this.sheet() || !this.plies().length || !isPlainKeyEvent(event)) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      this.step(-1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      this.step(1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      this.selected.set(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      this.selected.set(this.plies().length - 1);
+    }
   }
 
   private restore(record: GameAnalysisRecord) {
