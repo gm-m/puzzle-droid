@@ -43,16 +43,17 @@ describe('AnalysisPanelComponent', () => {
 
   it('should focus the bookmark form and restore focus when the dialog closes', async () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const trigger = compiled.querySelector<HTMLButtonElement>('.position-action-button');
+    const trigger = compiled.querySelector<HTMLButtonElement>('.position-action-button')!;
 
-    trigger?.click();
+    trigger.focus();
+    trigger.click();
     await fixture.whenStable();
     await nextTask();
 
     const titleInput = compiled.querySelector<HTMLInputElement>('.bookmark-form input');
     expect(document.activeElement).toBe(titleInput);
 
-    compiled.querySelector<HTMLButtonElement>('.bookmark-modal-close')?.click();
+    compiled.querySelector<HTMLButtonElement>('app-dialog header button')?.click();
     await fixture.whenStable();
     await nextTask();
 
@@ -123,7 +124,7 @@ describe('AnalysisPanelComponent', () => {
     await fixture.whenStable();
     await nextTask();
 
-    const dialog = compiled.querySelector<HTMLElement>('.bookmark-modal');
+    const dialog = compiled.querySelector<HTMLElement>('app-dialog .dialog');
     const focusable = dialog?.querySelectorAll<HTMLElement>('button, input, textarea');
     const first = focusable?.item(0);
     const last = focusable?.item((focusable?.length ?? 1) - 1);

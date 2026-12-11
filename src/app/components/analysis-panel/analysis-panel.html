@@ -236,7 +236,7 @@
                     type="button"
                     class="toggle woodpecker-detail-button icon-action"
                     aria-label="Mostra dettagli ciclo Woodpecker"
-                    (click)="openWoodpeckerInfoModal($event)"
+                    (click)="openWoodpeckerInfoModal()"
                     >
                     <app-icon name="info"></app-icon>
                   </button>
@@ -272,70 +272,34 @@
     </section>
   }
 
-  @if (isWoodpeckerInfoModalOpen) {
-    <div class="woodpecker-modal-backdrop" (click)="closeWoodpeckerInfoModal()">
-      <section
-        #woodpeckerDialog
-        class="woodpecker-modal"
-        role="dialog"
-        aria-modal="true"
-        [attr.aria-labelledby]="instanceId + '-woodpecker-dialog-title'"
-        tabindex="-1"
-        (keydown)="onDialogKeydown($event, woodpeckerDialog)"
-        (click)="$event.stopPropagation()"
-        >
-        <header>
-          <h3 [id]="instanceId + '-woodpecker-dialog-title'">Dettagli ciclo Woodpecker</h3>
-          <button autofocus type="button" class="woodpecker-modal-close" aria-label="Chiudi dettagli" (click)="closeWoodpeckerInfoModal()">
-            <app-icon name="close"></app-icon>
-          </button>
-        </header>
-        <div class="woodpecker-modal-content">
-          <p>{{ woodpeckerCycleLabel }}</p>
-          <p>{{ woodpeckerProgressLabel }}</p>
-          <p>{{ woodpeckerDayLabel }}</p>
-          <p>{{ woodpeckerCalendarLabel }}</p>
-          <p>{{ woodpeckerTargetLabel }}</p>
-        </div>
-      </section>
+  <app-dialog [open]="isWoodpeckerInfoModalOpen" title="Dettagli ciclo Woodpecker" (closed)="closeWoodpeckerInfoModal()">
+    <div class="woodpecker-modal-content">
+      <p>{{ woodpeckerCycleLabel }}</p>
+      <p>{{ woodpeckerProgressLabel }}</p>
+      <p>{{ woodpeckerDayLabel }}</p>
+      <p>{{ woodpeckerCalendarLabel }}</p>
+      <p>{{ woodpeckerTargetLabel }}</p>
     </div>
-  }
+  </app-dialog>
 
-  @if (isBookmarkModalOpen) {
-    <div class="bookmark-modal-backdrop" (click)="closeBookmarkModal()">
-      <section
-        #bookmarkDialog
-        class="bookmark-modal"
-        role="dialog"
-        aria-modal="true"
-        [attr.aria-labelledby]="instanceId + '-bookmark-dialog-title'"
-        tabindex="-1"
-        (keydown)="onDialogKeydown($event, bookmarkDialog)"
-        (click)="$event.stopPropagation()"
-        >
-        <header>
-          <h3 [id]="instanceId + '-bookmark-dialog-title'">Salva bookmark posizione</h3>
-          <button type="button" class="bookmark-modal-close" aria-label="Chiudi bookmark" (click)="closeBookmarkModal()">
-            <app-icon name="close"></app-icon>
-          </button>
-        </header>
-        <form class="bookmark-form" (submit)="onSaveBookmark($event, bookmarkTitleInput, bookmarkNoteInput)">
-          <label>
-            Titolo
-            <input #bookmarkTitleInput autofocus type="text" maxlength="80" placeholder="Es. Finale di torri interessante" />
-          </label>
-          <label>
-            Nota breve
-            <textarea #bookmarkNoteInput rows="3" maxlength="220" placeholder="Cosa vuoi ricordare di questa posizione?"></textarea>
-          </label>
-          <div class="bookmark-modal-actions">
-            <button type="button" class="toggle" (click)="closeBookmarkModal()">Annulla</button>
-            <button type="submit">Salva posizione corrente</button>
-          </div>
-        </form>
-      </section>
-    </div>
-  }
+  <app-dialog [open]="isBookmarkModalOpen" title="Salva bookmark posizione" (closed)="closeBookmarkModal()">
+    @if (isBookmarkModalOpen) {
+      <form class="bookmark-form" (submit)="onSaveBookmark($event, bookmarkTitleInput, bookmarkNoteInput)">
+        <label>
+          Titolo
+          <input #bookmarkTitleInput autofocus type="text" maxlength="80" placeholder="Es. Finale di torri interessante" />
+        </label>
+        <label>
+          Nota breve
+          <textarea #bookmarkNoteInput rows="3" maxlength="220" placeholder="Cosa vuoi ricordare di questa posizione?"></textarea>
+        </label>
+        <div class="bookmark-modal-actions">
+          <button type="button" class="ui-btn subtle" (click)="closeBookmarkModal()">Annulla</button>
+          <button type="submit" class="ui-btn ink">Salva posizione corrente</button>
+        </div>
+      </form>
+    }
+  </app-dialog>
 
   @if (showMoveArea) {
     <section class="analysis-moves-region">
@@ -415,7 +379,7 @@
               type="button"
               class="position-action-button"
               aria-label="Salva la posizione nei bookmark"
-              (click)="openBookmarkModal($event)"
+              (click)="openBookmarkModal()"
               >
               <app-icon name="bookmark"></app-icon>
             </button>
