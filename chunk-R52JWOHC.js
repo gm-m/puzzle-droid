@@ -1,0 +1,1 @@
+function n(e){if(!(e instanceof HTMLElement))return!1;let t=e.tagName;return t==="INPUT"||t==="TEXTAREA"||t==="SELECT"||e.isContentEditable}function a(e){return!e.defaultPrevented&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!n(e.target)}export{a};
