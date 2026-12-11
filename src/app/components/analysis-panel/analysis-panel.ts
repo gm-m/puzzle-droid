@@ -1,6 +1,7 @@
 import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
 import type { EngineLine, EngineScore } from '../../models/engine.models';
 import type { PuzzlePlayerColor } from '../../models/library.models';
+import type { AnalysisVariationChoice } from '../../utils/analysis-tree';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
@@ -71,6 +72,8 @@ export class AnalysisPanelComponent {
   @Input() moveListMaxHeight = 0;
   @Input() moves: string[] = [];
   @Input() moveCursor = 0;
+  @Input() isInVariation = false;
+  @Input() variationsByPly: Record<number, AnalysisVariationChoice[]> = {};
   @Input() pgnComment = '';
   @Input() showPgnComment = false;
   @Input() fenFeedback = '';
@@ -116,6 +119,8 @@ export class AnalysisPanelComponent {
   @Output() readonly previousGame = new EventEmitter<void>();
   @Output() readonly nextGame = new EventEmitter<void>();
   @Output() readonly moveJumpRequested = new EventEmitter<number>();
+  @Output() readonly variationSelected = new EventEmitter<string>();
+  @Output() readonly returnToMainlineRequested = new EventEmitter<void>();
   @Output() readonly lineSelected = new EventEmitter<LineMoveSelection>();
   @Output() readonly fenApplied = new EventEmitter<string>();
   @Output() readonly pgnApplied = new EventEmitter<string>();
@@ -304,6 +309,17 @@ export class AnalysisPanelComponent {
 
   isMoveActive(index: number): boolean {
     return index + 1 === this.moveCursor;
+  }
+
+  rowVariations(row: MoveRow): AnalysisVariationChoice[] {
+    const list: AnalysisVariationChoice[] = [];
+    if (row.white && this.variationsByPly[row.white.index]) {
+      list.push(...this.variationsByPly[row.white.index]);
+    }
+    if (row.black && this.variationsByPly[row.black.index]) {
+      list.push(...this.variationsByPly[row.black.index]);
+    }
+    return list;
   }
 
   private formatScore(score: EngineScore): string {

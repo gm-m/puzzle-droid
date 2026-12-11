@@ -305,7 +305,15 @@
     <section class="analysis-moves-region">
       @if (showMoveList && moves.length > 0) {
         <section class="move-list">
-          <h2>Mosse giocate</h2>
+          <div class="move-list-head">
+            <h2>Mosse giocate</h2>
+            @if (isInVariation) {
+              <button type="button" class="variation-mainline-btn" (click)="returnToMainlineRequested.emit()">
+                <app-icon name="arrow-left"></app-icon>
+                Linea principale
+              </button>
+            }
+          </div>
           <ol class="move-rows" [style.max-height.px]="moveListMaxHeight > 0 ? moveListMaxHeight : null">
             @for (row of moveRows(); track row.moveNumber) {
               <li class="move-row">
@@ -335,6 +343,21 @@
                   }
                 </div>
               </li>
+              @let altBranches = rowVariations(row);
+              @if (altBranches.length > 0) {
+                <li class="variation-row">
+                  @for (branch of altBranches; track branch.id) {
+                    <button
+                      type="button"
+                      class="variation-chip"
+                      [class.mainline]="branch.isMainline"
+                      (click)="variationSelected.emit(branch.id)"
+                    >
+                      ({{ branch.preview }})
+                    </button>
+                  }
+                </li>
+              }
             }
           </ol>
         </section>

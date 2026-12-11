@@ -28,6 +28,17 @@ import { LibraryPuzzleOptionsService } from '../../services/library-puzzle-optio
 import type { EngineLine, EngineScore, StockfishEvent } from '../../models/engine.models';
 import type { LibraryMode, PgnLibraryGame, PgnLibraryItem, PuzzleBatchConfig, PuzzlePlayerColor } from '../../models/library.models';
 import { isPlainKeyEvent } from '../../utils/keyboard';
+import {
+  activeLineForNode,
+  appendOrSelectMove,
+  createAnalysisTree,
+  isNodeOnMainline,
+  parseAnalysisTree,
+  treeToPgn,
+  variationsAlongLine,
+  type AnalysisVariationChoice,
+} from '../../utils/analysis-tree';
+import type { PgnMoveNode } from '../../utils/pgn-tree-parser';
 import { STARTING_FEN, pgnParser } from '../../utils/pgn-parser';
 import { validWoodpeckerCursor, type TacticalTheme, type WoodpeckerPuzzleStats, type WoodpeckerSession } from '../../models/woodpecker.models';
 
@@ -87,6 +98,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   readonly moveHistory = signal<string[]>([]);
   readonly moveCursor = signal(0);
+  readonly isInVariation = signal(false);
+  readonly variationsByPly = signal<Record<number, AnalysisVariationChoice[]>>({});
+  private analysisTreeRoot: PgnMoveNode = createAnalysisTree(STARTING_FEN);
+  private activeTreeLine: PgnMoveNode[] = [this.analysisTreeRoot];
   readonly puzzleReplayLimit = signal(0);
   readonly boardPixelSize = signal(0);
 
@@ -996,6 +1011,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.moveHistory.set([...fullHistory]);
     this.moveCursor.set(0);
+    if (selection.mode === 'view') {
+      const loc = this.getCurrentLibraryGameLocation();
+      const rawBlock = loc ? pgnParser.splitPgnIntoGames(loc.item.pgn)[loc.gameIndex] : '';
+      const tree = (rawBlock ? parseAnalysisTree(rawBlock) : null) ?? createAnalysisTree(selection.initialFen, fullHistory);
+      this.setAnalysisTree(tree, tree.id, 0);
+    } else {
+      this.setAnalysisTree(createAnalysisTree(selection.initialFen, fullHistory), undefined, 0);
+    }
     this.puzzleReplayLimit.set(selection.mode === 'puzzle' ? 0 : fullHistory.length);
     this.syncCurrentPgnComment();
     this.fenFeedback.set('Partita caricata dalla libreria.');
@@ -1039,11 +1062,17 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.sound.playMove(playedMove);
     this.boardLastMove.set([playedMove.from as Key, playedMove.to as Key]);
-    const branch = this.moveHistory().slice(0, this.moveCursor());
     const uci = this.toUci(playedMove.from as Key, playedMove.to as Key, playedMove.promotion);
-    const updatedHistory = [...branch, uci];
-    this.moveHistory.set(updatedHistory);
-    this.moveCursor.set(updatedHistory.length);
+    const parentNode = this.activeTreeLine[this.moveCursor()] ?? this.analysisTreeRoot;
+    const nextNode = appendOrSelectMove(this.analysisTreeRoot, parentNode.id, {
+      san: playedMove.san,
+      uci,
+      fen: this.chess.fen(),
+    });
+    this.activeTreeLine = activeLineForNode(this.analysisTreeRoot, nextNode.id);
+    this.moveHistory.set(this.activeTreeLine.slice(1).map((n) => n.uci));
+    this.moveCursor.set(nextNode.ply);
+    this.refreshVariationSignals(nextNode.ply);
 
     this.syncGameState();
     this.analyzePosition();
@@ -1173,6 +1202,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   buildCurrentPgn(): string {
     const startFen = this.historyInitialFen || ChessWorkspaceComponent.STARTING_FEN;
+    if (!this.isPuzzleMode() && this.analysisTreeRoot.children.length > 0) {
+      return treeToPgn(this.analysisTreeRoot, startFen);
+    }
     const game = new Chess();
     if (startFen !== ChessWorkspaceComponent.STARTING_FEN) {
       game.load(startFen);
@@ -1255,6 +1287,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.puzzleMessage.set('');
     this.moveHistory.set([]);
     this.moveCursor.set(0);
+    this.setAnalysisTree(createAnalysisTree(ChessWorkspaceComponent.STARTING_FEN), undefined, 0);
     this.puzzleReplayLimit.set(0);
     this.fenFeedback.set('');
     this.pgnFeedback.set('');
@@ -1301,6 +1334,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.puzzleMessage.set('');
     this.moveHistory.set([]);
     this.moveCursor.set(0);
+    this.setAnalysisTree(createAnalysisTree(this.historyInitialFen), undefined, 0);
     this.puzzleReplayLimit.set(0);
     this.fenFeedback.set('Posizione caricata.');
     this.pgnFeedback.set('');
@@ -1365,9 +1399,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.arePuzzlePiecesHidden.set(false);
     this.blindfoldRevealUsed = false;
     this.puzzleMessage.set('');
-    this.moveHistory.set(fullHistory);
-    this.moveCursor.set(fullHistory.length);
-    this.puzzleReplayLimit.set(fullHistory.length);
+    const parsedTree = parseAnalysisTree(pgn) ?? createAnalysisTree(game.initialFen, fullHistory);
+    this.setAnalysisTree(parsedTree, parsedTree.id, startAtInitialPosition ? 0 : fullHistory.length);
+    this.moveHistory.set(this.activeTreeLine.slice(1).map((n) => n.uci));
+    this.moveCursor.set(this.moveHistory().length);
+    this.puzzleReplayLimit.set(this.moveHistory().length);
     this.fenFeedback.set('');
     this.pgnFeedback.set('Posizione del PGN caricata.');
     if (startAtInitialPosition) {
@@ -1474,6 +1510,27 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
+    this.rebuildPositionFromHistory(targetPly);
+    this.analyzePosition();
+  }
+
+  selectVariationNode(nodeId: string): void {
+    if (this.isPuzzleActive()) return;
+    const nextLine = activeLineForNode(this.analysisTreeRoot, nodeId);
+    const targetNode = nextLine.find((n) => n.id === nodeId);
+    if (!targetNode) return;
+    this.activeTreeLine = nextLine;
+    this.moveHistory.set(nextLine.slice(1).map((n) => n.uci));
+    this.rebuildPositionFromHistory(targetNode.ply);
+    this.analyzePosition();
+  }
+
+  returnToMainline(): void {
+    if (this.isPuzzleActive()) return;
+    const mainline = activeLineForNode(this.analysisTreeRoot, this.analysisTreeRoot.id);
+    const targetPly = Math.min(this.moveCursor(), mainline.length - 1);
+    this.activeTreeLine = mainline;
+    this.moveHistory.set(mainline.slice(1).map((n) => n.uci));
     this.rebuildPositionFromHistory(targetPly);
     this.analyzePosition();
   }
@@ -1728,7 +1785,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
-    const branch = this.moveHistory().slice(0, this.moveCursor());
+    let parent = this.activeTreeLine[this.moveCursor()] ?? this.analysisTreeRoot;
     const executedMoves: string[] = [];
 
     for (const uci of lineMoves) {
@@ -1742,16 +1799,23 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         break;
       }
 
-      executedMoves.push(this.toUci(result.from as Key, result.to as Key, result.promotion));
+      const moveUci = this.toUci(result.from as Key, result.to as Key, result.promotion);
+      executedMoves.push(moveUci);
+      parent = appendOrSelectMove(this.analysisTreeRoot, parent.id, {
+        san: result.san,
+        uci: moveUci,
+        fen: this.chess.fen(),
+      });
     }
 
     if (executedMoves.length === 0) {
       return;
     }
 
-    const updatedHistory = [...branch, ...executedMoves];
-    this.moveHistory.set(updatedHistory);
-    this.moveCursor.set(updatedHistory.length);
+    this.activeTreeLine = activeLineForNode(this.analysisTreeRoot, parent.id);
+    this.moveHistory.set(this.activeTreeLine.slice(1).map((n) => n.uci));
+    this.moveCursor.set(parent.ply);
+    this.refreshVariationSignals(parent.ply);
     this.syncGameState();
     this.analyzePosition();
   }
@@ -3271,7 +3335,25 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     this.moveCursor.set(safeTarget);
+    this.refreshVariationSignals(safeTarget);
     this.syncGameState();
+  }
+
+  private setAnalysisTree(root: PgnMoveNode, targetNodeId?: string, cursor = 0): void {
+    this.analysisTreeRoot = root;
+    this.activeTreeLine = activeLineForNode(root, targetNodeId ?? root.id);
+    this.refreshVariationSignals(cursor);
+  }
+
+  private refreshVariationSignals(cursor: number): void {
+    if (this.isPuzzleMode()) {
+      this.isInVariation.set(false);
+      this.variationsByPly.set({});
+      return;
+    }
+    const current = this.activeTreeLine[cursor] ?? this.analysisTreeRoot;
+    this.isInVariation.set(!isNodeOnMainline(this.analysisTreeRoot, current.id));
+    this.variationsByPly.set(variationsAlongLine(this.activeTreeLine));
   }
 
   private parseUciMove(uci: string): { from: Key; to: Key; promotion?: 'q' | 'r' | 'b' | 'n' } | null {
@@ -3330,13 +3412,21 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private syncCurrentPgnComment(): void {
+    const cursor = this.moveCursor();
+    if (!this.isPuzzleMode()) {
+      const treeComment = this.activeTreeLine[cursor]?.comment?.trim();
+      if (treeComment) {
+        this.currentPgnComment.set(treeComment);
+        return;
+      }
+    }
+
     const selection = this.currentLibrarySelection;
     if (!selection) {
       this.currentPgnComment.set('');
       return;
     }
 
-    const cursor = this.moveCursor();
     const currentPosition =
       selection.positions[cursor]?.ply === cursor ? selection.positions[cursor] : selection.positions.find((position) => position.ply === cursor);
     const nextComment = currentPosition?.comment?.trim() ?? '';
