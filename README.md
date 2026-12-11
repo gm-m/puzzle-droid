@@ -1,58 +1,67 @@
 # Puzzle Droid
 
-Puzzle Droid is a chess training web app focused on **fast analysis, puzzle practice, and structured repetition** in a single interface.
+Puzzle Droid is a local-first chess training and analysis app focused on **fast analysis, structured tactical repetition, and active game study** across desktop, mobile web, and Android.
 
-It combines an interactive chessboard, engine-assisted analysis, PGN library management, and Woodpecker-style training flows to help you study positions, review games, and improve tactical pattern recognition from both desktop and mobile.
+All collections, bookmarks, training progress, and statistics are stored locally on your device, with full JSON backup and restore support.
 
-## Highlights
+## Features
 
-- **Analyze positions quickly** with engine evaluation, best move hints, and candidate lines
-- **Train with puzzles** inside the same board experience used for free analysis
-- **Manage your PGN library** and jump between games, positions, and puzzle sources
-- **Track Woodpecker progress** with session state, cycle progress, and resume flows
-- **Customize the board UI** with themes, piece sets, coordinates, eval bar, rotation, and 3D mode
+- **Engine Analysis & Free Board**: Analyze any position with Stockfish, Multi-PV candidate lines, configurable depth/lines/skill level, evaluation bar, best-move arrow, FEN/PGN loading, PGN comments, and position bookmarks.
+- **PGN Library & Built-in Tactics**: Import multi-game `.pgn` files into local IndexedDB storage with duplicate detection, search, sorting, advanced metadata filters, curated famous tactics, and searchable position bookmarks with notes.
+- **Puzzle Training & Woodpecker Method**: Train in Normal or Woodpecker mode with per-collection options (auto first move, auto advance, board auto-rotation, and blindfold / visual memory mode), Micro-Set range drills (with loop & shuffle), optional engine verification of equivalent alternative moves, and instant Stockfish move refutations (*Why is it wrong?*).
+- **Woodpecker Dashboard**: Track cycle progress, accuracy, solve speed, streak, deadline risk, accuracy by tactical theme (with one-tap thematic drills), 14-day accuracy trends, spaced-repetition review queues, and cycle-over-cycle deltas.
+- **Puzzle Rush**: Play 3-minute, 5-minute, or Survival runs (3 strikes) on any FEN-based puzzle collection with metadata filtering, personal records, and post-run puzzle review.
+- **Daily Review (Spaced Repetition)**: Review a unified daily queue of due Woodpecker puzzles, Puzzle Rush mistakes, and bookmarked positions.
+- **Game Review & Mistake-to-Puzzle Generator**: Run full Stockfish game analysis with an interactive evaluation graph, White/Black accuracy percentages, blunder/mistake/inaccuracy classification, and one-click extraction of critical mistakes into a trainable puzzle collection.
+- **Opening Repertoire Trainer**: Drill PGN variation trees chapter by chapter for White or Black using guided learning and spaced-repetition review, with PGN theoretical notes and coverage/accuracy metrics.
+- **Guess the Move (Solitaire Chess)**: Play through master games guessing White, Black, or both sides, with optional Stockfish evaluation of strong alternative moves and a summary of missed moments.
+- **Play vs Stockfish & Endgame Gym**: Spar against Stockfish across 4 difficulty presets from any analysis position, bookmark, completed puzzle (*Convert vs Stockfish*), or FEN endgame position, with Free / Win / Draw goals, advantage-loss retries, and post-game analysis.
+- **Board & UI Customization**: Light and dark themes, 4 board color themes, 4 piece sets, 3D piece mode, coordinates, last-move highlight, optional auto-queen in analysis, and full JSON backup export/import.
 
-Built with Angular and designed with a strong focus on a clean, practical, mobile-friendly chess study workflow.
+## Getting Started
 
-## Development server
-
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Install dependencies and start a local development server:
 
 ```bash
-ng generate component component-name
+npm install
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Open `http://localhost:4200/` in your browser.
+
+To create a production build in `dist/`:
 
 ```bash
-ng generate --help
+npm run build
 ```
 
-## Building
+## Running Tests
 
-To build the project run:
+Unit tests run on Vitest with jsdom. End-to-end tests use Vitest and Playwright's Chromium. Install Chromium once after installing dependencies:
 
 ```bash
-ng build
+npx playwright install chromium
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+- `npm test` runs the unit tests in watch mode.
+- `npm run test:ci` runs the unit tests once. Add `-- --coverage` for an HTML report and terminal summary.
+- `npm run e2e` builds the app and runs the end-to-end suite in headless Chromium.
+- `npm run e2e:headed` runs the end-to-end suite with a visible browser window.
+- `npm run e2e:debug` opens the Playwright Inspector.
 
-## GitHub Pages deployment
+## Android Build
+
+To build the web bundle, sync it with Capacitor, and open the Android project:
+
+```bash
+npm run android
+```
+
+## GitHub Pages Deployment
 
 This repository is configured to deploy automatically to GitHub Pages using the `gh-pages` branch.
 
-To generate a production build locally with the correct base URL for GitHub Pages, run:
+To generate a production build locally with the GitHub Pages base URL:
 
 ```bash
 npm run build:gh-pages
@@ -66,21 +75,4 @@ To enable the hosted site on GitHub:
 4. Select the `gh-pages` branch and the `/ (root)` folder.
 5. Save the configuration.
 
-The workflow in `.github/workflows/deploy-gh-pages.yml` will publish the Angular build to `gh-pages` after each push to `main` or `master`, and it also creates a `404.html` fallback so Angular routes continue to work on GitHub Pages.
-
-## Running tests
-
-The unit tests run on Vitest with jsdom. The end-to-end tests use Vitest and Playwright's Chromium. Install Chromium after installing the npm dependencies.
-
-```bash
-npx playwright install chromium
-```
-
-- `npm test` runs the unit tests through Angular CLI.
-- `npm run test:ci` runs the unit tests once. Add `-- --coverage` for an HTML report and a terminal summary.
-- `npm run e2e` builds the app and runs the end-to-end suite in headless Chromium. Vitest starts and stops the preview server.
-- `npm run e2e:headed` shows the browser, and `npm run e2e:debug` opens the Playwright Inspector.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+The workflow in `.github/workflows/deploy-gh-pages.yml` publishes the production build to `gh-pages` on each push to `main` or `master` and generates a `404.html` fallback so client-side routes work on GitHub Pages.
