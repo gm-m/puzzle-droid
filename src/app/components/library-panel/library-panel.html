@@ -39,6 +39,23 @@
         <app-icon name="chevron-right"></app-icon>
       </span>
     </button>
+    <div class="training-launcher" role="group" aria-label="Accesso rapido allenamento">
+      <button type="button" class="launcher-tile ui-card" (click)="onQuickPlayEngine()">
+        <span class="launcher-icon" aria-hidden="true"><app-icon name="board"></app-icon></span>
+        <strong>Vs Stockfish</strong>
+        <small>Partita libera</small>
+      </button>
+      <button type="button" class="launcher-tile ui-card" (click)="onQuickRush()">
+        <span class="launcher-icon" aria-hidden="true"><app-icon name="bolt"></app-icon></span>
+        <strong>Puzzle Rush</strong>
+        <small>Sfida a tempo</small>
+      </button>
+      <button type="button" class="launcher-tile ui-card" (click)="onQuickRepertoire()">
+        <span class="launcher-icon" aria-hidden="true"><app-icon name="books"></app-icon></span>
+        <strong>Repertorio</strong>
+        <small>Aperture SRS</small>
+      </button>
+    </div>
     @if (isUploadInProgress || uploadResults.length > 0) {
       <section class="upload-results ui-card" aria-live="polite" aria-atomic="true">
         @if (isUploadInProgress) {
@@ -582,6 +599,21 @@
                                             <button type="button" class="sheet-option" (click)="openSheetItemDashboard()">Dashboard Woodpecker</button>
                                             @if (canRemoveItem()) {
                                               <button type="button" class="sheet-option danger" (click)="removeSheetItem()">Elimina file</button>
+                                            }
+                                          }
+
+                                          <!-- Selettore Repertorio -->
+                                          @if (activeSheet() === 'repertoire') {
+                                            @let cols = allCollections();
+                                            @if (cols.length > 0) {
+                                              @for (col of cols; track col.id) {
+                                                <button type="button" class="sheet-option" (click)="selectRepertoireItem(col.id)">
+                                                  <span>{{ collectionTitle(col.name) }}</span>
+                                                  <app-icon name="chevron-right"></app-icon>
+                                                </button>
+                                              }
+                                            } @else {
+                                              <p class="sheet-hint">Importa un file PGN con varianti per studiare il tuo repertorio di aperture.</p>
                                             }
                                           }
                                         </app-bottom-sheet>

@@ -130,6 +130,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   endGuess(ply: number) { this.guessGame.set(null); this.onMoveJumpRequested(ply); this.analyzePosition(); }
   readonly daily = inject(DailyReviewService);
   startDailyReview() { void this.router.navigate(['/daily-review']); }
+  openRush() { void this.router.navigate(['/rush']); }
   readonly sparring = inject(SparringStateService);
   readonly mistake = signal<Mistake | null>(null);
   readonly puzzleMessage = signal('');
