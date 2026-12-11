@@ -21,6 +21,21 @@
     <section class="settings-group" aria-labelledby="board-heading">
       <h2 id="board-heading" class="group-title">Scacchiera</h2>
       <div class="ui-card group-card">
+        <div class="board-preview-shell" aria-label="Anteprima scacchiera">
+          <div class="board-preview-wrap">
+            <app-chess-board
+              [fen]="previewFen"
+              turnColor="black"
+              orientation="white"
+              [lastMove]="previewLastMove"
+              [boardTheme]="settings().boardTheme"
+              [pieceSet]="settings().pieceSet"
+              [is3d]="settings().is3d"
+              [showCoordinates]="settings().showCoordinates"
+              [highlightLastMove]="settings().highlightLastMove"
+            ></app-chess-board>
+          </div>
+        </div>
         <label class="ui-row" for="board-theme">
           <span class="ui-row-copy">
             <span class="ui-row-title">Tema scacchiera</span>

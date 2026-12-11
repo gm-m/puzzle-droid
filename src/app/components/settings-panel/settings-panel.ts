@@ -1,20 +1,24 @@
 import { Component, inject } from '@angular/core';
+import type { Key } from 'chessground/types';
 import { SettingsService } from '../../services/settings.service';
 import { AppSettings } from '../../models/settings.models';
 import { WoodpeckerAnalyticsService } from '../../services/woodpecker-analytics.service';
+import { ChessBoardComponent } from '../chess-board/chess-board';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 
 @Component({
   selector: 'app-settings-panel',
   standalone: true,
-  imports: [AppDialogComponent],
+  imports: [AppDialogComponent, ChessBoardComponent],
   templateUrl: './settings-panel.html',
   styleUrl: './settings-panel.scss'
 })
 export class SettingsPanelComponent {
   private readonly settingsService = inject(SettingsService);
   private readonly woodpeckerAnalytics = inject(WoodpeckerAnalyticsService);
-  
+
+  readonly previewFen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
+  readonly previewLastMove: [Key, Key] = ['f1', 'c4'];
   readonly settings = this.settingsService.settings;
   backupFeedback = '';
   backupFeedbackKind: 'success' | 'error' | 'info' = 'info';
