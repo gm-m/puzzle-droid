@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Chess } from 'chess.js';
 import type { Key } from 'chessground/types';
-import { DailyReviewService, type DailyReviewItem } from '../../services/daily-review.service';
+import { DailyReviewService, type DailyReviewItem, type DailyReviewSource } from '../../services/daily-review.service';
 import { LibraryService } from '../../services/library.service';
 import { NavigationService } from '../../services/navigation.service';
 import { SoundService } from '../../services/sound.service';
@@ -20,6 +20,9 @@ import type { Mistake } from '../../services/refutation.service';
   imports: [TrainingBoardComponent, RouterLink, AppIconComponent, EmptyStateComponent, LoadingIndicatorComponent, RefutationStripComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: '../training-board/training-page.scss',
+  styles: [`
+    .dr-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  `],
   template: `
     <main id="main-content">
       <header class="tp-head">
@@ -36,6 +39,19 @@ import type { Mistake } from '../../services/refutation.service';
           </div>
         }
       </header>
+
+      @if (!loading() && !theme && availableSources().length > 1) {
+        <div class="dr-filters" role="group" aria-label="Filtra per sorgente">
+          <button type="button" class="ui-pill" [class.active]="sourceFilter() === 'all'" (click)="setSourceFilter('all')">
+            Tutti ({{ allQueue.length }})
+          </button>
+          @for (src of availableSources(); track src.source) {
+            <button type="button" class="ui-pill" [class.active]="sourceFilter() === src.source" (click)="setSourceFilter(src.source)">
+              {{ sourceLabel(src.source) }} ({{ src.count }})
+            </button>
+          }
+        </div>
+      }
 
       @if (loading()) {
         <app-loading-indicator label="Preparazione coda di ripasso…" [visibleLabel]="true" />
@@ -138,7 +154,9 @@ export class DailyReviewComponent implements OnInit {
   private readonly library = inject(LibraryService);
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
   readonly theme = this.params.get('theme');
+  allQueue: DailyReviewItem[] = [];
   queue: DailyReviewItem[] = [];
+  readonly sourceFilter = signal<'all' | DailyReviewSource>('all');
   index = -1;
   private ply = 0;
   private started = 0;
@@ -153,23 +171,44 @@ export class DailyReviewComponent implements OnInit {
 
   async ngOnInit() {
     await this.library.load();
+    await this.daily.loadRepertoireProgress();
     this.daily.refresh();
     const item = this.library.all().find((i) => i.id === this.params.get('item'));
     if (this.theme && item) {
-      this.queue = item.games.flatMap((game, index) => {
+      this.allQueue = item.games.flatMap((game, index) => {
         if (!tacticalThemes(game).includes(this.theme!)) return [];
         const entry = this.daily.puzzle(item, index);
         return entry ? [entry] : [];
       });
     } else {
-      this.queue = this.daily.dueItems();
+      this.allQueue = this.daily.dueItems();
     }
+    this.queue = [...this.allQueue];
     this.loading.set(false);
     this.next();
   }
 
+  availableSources(): Array<{ source: DailyReviewSource; count: number }> {
+    const counts = new Map<DailyReviewSource, number>();
+    for (const item of this.allQueue) {
+      counts.set(item.source, (counts.get(item.source) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([source, count]) => ({ source, count }));
+  }
+
+  setSourceFilter(filter: 'all' | DailyReviewSource): void {
+    if (this.sourceFilter() === filter) return;
+    this.sourceFilter.set(filter);
+    this.queue = filter === 'all' ? [...this.allQueue] : this.allQueue.filter((item) => item.source === filter);
+    this.index = -1;
+    this.next();
+  }
+
   sourceLabel(source: DailyReviewItem['source']): string {
-    return source === 'woodpecker' ? 'Woodpecker' : source === 'rush-mistake' ? 'Errore Rush' : 'Bookmark';
+    if (source === 'woodpecker') return 'Woodpecker';
+    if (source === 'rush-mistake') return 'Errore Rush';
+    if (source === 'repertoire') return 'Repertorio';
+    return 'Bookmark';
   }
 
   progressPercent(): number {
@@ -198,7 +237,8 @@ export class DailyReviewComponent implements OnInit {
     const beforeFen = this.fen();
     const chess = new Chess(beforeFen);
     const played = chess.move(move);
-    if (played.lan !== item.solutionUci[this.ply]) {
+    const isRepertoireMatch = item.source === 'repertoire' && this.ply === 0 && item.acceptedMoves?.includes(played.lan);
+    if (!isRepertoireMatch && played.lan !== item.solutionUci[this.ply]) {
       this.sound.play('error');
       this.mistake.set({ fen: beforeFen, move: played.lan });
       void this.grade(false);
