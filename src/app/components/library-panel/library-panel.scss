@@ -1,7 +1,7 @@
 .library-panel {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
   max-width: 720px;
   margin-inline: auto;
   padding-bottom: 8px;
@@ -115,10 +115,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-
-  @media (min-width: 560px) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 .launcher-tile {
@@ -143,7 +139,6 @@
     line-height: 1.2;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
     max-width: 100%;
   }
 
@@ -172,6 +167,14 @@
   }
 }
 
+.library-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .library-tabs {
   display: flex;
   gap: 6px;
@@ -192,7 +195,7 @@
 .filter-btn,
 .bookmark-sort select {
   flex: 0 0 auto;
-  height: 46px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -247,87 +250,68 @@
 
 .hero-card {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  border-radius: 24px;
-  padding: 20px;
+  align-items: center;
+  gap: 8px;
+  padding-right: 12px;
+  border-radius: 18px;
   color: #fff;
   background:
     repeating-conic-gradient(rgba(255, 255, 255, 0.08) 0 25%, transparent 0 50%) 0 0 / 32px 32px,
     var(--accent);
 }
 
-.hero-top {
+.hero-resume {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  padding: 12px 4px 12px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 
-  .ui-kicker {
-    color: rgba(255, 255, 255, 0.9);
-    letter-spacing: 0.08em;
+  app-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    color: var(--accent);
+    background: white;
   }
 }
 
-.hero-pct {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.85;
-}
+.hero-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  font-size: 15px;
 
-.hero-body {
-  h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.1;
-    word-break: break-word;
-  }
-
-  p {
-    margin: 4px 0 0;
-    font-size: 14px;
-    opacity: 0.9;
+  small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }
 
 .hero-bar {
-  height: 6px;
-  border-radius: 3px;
+  margin-top: 3px;
+  height: 4px;
+  border-radius: 2px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.25);
 
   i {
     display: block;
     height: 100%;
-    border-radius: 3px;
     background: #fff;
-  }
-}
-
-.hero-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.hero-resume {
-  flex: 1;
-  height: 46px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 0;
-  border-radius: 14px;
-  background: #fff;
-  color: #16171b;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-
-  app-icon {
-    font-size: 14px;
   }
 }
 
@@ -866,71 +850,26 @@
   }
 }
 
-.daily-review-banner {
-  width: 100%;
+.training-actions {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-standard);
-
-  &.has-due {
-    border-color: var(--primary-border);
-    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-  }
-
-  &:hover {
-    background: var(--surface-2n);
-  }
+  gap: 8px;
 }
 
-.daily-review-glyph {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--surface-2n);
-  color: var(--ink);
-  font-size: 18px;
-
-  .daily-review-banner.has-due & {
-    background: var(--accent);
-    color: #fff;
-  }
+.training-trigger,
+.daily-review {
+  justify-content: center;
+  padding-inline: 12px;
+  font-size: 13px;
+  background: var(--surface);
 }
 
-.daily-review-copy {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
-
-  strong {
-    font-size: 15px;
-    font-weight: 700;
-  }
-
-  small {
-    font-size: 12.5px;
-    color: var(--ink-2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+.training-trigger app-icon:first-child {
+  color: var(--accent);
 }
 
-.daily-review-cta {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink-2);
+.daily-review {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
 }
 
 .daily-due-pill {
@@ -1155,4 +1094,18 @@
   .game-list > .show-more {
     grid-column: 1 / -1;
   }
+}
+
+.week {padding: 12px 16px; font-size: 14px; color: var(--ink-2);}
+.week strong {display:block; color:var(--ink);}
+.library-head {flex-wrap:wrap;}
+.library-head-actions {margin-left:auto;}
+@media (max-width: 380px) {
+  .library-head {gap: 6px;}
+  .library-head-actions {gap:4px;}
+  .library-title .ui-kicker {display:none;}
+  .library-title h1 {font-size:26px;}
+  .upload-btn {padding:0 10px;}
+  .library-tabs {gap:4px;}
+  .library-tab {padding-inline:9px;font-size:13px;}
 }

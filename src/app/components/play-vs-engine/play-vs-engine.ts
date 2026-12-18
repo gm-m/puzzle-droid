@@ -1,3 +1,4 @@
+import { exportDocument } from '../../utils/document-export';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -355,17 +356,14 @@ export class PlayVsEngineComponent implements OnInit, OnDestroy {
     }
   }
 
-  downloadPgn() {
+  async downloadPgn() {
     const pgn = this.chess.pgn().trim();
     if (!pgn) return;
-    const blob = new Blob([pgn + '\n'], { type: 'application/x-chess-pgn' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'partita-vs-stockfish.pgn';
-    a.click();
-    URL.revokeObjectURL(url);
-    this.message.set('File PGN esportato.');
+    try {
+      this.message.set(await exportDocument('partita-vs-stockfish.pgn', pgn + '\n'));
+    } catch {
+      this.message.set('Impossibile salvare il file PGN.');
+    }
   }
 
   back() {

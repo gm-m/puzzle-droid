@@ -12,6 +12,7 @@ import {
   ViewChild,
   signal,
 } from '@angular/core';
+import { read } from 'chessground/fen';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
@@ -71,6 +72,24 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
 
   private boardApi?: Api;
 
+  ngOnDestroy(): void {
+    this.boardApi?.destroy();
+  }
+
+  get origins() { return Array.from(this.legalDests.keys()); }
+  destinations(from: string) { return [...new Set(this.legalDests.get(from as Key) ?? [])]; }
+
+  accessibleMove(from: string, to: string) {
+    if (!this.destinations(from).includes(to as Key)) return;
+    this.onBoardMove(from as Key, to as Key, true);
+  }
+
+  private pieces = read('');
+  pieceName(key: Key) {
+    const role = this.pieces.get(key)?.role;
+    return role ? { king:'Re', queen:'Donna', rook:'Torre', knight:'Cavallo', bishop:'Alfiere', pawn:'Pedone' }[role] : '';
+  }
+
   ngAfterViewInit(): void {
     this.boardApi = Chessground(this.boardHost.nativeElement, {
       ...this.boardConfig(),
@@ -93,11 +112,19 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
     return `Scacchiera, ${orientationLabel}. Al tratto: ${turnLabel}.${visibilityLabel}`;
   }
 
-  boardPositionDescription(): string {
-    return `Posizione corrente in formato FEN: ${this.fen}`;
-  }
+  positionDescription = '';
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['fen']) {
+      this.pieces = read(this.fen);
+      const white: string[] = [];
+      const black: string[] = [];
+      for (const [square, piece] of this.pieces) {
+        const side = piece.color === 'white' ? white : black;
+        side.push(`${this.pieceName(square)} ${square}`);
+      }
+      this.positionDescription = `Bianco. ${white.join(', ')}. Nero. ${black.join(', ')}.`;
+    }
     if (!this.boardApi) {
       return;
     }
@@ -147,8 +174,8 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
     this.syncBoard();
   }
 
-  private onBoardMove(from: Key, to: Key): void {
-    const piece = this.boardApi?.state.pieces.get(to);
+  private onBoardMove(from: Key, to: Key, fromForm = false): void {
+    const piece = this.boardApi?.state.pieces.get(fromForm ? from : to);
     const reachesLastRank = to[1] === '8' || to[1] === '1';
     if (piece?.role !== 'pawn' || !reachesLastRank) {
       this.moved.emit({ from, to });

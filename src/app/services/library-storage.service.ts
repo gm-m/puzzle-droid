@@ -77,31 +77,52 @@ export class LibraryStorageService {
     if (!db) writeLegacy(this.cache);
   }
 
-  async replaceAll(items: PersistedLibraryItem[], training: Partial<Record<TrainingStore, object[]>> = {}): Promise<void> {
+  async replaceAll(items: PersistedLibraryItem[], training: Partial<Record<TrainingStore, object[]>> = {}, local = new Map<string, string | null>()): Promise<void> {
     await this.loadAll();
 
     const db = await this.openDb();
-    const replacements = new Map<string, object[]>([[STORE_NAME, items], ...Object.entries(training) as [string,object[]][]]);
-    if (db) {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction([...replacements.keys()], 'readwrite');
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error ?? new Error('Ripristino annullato.'));
-        try {
-          for (const [name, rows] of replacements) {
-            const store = tx.objectStore(name);
-            store.clear();
-            rows.forEach(row => store.put(row));
+    // Only checkpoints touched keys. If any write fails, abort IndexedDB and
+    // restore localStorage in reverse order (including the no-IDB fallback).
+    const previous = new Map<string, string | null>();
+    const commitLocal = () => {
+      for (const [key, value] of local) {
+        const old = localStorage.getItem(key);
+        if (old === value) continue;
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+        previous.set(key, old);
+      }
+    };
+    try {
+      if (db) {
+        const replacements = new Map<string, object[]>([[STORE_NAME, items], ...Object.entries(training) as [string,object[]][]]);
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction([...replacements.keys()], 'readwrite');
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error ?? new Error('Ripristino annullato.'));
+          try {
+            for (const [name, rows] of replacements) {
+              const store = tx.objectStore(name);
+              store.clear();
+              rows.forEach(row => store.put(row));
+            }
+            commitLocal();
+          } catch (error) {
+            tx.abort();
+            reject(error);
           }
-        } catch (error) {
-          tx.abort();
-          reject(error);
-        }
-      });
-    } else {
-      for (const [name,rows] of Object.entries(training)) await this.saveRecords(name as TrainingStore,rows,true);
-      writeLegacy(items);
+        });
+      } else {
+        for (const [name,rows] of Object.entries(training)) local.set('puzzle-droid-' + name, JSON.stringify(rows));
+        local.set(LEGACY_LIBRARY_STORAGE_KEY, JSON.stringify(items));
+        commitLocal();
+      }
+    } catch (error) {
+      for (const [key, old] of [...previous].reverse()) {
+        if (old === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, old);
+      }
+      throw error;
     }
     this.cache = sortNewestFirst(items);
   }

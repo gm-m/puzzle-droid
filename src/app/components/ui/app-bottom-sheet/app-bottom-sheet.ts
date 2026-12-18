@@ -22,7 +22,11 @@ export class AppBottomSheetComponent implements OnChanges {
   private trigger: HTMLElement | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (!changes['open']) return;
+    if (!changes['open']) {
+      // Switching panels in place can remove the focused button along with the old content.
+      if (changes['title'] && this.open()) this.sheet?.nativeElement.focus();
+      return;
+    }
     if (this.open()) {
       this.trigger = document.activeElement as HTMLElement | null;
       // Focus the dialog itself unless a control asks for it: focusing an input would pop up the mobile keyboard.

@@ -7,6 +7,8 @@
   transition: width 200ms ease, opacity 200ms ease;
 
   &.is-hidden {
+    // Keep the squares stationary from the first touch when entering a puzzle.
+    transition: none;
     width: var(--hidden-eval-bar-width, 0px);
     opacity: 0;
     overflow: hidden;

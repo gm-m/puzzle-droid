@@ -158,7 +158,7 @@ describe('ChessWorkspaceComponent', () => {
     expect(bookmarks[0].title).toBe('Finale semplice');
     expect(bookmarks[0].note).toBe('Da rivedere');
     expect(bookmarks[0].fen).toBe('4k3/8/8/8/8/8/8/4K3 w - - 0 1');
-    expect(component.fenFeedback()).toBe('Posizione salvata nei bookmark.');
+    expect(component.fenFeedback()).toBe('Posizione salvata nei segnalibri.');
     await vi.waitFor(async () => expect((await TestBed.inject(LibraryStorageService).records('bookmarks')).length).toBe(1));
   });
 
@@ -173,7 +173,7 @@ describe('ChessWorkspaceComponent', () => {
     component.loadPositionBookmark(bookmarkId);
 
     expect(component.currentFen()).toBe(component.positionBookmarks()[0].fen);
-    expect(component.fenFeedback()).toContain('Bookmark caricato: Posizione test');
+    expect(component.fenFeedback()).toContain('Segnalibro caricato: Posizione test');
     expect(routerNavigateSpy).toHaveBeenCalledWith(['/', 'analysis']);
   });
 
@@ -193,7 +193,7 @@ describe('ChessWorkspaceComponent', () => {
     const bookmark = component.positionBookmarks()[0];
     expect(bookmark.title).toBe('Nuovo titolo');
     expect(bookmark.note).toBe('Nuova nota');
-    expect(component.fenFeedback()).toBe('Bookmark aggiornato.');
+    expect(component.fenFeedback()).toBe('Segnalibro aggiornato.');
   });
 
   it('should delete an existing bookmark', () => {
@@ -206,7 +206,7 @@ describe('ChessWorkspaceComponent', () => {
     component.deletePositionBookmark(bookmarkId);
 
     expect(component.positionBookmarks().length).toBe(0);
-    expect(component.fenFeedback()).toBe('Bookmark eliminato.');
+    expect(component.fenFeedback()).toBe('Segnalibro eliminato.');
   });
 
   it('should copy current fen to clipboard and show success toast', async () => {
@@ -367,7 +367,7 @@ describe('ChessWorkspaceComponent', () => {
       expect(component.isPuzzleAutoPlaying()).toBe(false);
       expect(component.moveCursor()).toBe(0);
       expect(shell.tabBarVisible()).toBe(true);
-      expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/library?libraryItem=pgn-1', { replaceUrl: true });
+      expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/library', { replaceUrl: true });
     });
 
     it('should auto-play white moves when the user chooses black', () => {

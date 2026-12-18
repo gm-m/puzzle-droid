@@ -376,3 +376,27 @@ app-library-panel {
 .puzzle-session .content-area {
   padding-bottom: calc(clamp(var(--space-3), 2.2vw, 1.8rem) + var(--safe-bottom));
 }
+
+@media (orientation:landscape) and (max-height:600px) {
+  .layout-shell.puzzle-session .puzzle-topbar {
+    display:flex;
+    .puzzle-tools {justify-content:flex-end; width:auto;}
+    .puzzle-progress, .puzzle-title p, .puzzle-turn {display:none;}
+    .puzzle-heading {flex:1; min-width:0;}
+    .puzzle-game-picker {font-size:12px;}
+  }
+  .layout-shell.puzzle-session .poc-shell {width:100%;}
+}
+.puzzle-clock {color:var(--ink);border:0;cursor:pointer;min-height:48px;}
+.practice-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+
+@media (max-width:900px) and (orientation:portrait) {
+  .puzzle-session .poc-shell {gap:10px;}
+  .puzzle-session .board-section {
+    max-width:min(100%, max(215px, 100dvh - 256px - var(--safe-top) - var(--safe-bottom)));
+    align-self:center;
+  }
+  .puzzle-session .puzzle-heading {grid-template-columns:48px minmax(0,1fr) auto;gap:4px;}
+  .puzzle-topbar {padding-block:calc(var(--safe-top) + 4px) 2px;}
+  .puzzle-clock {padding-inline:6px;gap:3px;}
+}

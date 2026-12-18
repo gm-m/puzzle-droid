@@ -1,3 +1,4 @@
+import { ActivityService } from '../../services/activity.service';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Output, inject, signal } from '@angular/core';
 import { validateFen } from 'chess.js';
@@ -89,7 +90,7 @@ export interface LibraryUploadResult {
   message: string;
 }
 
-type LibraryViewTab = 'pgn' | 'famous-tactics' | 'bookmarks';
+export type LibraryViewTab = 'pgn' | 'famous-tactics' | 'bookmarks';
 
 interface LibraryFilteredGameEntry {
   game: PgnLibraryGame;
@@ -100,7 +101,7 @@ interface LibraryFilteredGameEntry {
 
 type BookmarkSortOption = 'newest' | 'oldest' | 'title';
 type CollectionSortOption = 'recent' | 'name' | 'size';
-type LibrarySheet = 'sort' | 'filters' | 'options' | 'file' | 'repertoire';
+type LibrarySheet = 'sort' | 'filters' | 'options' | 'file' | 'repertoire' | 'training';
 
 const COMPACT_LAYOUT_QUERY = '(max-width: 767px)';
 const GAME_LIST_PAGE_SIZE = 100;
@@ -161,7 +162,8 @@ export class LibraryPanelComponent {
   private readonly haptics = inject(HapticsService);
   protected readonly settings = this.settingsService.settings;
 
-  activeTab: LibraryViewTab = 'pgn';
+  @Input() activeTab: LibraryViewTab = 'pgn';
+  @Output() readonly activeTabChange = new EventEmitter<LibraryViewTab>();
   readonly activeSheet = signal<LibrarySheet | null>(null);
   readonly sheetItem = signal<PgnLibraryItem | null>(null);
   woodpeckerSessionPendingDelete: PgnLibraryItem | null = null;
@@ -242,6 +244,7 @@ export class LibraryPanelComponent {
 
   setActiveTab(tab: LibraryViewTab): void {
     this.activeTab = tab;
+    this.activeTabChange.emit(tab);
     this.haptics.tap();
   }
 
@@ -303,6 +306,8 @@ export class LibraryPanelComponent {
 
   sheetTitle(): string {
     switch (this.activeSheet()) {
+      case 'training':
+        return 'Allenamento';
       case 'sort':
         return 'Ordina per';
       case 'filters':
@@ -372,8 +377,27 @@ export class LibraryPanelComponent {
     return `${items.length} PGN · ${games} ${games === 1 ? 'PARTITA' : 'PARTITE'}`;
   }
 
+  private readonly activity = inject(ActivityService);
+  weeklyTotal() { return this.activity.week().reduce((sum, [,n]) => sum + n, 0); }
+  activeDays() { return this.activity.week().filter(([,n]) => n > 0).length; }
+
+  starter() {
+    return this.famousTacticsItems.find(item => item.id.endsWith('test.pgn') && item.games.length);
+  }
+
+  startIntro(sample: PgnLibraryItem) {
+    this.updatePuzzleOptions(sample.id, { woodpecker:false, autoFirstMove:false, autoAdvance:true, autoRotate:true, batchEnabled:false, blindfold:false });
+    if (sample.mode !== 'puzzle') this.setItemMode(sample, 'puzzle');
+    this.onGameClick({...sample,mode:'puzzle'}, sample.games[0], 0);
+  }
+
   heroItem(): PgnLibraryItem | null {
-    return this.displayedItems().find((item) => this.resumePuzzleIndexForItem(item) !== null) ?? null;
+    const all = this.allCollections();
+    let last: string | null = null;
+    try { last = JSON.parse(localStorage.getItem('puzzle-droid-last-item') ?? 'null'); } catch { /* No recent session. */ }
+    const recent = all.find(item => item.id === last);
+    if (recent && this.resumePuzzleIndexForItem(recent) !== null) return recent;
+    return all.find(item => this.resumePuzzleIndexForItem(item) !== null) ?? null;
   }
 
   resumePuzzleIndexForItem(item: PgnLibraryItem): number | null {
@@ -417,7 +441,7 @@ export class LibraryPanelComponent {
   rowMeta(item: PgnLibraryItem): string {
     const stats = this.collectionStats(item);
     const mode = item.mode === 'puzzle' ? 'Puzzle' : 'Visualizzazione';
-    return `${item.games.length} ${item.games.length === 1 ? 'partita' : 'partite'} · ${mode} · ${stats.averageMoves} mosse medie`;
+    return `${item.games.length} ${item.games.length === 1 ? 'partita' : 'partite'} · ${mode} · ${stats.averageMoves} ${stats.averageMoves === '1' ? 'mossa media' : 'mosse medie'}`;
   }
 
   /* ---------- Detail screen ---------- */
@@ -457,12 +481,13 @@ export class LibraryPanelComponent {
   gameRowTitle(entry: LibraryFilteredGameEntry): string {
     const white = entry.game.white?.trim();
     const black = entry.game.black?.trim();
+    if (white === '?' && black === '?' && entry.game.event) return entry.game.event;
     return white || black ? `${white || '?'} – ${black || '?'}` : `Partita ${entry.index + 1}`;
   }
 
   gameRowSub(entry: LibraryFilteredGameEntry): string {
     const event = entry.game.event?.trim();
-    const parts = [event && event !== '?' ? event : 'Giocatori sconosciuti', `${entry.moveCount} mosse`];
+    const parts = [event && event !== '?' ? event : 'Giocatori sconosciuti', `${entry.moveCount} ${entry.moveCount === 1 ? 'semimossa' : 'semimosse'}`];
     const result = entry.game.result?.trim();
     if (result && result !== '*') {
       parts.push(result);
@@ -488,7 +513,7 @@ export class LibraryPanelComponent {
     const index = this.resumePuzzleIndexForItem(item);
     if (this.isPuzzleWoodpecker(item.id)) {
       if (!this.hasWoodpeckerSession(item.id)) return 'Avvia il primo ciclo';
-      if (this.woodpeckerSessionInfoByItemId[item.id].resumePuzzleIndex === null) return 'Apri dashboard';
+      if (this.woodpeckerSessionInfoByItemId[item.id].resumePuzzleIndex === null) return 'Apri statistiche';
       return `Riprendi il ciclo ${this.heroCycle(item)}`;
     }
     if (index !== null) return `Riprendi dal puzzle ${index + 1}`;
@@ -497,7 +522,7 @@ export class LibraryPanelComponent {
 
   ctaSub(item: PgnLibraryItem): string {
     if (item.mode === 'puzzle' && this.isPuzzleBatchEnabled(item.id)) {
-      return '· Micro-Set';
+      return '· Gruppo di esercizi';
     }
     return '';
   }
@@ -571,7 +596,7 @@ export class LibraryPanelComponent {
     const title = titleInput.value.trim();
     const fen = fenInput.value.trim();
     if (!title) {
-      this.bookmarkCreateError = 'Inserisci un titolo per il bookmark.';
+      this.bookmarkCreateError = 'Inserisci un titolo per il segnalibro.';
       titleInput.focus();
       return;
     }
@@ -676,7 +701,7 @@ export class LibraryPanelComponent {
       return null;
     }
 
-    return this.visibleItems().find((item) => item.id === this.openedItemId) ?? null;
+    return this.allCollections().find((item) => item.id === this.openedItemId) ?? null;
   }
 
   visibleItems(): PgnLibraryItem[] {
@@ -723,7 +748,7 @@ export class LibraryPanelComponent {
   }
 
   canRemoveItem(): boolean {
-    return this.activeTab === 'pgn';
+    return this.activeTab === 'pgn' && !this.famousTacticsItems.some(item => item.id === this.openedItemId);
   }
 
   onOpenItem(itemId: string): void {

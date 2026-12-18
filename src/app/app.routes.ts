@@ -1,25 +1,23 @@
 import { Routes } from '@angular/router';
 import { ChessWorkspaceComponent } from './components/test/test';
-import { WoodpeckerDashboardComponent } from './components/woodpecker-dashboard/woodpecker-dashboard';
-import { PuzzleRushComponent } from './components/puzzle-rush/puzzle-rush';
 
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: 'analysis',
+    redirectTo: 'library',
   },
   {
     path: 'woodpecker-dashboard/:pgnId',
-    component: WoodpeckerDashboardComponent,
+    loadComponent: () => import('./components/woodpecker-dashboard/woodpecker-dashboard').then(m => m.WoodpeckerDashboardComponent),
   },
   {
     path: 'woodpecker-dashboard',
-    component: WoodpeckerDashboardComponent,
+    loadComponent: () => import('./components/woodpecker-dashboard/woodpecker-dashboard').then(m => m.WoodpeckerDashboardComponent),
   },
   {
     path: 'rush',
-    component: PuzzleRushComponent,
+    loadComponent: () => import('./components/puzzle-rush/puzzle-rush').then(m => m.PuzzleRushComponent),
   },
   { path: 'game-review/:itemId/:gameIndex', loadComponent: () => import('./components/game-review/game-review').then(m => m.GameReviewComponent) },
   { path: 'repertoire/:itemId', loadComponent: () => import('./components/repertoire-trainer/repertoire-trainer').then(m => m.RepertoireTrainerComponent) },

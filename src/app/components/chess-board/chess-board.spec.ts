@@ -30,6 +30,14 @@ describe('ChessBoardComponent', () => {
     fixture.detectChanges();
   });
 
+  it('describes the position without revealing hidden pieces during memory training', () => {
+    const description = fixture.nativeElement.querySelector('#board-position-description');
+    expect(description.textContent).toContain('Bianco. Pedone e7, Re e1. Nero. Re a2.');
+    fixture.componentRef.setInput('hidePieces', true);
+    fixture.detectChanges();
+    expect(description.textContent.trim()).toBe('');
+  });
+
   it('should emit plain moves directly', () => {
     playOnBoard('e1', 'd1');
 

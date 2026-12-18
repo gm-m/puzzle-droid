@@ -1,3 +1,6 @@
+import { ActivityService } from '../../services/activity.service';
+import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
+import { validatePgnInBackground } from '../../utils/pgn-import-validator';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Chess } from 'chess.js';
@@ -32,6 +35,10 @@ interface RushCollection {
   puzzles: RushPuzzle[];
 }
 
+const RUSH_CHECKPOINT = 'puzzle-droid-rush-checkpoint';
+type SavedRun = ReturnType<PuzzleRushRun['checkpoint']> & {
+  collectionId: string; mode: RushMode; opponentFirst: boolean; elapsed: number; filters: MetadataFilters;
+};
 type RushPhase = 'setup' | 'playing' | 'finished';
 
 const OPPONENT_MOVE_DELAY_MS = 300;
@@ -42,12 +49,93 @@ const LOW_TIME_MS = 15_000;
 
 @Component({
   selector: 'app-puzzle-rush',
-  imports: [RouterLink, ChessBoardComponent, AppIconComponent, AppBottomSheetComponent, MetadataFilterFieldsComponent, EmptyStateComponent, LoadingIndicatorComponent, PuzzleRushReviewComponent],
+  imports: [AppDialogComponent, RouterLink, ChessBoardComponent, AppIconComponent, AppBottomSheetComponent, MetadataFilterFieldsComponent, EmptyStateComponent, LoadingIndicatorComponent, PuzzleRushReviewComponent],
   templateUrl: './puzzle-rush.html',
   styleUrl: './puzzle-rush.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PuzzleRushComponent implements OnInit, OnDestroy {
+  private readonly activity = inject(ActivityService);
+  readonly saved = signal<SavedRun|null>(null);
+  readonly saveWarning = signal('');
+  private checkpoint() {
+    if (!this.run || !this.runCollection || this.phase() !== 'playing') return;
+    const now = this.pausedAt() ?? Date.now();
+    const snapshot: SavedRun = {
+      ...this.run.checkpoint(now), collectionId:this.runCollection.id, mode:this.mode(),
+      opponentFirst:this.opponentMovesFirst(), elapsed:now-this.startedAt, filters:this.runFilters,
+    };
+    try {
+      localStorage.setItem(RUSH_CHECKPOINT, JSON.stringify(snapshot));
+      this.saveWarning.set('');
+    } catch { this.saveWarning.set('Spazio insufficiente per salvare la sfida.'); }
+  }
+
+  discardSaved() {
+    this.saved.set(null);
+    try { localStorage.removeItem(RUSH_CHECKPOINT); } catch { /* Storage unavailable. */ }
+  }
+
+  continueSaved() {
+    const saved = this.saved();
+    const collection = this.collections().find(c => c.id === saved?.collectionId);
+    if (!saved || !collection) return;
+    const byIndex = new Map(collection.puzzles.map(p => [p.gameIndex,p]));
+    const queue = saved.queue.map(index => byIndex.get(index)).filter(p => p !== undefined);
+    const config = RUSH_MODES[saved.mode];
+    this.mode.set(saved.mode);
+    this.preferredCollectionId.set(collection.id);
+    this.opponentMovesFirst.set(saved.opponentFirst);
+    this.runCollection = collection;
+    this.runFilters = saved.filters;
+    const run = new PuzzleRushRun(queue,{opponentMovesFirst:saved.opponentFirst,maxStrikes:config.maxStrikes});
+    this.run = run;
+    this.startedAt = Date.now() - saved.elapsed;
+    this.endsAt = config.durationMs === null ? null : this.startedAt + config.durationMs;
+    this.phase.set('playing');
+    this.saved.set(null);
+    if (!run.restore(saved.results, saved.cursor, saved.puzzleMs)) {
+      this.finish(run.isOutOfStrikes ? 'strikes' : 'exhausted');
+      return;
+    }
+    this.score.set(run.score);
+    this.strikes.set(run.strikes);
+    this.tick();
+    if (this.phase() !== 'playing') return;
+    this.shell.tabBarVisible.set(false);
+    this.clockTimer = setInterval(() => this.tick(), CLOCK_TICK_MS);
+    this.displayPuzzle(run);
+    document.scrollingElement?.scrollTo?.(0,0);
+  }
+
+  readonly pausedAt = signal<number|null>(null);
+  readonly loadError = signal('');
+  private pendingStep?: () => void;
+
+  pause(): void {
+    if (this.phase() !== 'playing' || this.pausedAt() !== null) return;
+    this.tick();
+    if (this.phase() === 'playing') { this.pausedAt.set(Date.now()); this.checkpoint(); }
+  }
+
+  resume(): void {
+    const at = this.pausedAt();
+    if (at === null) return;
+    const duration = Date.now() - at;
+    this.startedAt += duration;
+    if (this.endsAt !== null) this.endsAt += duration;
+    this.run?.compensatePause(duration);
+    this.pausedAt.set(null);
+    const step = this.pendingStep;
+    this.pendingStep = undefined;
+    step?.();
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibility(): void {
+    if (document.hidden) this.pause();
+  }
+
   private readonly storage = inject(LibraryService);
   private readonly records = inject(PuzzleRushRecordsService);
   private readonly review = inject(PuzzleRushReviewService);
@@ -67,10 +155,16 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   readonly opponentMovesFirst = signal(this.records.prefs().opponentMovesFirst);
   private readonly preferredCollectionId = signal<string | null>(this.records.prefs().collectionId);
 
-  readonly playableCollections = computed(() => this.collections().filter((collection) => collection.puzzles.length > 0));
+  readonly playableCollections = computed(() => this.collections()
+    .filter(collection => collection.puzzles.length > 0)
+    .map(collection => this.opponentMovesFirst()
+      ? {...collection, puzzles: collection.puzzles.filter(p => p.plyCount > 1)}
+      : collection));
   readonly selectedCollection = computed(() => {
     const playable = this.playableCollections();
-    return playable.find((collection) => collection.id === this.preferredCollectionId()) ?? playable.at(0) ?? null;
+    return playable.find(collection => collection.puzzles.length && collection.id === this.preferredCollectionId())
+      ?? playable.find(collection => collection.puzzles.length && collection.id.endsWith('matto-in-una.pgn'))
+      ?? playable.find(collection => collection.puzzles.length) ?? null;
   });
   readonly filtersOpen = signal(false);
   readonly filterFields = computed(() => buildMetadataFields(this.selectedCollection()?.puzzles ?? []));
@@ -136,6 +230,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.checkpoint();
     this.clearTimers();
     this.shell.tabBarVisible.set(true);
   }
@@ -179,6 +274,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
     this.clearTimers();
     const config = RUSH_MODES[this.mode()];
     this.review.clear();
+    this.discardSaved();
     this.runCollection = collection;
     this.runFilters = this.selectedFilters();
     this.run = new PuzzleRushRun(orderRushPuzzles(puzzles), {
@@ -193,6 +289,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
     this.remainingMs.set(config.durationMs);
     this.elapsedMs.set(0);
     this.phase.set('playing');
+    document.scrollingElement?.scrollTo?.(0,0);
     this.shell.tabBarVisible.set(false);
     this.clockTimer = setInterval(() => this.tick(), CLOCK_TICK_MS);
     this.loadNextPuzzle();
@@ -204,7 +301,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Escape / Android back during a run ends it and shows the summary instead of leaving the page. */
+  /** Escape / Android back pauses the run before confirming exit. */
   @HostListener('document:keydown', ['$event'])
   onDocumentKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || event.defaultPrevented) {
@@ -215,7 +312,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
       this.closeReview();
     } else if (this.phase() === 'playing' && !this.board()?.pendingPromotion()) {
       event.preventDefault();
-      this.stop();
+      if (this.pausedAt() !== null) this.resume(); else this.pause();
     }
   }
 
@@ -250,7 +347,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
 
   onBoardMove(move: BoardMove): void {
     const run = this.run;
-    if (!run || this.phase() !== 'playing' || this.stepTimer !== null) {
+    if (!run || this.pausedAt() !== null || this.phase() !== 'playing' || this.stepTimer !== null) {
       this.syncBoard();
       return;
     }
@@ -282,6 +379,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   }
 
   private handleOutcome(outcome: RushMoveOutcome): void {
+    if (outcome.kind !== 'ignored') this.checkpoint();
     const run = this.run!;
     switch (outcome.kind) {
       case 'correct':
@@ -293,6 +391,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
         }
         return;
       case 'solved':
+        this.activity.solved();
         this.lastMove.set([outcome.move.from as Key, outcome.move.to as Key]);
         this.score.set(run.score);
         this.syncBoard();
@@ -330,6 +429,11 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.displayPuzzle(run);
+    this.checkpoint();
+  }
+
+  private displayPuzzle(run: PuzzleRushRun) {
     this.puzzleNumber.set(run.puzzleNumber);
     this.orientation.set(run.playerColor);
     this.lastMove.set(null);
@@ -348,7 +452,8 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
     this.stepTimer = setTimeout(() => {
       this.stepTimer = null;
       if (this.phase() === 'playing') {
-        step();
+        if (this.pausedAt() !== null) this.pendingStep = step;
+        else step();
       }
     }, delayMs);
   }
@@ -375,6 +480,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   }
 
   private tick(): void {
+    if (this.pausedAt() !== null) return;
     const now = Date.now();
     this.elapsedMs.set(now - this.startedAt);
     if (this.endsAt === null) {
@@ -392,14 +498,19 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
     const run = this.run;
     const collection = this.runCollection;
     this.clearTimers();
+    this.discardSaved();
+    const ended = this.pausedAt() ?? Date.now();
+    this.pendingStep = undefined;
+    this.pausedAt.set(null);
     this.phase.set('finished');
+    document.scrollingElement?.scrollTo?.(0,0);
     this.legalDests.set(new Map());
     this.shell.tabBarVisible.set(true);
     if (!run || !collection) {
       return;
     }
 
-    const durationMs = Date.now() - this.startedAt;
+    const durationMs = ended - this.startedAt;
     const solved = run.results.filter((result) => result.solved);
     this.records.saveMistakes(run.results.filter(r => !r.solved && r.review.moves.length).map(r => ({
       id: [collection.id, r.gameIndex, r.review.fen].join(':'), fen: r.review.fen, moves: r.review.moves,
@@ -459,14 +570,30 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   private async loadCollections(): Promise<void> {
     try {
       await this.storage.load();
-      const sources = this.storage.all();
-      this.collections.set(
-        sources.map((source) => ({
-          id: source.id,
-          name: source.name,
-          puzzles: buildRushPuzzles(source.games),
-        })),
-      );
+      const sources: RushCollection[] = [];
+      for (const source of this.storage.all()) {
+        if (source.id === 'famous-tactics-partite-integrali.pgn') continue;
+        if (!source.games.some(game => game.headers?.['FEN'])) continue;
+        // Included files are validated at build time. Keep expensive imports off the UI thread.
+        let lengths: number[] | undefined;
+        if (source.id.startsWith('famous-tactics-')) {
+          lengths = source.games.map(game => game.plyCount ?? 0);
+        } else {
+          const result = await validatePgnInBackground(source.pgn);
+          const invalid = new Set(result.skipped);
+          let i = 0;
+          lengths = source.games.map((_,index) => invalid.has(index+1) ? 0 : result.lengths[i++] ?? 0);
+        }
+        sources.push({id: source.id, name:source.name, puzzles: buildRushPuzzles(source.games,lengths)});
+      }
+      this.collections.set(sources);
+      try {
+        const saved: SavedRun | null = JSON.parse(localStorage.getItem(RUSH_CHECKPOINT) ?? 'null');
+        if (saved && sources.some(c=>c.id === saved.collectionId) && Array.isArray(saved.queue)
+            && Array.isArray(saved.results) && Object.hasOwn(RUSH_MODES,saved.mode)) this.saved.set(saved);
+      } catch { this.discardSaved(); }
+    } catch {
+      this.loadError.set('Impossibile leggere le raccolte. Riprova dalla libreria.');
     } finally {
       this.isLoading.set(false);
     }

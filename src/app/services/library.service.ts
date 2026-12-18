@@ -27,7 +27,7 @@ export class LibraryService {
       Promise.all(FAMOUS_TACTICS_ASSETS.map(async asset => {
         const response = await fetch('assets/pgn/' + asset).catch(() => null);
         return response?.ok ? this.parse({ id: famousTacticsItemId(asset), name: formatAssetPgnName(asset),
-          pgn: await response.text(), mode: 'puzzle' }) : null;
+          pgn: await response.text(), mode: asset === 'partite-integrali.pgn' ? 'view' : 'puzzle' }) : null;
       })).then(rows => this.famous.set(rows.filter(row => row !== null))),
       this.bookmarksReady ??= this.loadBookmarks(),
     ]).then(() => {}).finally(() => this.isLoading.set(false));
@@ -73,18 +73,19 @@ export class LibraryService {
       games, event: first?.event, white: first?.white, black: first?.black, result: first?.result };
   }
 
-  async importPgn(name: string, pgn: string, mode: LibraryMode): Promise<PgnLibraryItem> {
+  async importPgn(name: string, pgn: string, mode: LibraryMode): Promise<PgnLibraryItem & { skipped: number[] }> {
     return this.enqueue(async () => {
       await this.load();
+      const validated = await validatePgnInBackground(pgn);
+      pgn = validated.pgn;
       const duplicate = this.items().find(item => item.pgn.trim() === pgn.trim());
       if (duplicate) throw Error('Già presente in libreria come "' + duplicate.name + '".');
-      const isValid = await validatePgnInBackground(pgn);
-      if (!isValid) {
+      if (!validated.lengths.length) {
         throw Error('Nessuna partita con mosse valide trovata.');
       }
       const item = this.parse({ id: crypto.randomUUID(), name, pgn, mode, createdAt: Date.now() });
       await this.save([item]);
-      return item;
+      return { ...item, skipped: validated.skipped };
     });
   }
 
@@ -125,6 +126,7 @@ export class LibraryService {
   async updateMode(id: string, mode: LibraryMode): Promise<void> {
     const item = this.items().find(entry => entry.id === id);
     if (item) await this.save([{ ...item, mode }]);
+    else this.famous.update(list => list.map(row => row.id === id ? {...row, mode} : row));
   }
 
   async deleteItem(id: string): Promise<void> {

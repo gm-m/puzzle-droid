@@ -208,3 +208,20 @@
     height: 38px;
   }
 }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .layout-shell:has(.poc-shell) {
+    --board-limit: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 84px);
+    .content-area {padding: 6px 12px;}
+    .app-topbar {padding-block:calc(var(--safe-top) + 4px) 4px;}
+    .poc-shell {
+      display:grid;
+      grid-template-columns:minmax(0, min(52vw, var(--board-limit))) minmax(0,1fr);
+      grid-template-rows:auto 1fr;
+      gap:10px;
+    }
+    .board-section {position:sticky; top:calc(65px + var(--safe-top));}
+    .board-stage {gap:6px;}
+    app-material-bar {display:none;}
+  }
+}

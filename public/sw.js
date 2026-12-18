@@ -1,7 +1,10 @@
-const CACHE_NAME = 'puzzle-droid-shell-v2';
+const CACHE_NAME = 'puzzle-droid-shell-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',
+  './licenses.html',
+  './GPL-3.0.txt',
+  './THIRD-PARTY-NOTICES.txt',
   './manifest.webmanifest',
   './favicon.ico',
   './favicon.svg',
@@ -27,7 +30,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('puzzle-droid-shell-') && key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -38,7 +41,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === 'navigate') {
+  // Standalone license pages must never replace the cached Angular shell.
+  if (request.mode === 'navigate' && !/\/(licenses\.html|GPL-3\.0\.txt|THIRD-PARTY-NOTICES\.txt)$/.test(url.pathname)) {
     event.respondWith(
       fetch(request)
         .then((response) => {

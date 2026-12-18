@@ -47,7 +47,7 @@ describe('LibraryPanelComponent', () => {
   it('should switch to bookmarks tab', async () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const bookmarkTab = Array.from(compiled.querySelectorAll<HTMLButtonElement>('.library-tab')).find(
-      (button) => button.textContent?.trim() === 'Bookmark',
+      (button) => button.textContent?.trim() === 'Segnalibri',
     );
 
     bookmarkTab?.click();
@@ -56,7 +56,7 @@ describe('LibraryPanelComponent', () => {
     const activeTab = compiled.querySelector<HTMLButtonElement>('.library-tab[aria-pressed="true"]');
 
     expect(component.activeTab).toBe('bookmarks');
-    expect(activeTab?.textContent?.trim()).toBe('Bookmark');
+    expect(activeTab?.textContent?.trim()).toBe('Segnalibri');
   });
 
   it('should emit bookmark selection when opening a bookmark', () => {

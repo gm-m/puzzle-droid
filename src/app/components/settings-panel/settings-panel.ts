@@ -1,4 +1,6 @@
-import { Component, inject } from '@angular/core';
+import type { BackupPreview } from '../../services/backup';
+import { exportDocument } from '../../utils/document-export';
+import { Component, inject, signal } from '@angular/core';
 import type { Key } from 'chessground/types';
 import { SettingsService } from '../../services/settings.service';
 import { AppSettings } from '../../models/settings.models';
@@ -20,9 +22,24 @@ export class SettingsPanelComponent {
   readonly previewFen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
   readonly previewLastMove: [Key, Key] = ['f1', 'c4'];
   readonly settings = this.settingsService.settings;
-  backupFeedback = '';
-  backupFeedbackKind: 'success' | 'error' | 'info' = 'info';
-  isImportingBackup = false;
+  readonly feedback = signal({message:'', kind:'info'});
+  readonly busy = signal(false);
+  readonly preview = signal<BackupPreview | null>(null);
+  readonly erase = signal(false);
+  readonly lastBackup = signal(this.savedDate());
+  readonly webDownload = signal(false);
+
+  private savedDate() {
+    try { return localStorage.getItem('puzzle-droid-backup-date'); } catch { return null; }
+  }
+
+  rememberBackup() {
+    const date = new Date().toLocaleString('it-IT');
+    this.lastBackup.set(date);
+    this.webDownload.set(false);
+    try { localStorage.setItem('puzzle-droid-backup-date',date); } catch { /* Optional metadata. */ }
+  }
+
   isResetConfirmationOpen = false;
 
   updateSetting<K extends keyof AppSettings>(key: K, value: AppSettings[K]): void {
@@ -78,41 +95,59 @@ export class SettingsPanelComponent {
   }
 
   async exportBackup(): Promise<void> {
-    const payload = await this.woodpeckerAnalytics.exportBackupBundle();
-    const blob = new Blob([payload], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `puzzle-droid-backup-${timestamp}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    this.setBackupFeedback('Backup esportato con successo.', 'success');
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.webDownload.set(false);
+    this.setBackupFeedback('Preparazione del backup…');
+    try {
+      const payload = await this.woodpeckerAnalytics.exportBackupBundle();
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const message = await exportDocument('puzzle-droid-backup-' + timestamp + '.json', payload);
+      if (message === 'File salvato.') this.rememberBackup();
+      if (message.startsWith('Download')) this.webDownload.set(true);
+      this.setBackupFeedback(message);
+    } catch {
+      this.setBackupFeedback('Esportazione non riuscita. Controlla lo spazio disponibile.', 'error');
+    } finally { this.busy.set(false); }
   }
 
   async onBackupFileSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    if (!file) {
-      return;
-    }
-
-    this.isImportingBackup = true;
-    this.setBackupFeedback(`Importazione di ${file.name} in corso…`, 'info');
+    input.value = '';
+    if (!file || this.busy()) return;
+    this.busy.set(true);
+    this.webDownload.set(false);
+    this.setBackupFeedback('Verifica del backup…');
     try {
-      const raw = await file.text();
-      const result = await this.woodpeckerAnalytics.importBackupBundle(raw);
-      this.setBackupFeedback(`${file.name}: ${result.message}`, result.ok ? 'success' : 'error');
+      this.preview.set(await this.woodpeckerAnalytics.previewBackup(await file.text()));
+      this.setBackupFeedback('');
     } catch {
-      this.setBackupFeedback(`${file.name}: impossibile leggere il file selezionato.`, 'error');
-    } finally {
-      this.isImportingBackup = false;
-      input.value = '';
-    }
+      this.setBackupFeedback('File illeggibile, incompleto o non supportato. Nessun dato modificato.', 'error');
+    } finally { this.busy.set(false); }
   }
 
-  private setBackupFeedback(message: string, kind: 'success' | 'error' | 'info'): void {
-    this.backupFeedback = message;
-    this.backupFeedbackKind = kind;
+  formatDate(date: number) { return new Date(date).toLocaleString('it-IT'); }
+
+  async confirmDataChange(): Promise<void> {
+    const data = this.preview();
+    if (this.busy() || (!data && !this.erase())) return;
+    this.busy.set(true);
+    try {
+      if (data) await this.woodpeckerAnalytics.restore(data);
+      else await this.woodpeckerAnalytics.eraseDeviceData();
+    } catch {
+      this.setBackupFeedback('Operazione non riuscita. Controlla lo spazio e riprova.', 'error');
+      this.busy.set(false);
+      this.erase.set(false);
+      this.preview.set(null);
+      return;
+    }
+    // Rehydrate the entire application, including services belonging to inactive routes.
+    location.replace(new URL('library?data=' + (data ? 'restored' : 'cleared'), document.baseURI).href);
+  }
+
+  private setBackupFeedback(message: string, kind = 'info'): void {
+    this.feedback.set({message,kind});
   }
 }

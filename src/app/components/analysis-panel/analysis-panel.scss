@@ -1,5 +1,6 @@
 :host,
-.analysis-panel {
+.analysis-panel,
+.analysis-panel > app-dialog {
   display: contents;
 }
 
@@ -295,32 +296,18 @@
   flex-wrap: nowrap;
 }
 
-.puzzle-followup-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid var(--border-color);
-}
-
+// Use the same row as the puzzle aids, including while auto-advance is pending.
 .puzzle-followup-chip {
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  width: 92px;
+  padding: 0 2px;
+  border: 1px solid var(--primary-border);
   background: var(--surface);
   color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.2;
 
-  app-icon {
-    font-size: 14px;
-    color: var(--accent);
+  &:hover:not(:disabled) {
+    background: var(--primary-soft);
   }
 }
 
@@ -1286,14 +1273,33 @@ button {
   }
 
   .puzzle-status-actions {
-    grid-column: 1;
+    grid-column: 1 / -1;
     gap: 6px;
 
+    .puzzle-followup-chip {
+      flex: 1;
+      max-width: 180px;
+      height: 48px;
+      font-size: 13px;
+      text-wrap: balance;
+    }
+
+    &.with-batch {
+      grid-column: 1;
+
+      // Preserve the width of the three assistance controls beside the progress badge.
+      .puzzle-followup-chip {
+        flex: 0 0 75px;
+
+        span { display: none; }
+      }
+    }
+
     .icon-action {
-      width: 36px;
-      min-width: 36px;
-      height: 36px;
-      min-height: 36px;
+      width: 48px;
+      min-width: 48px;
+      height: 48px;
+      min-height: 48px;
     }
   }
 

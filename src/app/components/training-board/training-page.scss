@@ -309,3 +309,13 @@ select.tp-input {
   font-weight: 600;
   color: var(--ink);
 }
+
+@media (orientation:landscape) and (max-height:600px) {
+  main {padding-inline:10px;gap:8px;}
+  .tp-layout {
+    grid-template-columns: minmax(0, min(48%, 100dvh - 106px - var(--safe-top) - var(--safe-bottom))) minmax(0,1fr);
+    gap:10px;
+  }
+  .tp-board-col {position: sticky;top:var(--safe-top);}
+  .tp-layout .tp-board-card {padding:4px;}
+}

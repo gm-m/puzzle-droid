@@ -68,3 +68,7 @@
 .review-buttons {
   flex-wrap: wrap;
 }
+
+@media (orientation:landscape) and (max-height:600px) {
+  :host {grid-template-columns: minmax(0,min(48%,100dvh - 105px - var(--safe-top))) minmax(0,1fr);}
+}

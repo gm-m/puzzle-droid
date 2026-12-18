@@ -28,6 +28,15 @@
 
       @if (isLoading()) {
         <app-loading-indicator label="Caricamento delle raccolte" [visibleLabel]="true"></app-loading-indicator>
+      } @else if (saved(); as game) {
+        <section class="ui-card review-actions">
+          <h2>Sfida in pausa</h2>
+          <p>{{ game.results.length }} puzzle giocati · {{ formatClock(game.elapsed) }} trascorsi</p>
+          <button type="button" class="ui-btn accent" (click)="continueSaved()">Riprendi la sfida</button>
+          <button type="button" class="ui-btn subtle" (click)="discardSaved()">Abbandona e torna alle modalità</button>
+        </section>
+      } @else if (loadError()) {
+        <p role="alert">{{ loadError() }}</p>
       } @else if (playableCollections().length === 0) {
         <app-empty-state
           title="Nessuna raccolta di puzzle"
@@ -62,7 +71,7 @@
                 type="button"
                 class="ui-row"
                 role="radio"
-                [class.selected]="selectedCollection()?.id === collection.id"
+                [disabled]="!collection.puzzles.length" [class.selected]="selectedCollection()?.id === collection.id"
                 [attr.aria-checked]="selectedCollection()?.id === collection.id"
                 (click)="selectCollection(collection.id)"
               >
@@ -165,10 +174,18 @@
             }
           </span>
         </div>
-        <button type="button" class="ui-icon-btn" aria-label="Termina la partita" title="Termina" (click)="stop()">
-          <app-icon name="close"></app-icon>
+        <button type="button" class="ui-icon-btn" aria-label="Pausa o termina la partita" title="Pausa" (click)="pause()">
+          <strong aria-hidden="true">Ⅱ</strong>
         </button>
       </header>
+      <app-dialog title="Sfida in pausa" [open]="pausedAt() !== null" (closed)="resume()">
+        @if (saveWarning()) { <p role="alert">{{ saveWarning() }}</p> }
+        <p>Il tempo è fermo. Vuoi continuare o terminare la sfida?</p>
+        <div class="rush-cta">
+          <button class="ui-btn ink" (click)="resume()">Riprendi</button>
+          <button class="ui-btn danger-soft" (click)="stop()">Termina la partita</button>
+        </div>
+      </app-dialog>
 
       @if (remainingMs() !== null) {
         <div class="hud-timebar" [class.low]="isLowTime()" aria-hidden="true">
@@ -176,7 +193,7 @@
         </div>
       }
 
-      <section class="rush-board" [class.flash-good]="feedback()?.tone === 'good'" [class.flash-bad]="feedback()?.tone === 'bad'">
+      <section class="rush-board" [attr.inert]="pausedAt() !== null ? '' : null" [style.visibility]="pausedAt() !== null ? 'hidden' : null" [class.flash-good]="feedback()?.tone === 'good'" [class.flash-bad]="feedback()?.tone === 'bad'">
         <app-chess-board
           [fen]="fen()"
           [turnColor]="turnColor()"

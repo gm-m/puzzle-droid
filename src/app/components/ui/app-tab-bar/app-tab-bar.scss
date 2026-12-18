@@ -48,8 +48,13 @@
   }
 }
 
+@media (max-width: 370px) and (orientation: portrait) {
+  .tabbar { inset-inline: 4px; padding-inline: 2px; }
+  .tab:nth-child(-n+3) { flex: 0 0 16%; }
+}
+
 /* Desktop: dock as a left vertical rail */
-@media (min-width: 901px) {
+@media (min-width: 901px), (orientation: landscape) and (max-height: 600px) {
   .tabbar {
     left: 14px;
     right: auto;
@@ -67,4 +72,9 @@
     width: 74px;
     height: 62px;
   }
+}
+
+@media (orientation:landscape) and (max-height:600px) {
+  .tabbar {left:4px;padding:3px;max-height:calc(100dvh - 10px);overflow-y:auto;}
+  .tab {width:68px;height:clamp(43px,17dvh,60px);}
 }

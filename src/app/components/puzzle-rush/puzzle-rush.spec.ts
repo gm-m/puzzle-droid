@@ -209,10 +209,16 @@ describe('PuzzleRushComponent', () => {
     expect(component.summary()).toEqual(expect.objectContaining({ score: 4, endReason: 'exhausted' }));
   });
 
-  it('should stop the run on Escape and show the summary', () => {
+  it('should pause on Escape and stop only after confirmation', () => {
     startRun();
 
     component.onDocumentKeydown(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    expect(component.phase()).toBe('playing');
+    vi.advanceTimersByTime(6000);
+    component.resume();
+    expect(component.remainingMs()).toBe(180000);
+    component.pause();
+    component.stop();
 
     expect(component.phase()).toBe('finished');
     expect(component.summary()?.endReason).toBe('stopped');

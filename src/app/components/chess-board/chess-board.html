@@ -2,12 +2,17 @@
   #boardHost
   class="board cg-board-wrap"
   role="img"
+  [attr.data-fen]="hidePieces ? null : fen"
   [attr.aria-label]="boardAriaLabel()"
   aria-describedby="board-position-description"
   [ngClass]="['theme-' + boardTheme, 'pieces-' + pieceSet, is3d ? 'is-3d' : '', hidePieces ? 'blindfold-active' : '']"
 ></div>
-<p id="board-position-description" class="sr-only" aria-live="polite" aria-atomic="true">
-  {{ boardPositionDescription() }}
+<p id="board-position-description" class="sr-only">
+  {{ hidePieces ? '' : positionDescription }}
+</p>
+<p class="sr-only" role="status" aria-atomic="true">
+  @if (!hidePieces && lastMove) { Ultima mossa da {{ lastMove[0] }} a {{ lastMove[1] }}. }
+  Muove il {{ turnColor === 'white' ? 'Bianco' : 'Nero' }}.
 </p>
 
 @if (pendingPromotion(); as pending) {
@@ -30,5 +35,19 @@
         }
       </div>
     </div>
+  </div>
+}
+
+@if (legalDests.size && !hidePieces && !pendingPromotion()) {
+  <div class="move-input">
+    <select aria-label="Pezzo e casa di partenza" #origin (change)="destination.value = ''">
+      <option value="">Da</option>
+      @for (square of origins; track square) { <option [value]="square">{{ pieceName(square) }} {{ square }}</option> }
+    </select>
+    <select aria-label="Casa di arrivo" #destination>
+      <option value="">A</option>
+      @for (square of destinations(origin.value); track square) { <option [value]="square">{{ square }}</option> }
+    </select>
+    <button type="button" class="ui-btn ink" (click)="accessibleMove(origin.value,destination.value); origin.value=''; destination.value=''">Muovi</button>
   </div>
 }

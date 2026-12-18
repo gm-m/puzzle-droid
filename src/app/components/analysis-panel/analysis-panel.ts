@@ -47,6 +47,7 @@ export class AnalysisPanelComponent {
   @Input() puzzleCompleted = false;
   @Input() mistake: Mistake | null = null;
   @Output() gameReview = new EventEmitter<void>();
+  @Output() analyzePuzzle = new EventEmitter<void>();
   @Output() playPosition = new EventEmitter<void>();
   @Input() isAnalyzing = false;
   @Input() bestMove = '-';

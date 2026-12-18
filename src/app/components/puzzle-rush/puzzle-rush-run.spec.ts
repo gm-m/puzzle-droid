@@ -41,6 +41,25 @@ describe('PuzzleRushRun', () => {
     expect(run.nextPuzzle()).toBe(false);
   });
 
+  it('resumes mid-line without counting paused time or replaying a solved puzzle', () => {
+    const run = new PuzzleRushRun([backRank, twoMoves],{opponentMovesFirst:false,maxStrikes:3},now);
+    run.nextPuzzle();
+    run.playMove({from:'a1',to:'a8'});
+    run.nextPuzzle();
+    clock += 900;
+    run.playMove({from:'d2',to:'d5'});
+    const saved = run.checkpoint(clock);
+    expect(saved.queue).toEqual([1]);
+    clock += 40000;
+    const resumed = new PuzzleRushRun([twoMoves], {opponentMovesFirst:false,maxStrikes:3},now);
+    expect(resumed.restore(saved.results, saved.cursor, saved.puzzleMs)).toBe(true);
+    expect(resumed.score).toBe(1);
+    resumed.playOpponentMove();
+    clock += 100;
+    expect(resumed.playMove({from:'d5',to:'d7'}).kind).toBe('solved');
+    expect(resumed.results[1].elapsedMs).toBe(1000);
+  });
+
   it('should play the opponent replies and solve multi-move lines', () => {
     const run = new PuzzleRushRun([twoMoves], { opponentMovesFirst: false, maxStrikes: 3 }, now);
     run.nextPuzzle();

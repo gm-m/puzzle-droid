@@ -174,3 +174,10 @@
     min-height: 42px;
   }
 }
+
+.about {padding: 4px 16px 12px; font-size: 15px; line-height: 1.5;}
+.about summary {padding-block: 14px; cursor: pointer; font-weight: 600;}
+.about a {color: var(--accent);}
+.about details+details {border-top: 1px solid var(--line);}
+.settings-container .ui-row-sub { white-space: normal; overflow-wrap: anywhere; }
+.backup-feedback { overflow-wrap: anywhere; }

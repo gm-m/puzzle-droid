@@ -24,7 +24,7 @@ export class App {
 
   /** Space pages must leave free below / left of the tab bar (0 when hidden). */
   @HostBinding('style.--tabbar-space') get tabbarSpace(): string {
-    return this.shell.tabBarVisible() ? '110px' : '0px';
+    return this.shell.tabBarVisible() ? 'calc(110px + var(--safe-bottom))' : '0px';
   }
 
   /** Height of the floating bottom bar measured from the viewport edge (safe area excluded). */

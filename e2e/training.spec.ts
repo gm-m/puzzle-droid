@@ -18,6 +18,56 @@ async function play(board: Locator, from: string, to: string) {
   }});
 }
 
+test('keeps the mobile board still after solving and returns to the included files after resuming', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const collections = page.getByRole('button', { name: 'Raccolte incluse' });
+  const file = page.locator('.file-open').filter({ hasText: 'Prime 5 tattiche' });
+  const close = page.getByRole('button', { name: 'Chiudi sessione puzzle' });
+  const navigation = page.getByRole('navigation', { name: 'Navigazione principale' });
+  await collections.click();
+  await file.click();
+  await page.getByRole('button', { name: /Opzioni puzzle/ }).click();
+  await page.getByRole('checkbox', { name: /Puzzle successivo automatico/ }).uncheck();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Avvia puzzle' }).click();
+
+  const board = page.locator('cg-board');
+  await board.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const initial = await board.boundingBox();
+  await play(board, 'h6', 'b6');
+  await page.getByRole('button', { name: 'Analizza con Stockfish' }).waitFor();
+  await page.getByRole('button', { name: 'Gioca contro Stockfish' }).waitFor();
+  expect(await board.boundingBox()).toEqual(initial);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await close.click();
+
+  await file.click();
+  await page.getByRole('button', { name: 'Riprendi dal puzzle 2' }).click();
+  await close.click();
+  await file.waitFor();
+  expect(await collections.getAttribute('aria-pressed')).toBe('true');
+  expect(await navigation.isVisible()).toBe(true);
+  expect(new URL(page.url()).searchParams.has('libraryItem')).toBe(false);
+  await navigation.getByRole('link', { name: 'Analisi' }).click();
+  await page.getByRole('heading', { name: 'Varianti del motore' }).waitFor();
+});
+
+test('keeps the analysis board still when both sides capture', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/analysis');
+  const board = page.locator('cg-board');
+  await play(board, 'e2', 'e4');
+  await play(board, 'd7', 'd5');
+  const before = await board.boundingBox();
+  await play(board, 'e4', 'd5');
+  await page.locator('.history-move-button').filter({ hasText: 'exd5' }).waitFor();
+  expect(await board.boundingBox()).toEqual(before);
+  await play(board, 'd8', 'd5');
+  await page.locator('.history-move-button').filter({ hasText: 'Qxd5' }).waitFor();
+  expect(await board.boundingBox()).toEqual(before);
+});
+
 test('studies a sideline, repeats it and persists its coverage', async ({page}) => {
   await openCollection(page, '[Event "Aperture"]\n\n1.e4 (1.d4 d5) e5 *');
   await page.getByRole('button',{name:'Studia repertorio aperture'}).click();
@@ -39,7 +89,7 @@ test('scores a guess with future PGN comments hidden', async ({page}) => {
   const board = page.locator('app-training-board cg-board');
   await play(board,'e2','e4');
   await page.getByText('Controlla il centro',{exact:true}).waitFor();
-  await expect.poll(() => page.locator('app-training-board .sr-only').textContent()).toMatch(/ w KQkq - 0 2/);
+  await expect.poll(() => page.locator('app-training-board [data-fen]').getAttribute('data-fen')).toMatch(/ w KQkq - 0 2/);
   await play(board,'g1','f3');
   await page.getByText(/100% · 2 mosse del maestro/).waitFor();
 });
@@ -63,25 +113,25 @@ test('explains an incorrect puzzle move and restores its exact position', async 
   await page.getByRole('button',{name:'Puzzle',exact:true}).click();
   await page.locator('.game-open').click();
   const board = page.locator('.board-section cg-board');
-  const before = await page.locator('.board-section .sr-only').textContent();
+  const before = await page.locator('.board-section [data-fen]').getAttribute('data-fen');
   await play(board,'d2','d4');
   await page.getByRole('button',{name:'Perché è sbagliata?'}).click();
   const dialog = page.getByRole('dialog',{name:'Confutazione'});
   await dialog.getByRole('button',{name:'Mossa successiva'}).click();
   await dialog.press('Escape');
   await dialog.waitFor({state:'hidden'});
-  expect(await page.locator('.board-section .sr-only').textContent()).toBe(before);
+  expect(await page.locator('.board-section [data-fen]').getAttribute('data-fen')).toBe(before);
 });
 
 test('updates a marked bookmark at its source after daily review', async ({page}) => {
   await page.getByRole('link',{name:'Libreria'}).click();
-  await page.getByRole('button',{name:'Bookmark',exact:true}).click();
-  await page.getByRole('button',{name:'Nuovo bookmark'}).click();
-  const dialog = page.getByRole('dialog',{name:'Nuovo bookmark'});
+  await page.getByRole('button',{name:'Segnalibri',exact:true}).click();
+  await page.getByRole('button',{name:'Nuovo segnalibro'}).click();
+  const dialog = page.getByRole('dialog',{name:'Nuovo segnalibro'});
   await dialog.getByLabel('Titolo').fill('Finale da ripassare');
-  await dialog.getByRole('button',{name:'Salva bookmark'}).click();
+  await dialog.getByRole('button',{name:'Salva segnalibro'}).click();
   await page.getByRole('button',{name:'Da ripassare',exact:true}).click();
-  await page.getByRole('button',{name:/Ripasso del giorno.*1 posizioni/}).click();
+  await page.getByRole('button',{name:/Ripasso del giorno.*1 posizione/}).click();
   await page.getByRole('button',{name:'Ricordata'}).click();
   await page.getByRole('button',{name:'Continua'}).click();
   await page.getByText('Ripasso completato.').waitFor();
@@ -90,27 +140,36 @@ test('updates a marked bookmark at its source after daily review', async ({page}
 });
 
 test('plays a real engine reply, resigns and opens the played game', async ({page}) => {
+  await page.goto('/analysis');
   await page.getByRole('button',{name:'Apri azioni rapide'}).click();
   await page.getByRole('button',{name:'Gioca da questa posizione'}).click();
   await page.getByRole('button',{name:'Inizia partita'}).click();
   await play(page.locator('app-training-board cg-board'),'e2','e4');
-  await expect.poll(() => page.locator('app-training-board .sr-only').textContent()).toMatch(/ w \S+ \S+ \d+ 2/);
+  await expect.poll(() => page.locator('app-training-board [data-fen]').getAttribute('data-fen')).toMatch(/ w \S+ \S+ \d+ 2/);
   await page.getByRole('button',{name:'Abbandona partita'}).click();
   await page.getByRole('button',{name:'Analizza questa partita'}).click();
-  await page.getByRole('heading',{name:'Varianti engine'}).waitFor();
-  await expect.poll(() => page.locator('app-chess-board .sr-only').textContent()).toMatch(/ w \S+ \S+ \d+ 2/);
+  await page.getByRole('heading',{name:'Varianti del motore'}).waitFor();
+  await expect.poll(() => page.locator('app-chess-board [data-fen]').getAttribute('data-fen')).toMatch(/ w \S+ \S+ \d+ 2/);
 });
 
 test('keeps the analysis board layout when playing from a position', async ({page}) => {
+  await page.goto('/analysis');
   const board = page.locator('cg-board');
   await play(board, 'e2', 'e4');
   const position = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
-  const boardDescription = page.locator('app-chess-board .sr-only');
-  await expect.poll(() => boardDescription.textContent()).toContain(position);
+  const positionBoard = page.locator('app-chess-board [data-fen]');
+  await expect.poll(() => positionBoard.getAttribute('data-fen')).toContain(position);
   const widths = [1280, 390];
   const analysisBoards = [];
   for (const width of widths) {
     await page.setViewportSize({width, height: 800});
+    // Chessground updates its container in ResizeObserver, after viewport resizing.
+    // Wait for the new square size before recording the reference dimensions.
+    await expect.poll(() => board.evaluate(el => {
+      const wrap = el.closest('.cg-wrap')!.getBoundingClientRect();
+      const expected = Math.floor(wrap.width * devicePixelRatio / 8) * 8 / devicePixelRatio;
+      return el.getBoundingClientRect().width === expected;
+    })).toBe(true);
     analysisBoards.push(await board.boundingBox());
   }
 
@@ -118,7 +177,7 @@ test('keeps the analysis board layout when playing from a position', async ({pag
   await page.getByRole('button', {name: 'Gioca da questa posizione'}).click();
   await page.getByRole('checkbox', {name: /Mostra barra eval/}).check();
   await page.getByRole('button', {name: 'Inizia partita'}).click();
-  await expect.poll(() => boardDescription.textContent()).toContain(position);
+  await expect.poll(() => positionBoard.getAttribute('data-fen')).toContain(position);
 
   for (const [index, width] of widths.entries()) {
     await page.setViewportSize({width, height: 800});

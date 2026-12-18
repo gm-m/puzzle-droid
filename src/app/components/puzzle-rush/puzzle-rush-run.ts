@@ -34,16 +34,16 @@ export interface RushRunOptions {
 }
 
 /** Puzzles usable in a rush: games that start from a custom FEN position. */
-export function buildRushPuzzles(games: PgnLibraryGame[]): RushPuzzle[] {
+export function buildRushPuzzles(games: PgnLibraryGame[], lengths?: readonly number[]): RushPuzzle[] {
   return games.flatMap((game, gameIndex) =>
-    game.initialFen !== STARTING_FEN && (game.plyCount ?? 1) > 0
+    game.initialFen !== STARTING_FEN && (lengths?.[gameIndex] ?? game.uciMoves.length) > 0
       ? [
           {
             gameIndex,
             headers: game.headers,
             title: game.event?.trim() || `Puzzle ${gameIndex + 1}`,
             initialFen: game.initialFen,
-            plyCount: game.plyCount ?? 1,
+            plyCount: lengths?.[gameIndex] ?? game.uciMoves.length,
             moves: () => game.uciMoves,
           },
         ]
@@ -86,6 +86,34 @@ export class PuzzleRushRun {
     private readonly options: RushRunOptions,
     private readonly now: () => number = Date.now,
   ) {}
+
+  checkpoint(now: number) {
+    // The animation following a solved/failed move may still be pending.
+    const done = this.cursor >= this.solution.length;
+    return {
+      queue: this.puzzles.slice(this.queueIndex + Number(done)).map(p => p.gameIndex),
+      results: this.results,
+      cursor: done ? 0 : this.cursor,
+      puzzleMs: done ? 0 : Math.max(0, now - this.puzzleStartedAt),
+    };
+  }
+
+  restore(results: RushPuzzleResult[], cursor: number, puzzleMs: number): boolean {
+    this.results.push(...results);
+    this.score = results.filter(r => r.solved).length;
+    this.strikes = results.length - this.score;
+    if (!this.nextPuzzle() || cursor >= this.solution.length) return false;
+    while (this.cursor < cursor) {
+      if (!this.applyUci(this.solution[this.cursor++])) return false;
+      if (this.cursor === 1 && this.options.opponentMovesFirst) this.firstPlayerFen = this.chess.fen();
+    }
+    this.puzzleStartedAt -= puzzleMs;
+    return true;
+  }
+
+  compensatePause(duration: number): void {
+    this.puzzleStartedAt += duration;
+  }
 
   get current(): RushPuzzle | null {
     return this.puzzles[this.queueIndex] ?? null;

@@ -98,7 +98,7 @@
 
         <label class="ui-row" for="puzzle-engine-check">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Verifica alternative con l'engine</span>
+            <span class="ui-row-title">Verifica alternative con il motore</span>
             <span class="ui-row-sub">Nei puzzle, una mossa diversa ma equivalente non conta come errore</span>
           </span>
           <input id="puzzle-engine-check" type="checkbox" class="ui-switch" [checked]="settings().puzzleEngineCheck" (change)="onToggleChange('puzzleEngineCheck', $event)" />
@@ -124,18 +124,37 @@
           </span>
         </div>
         <div class="backup-actions">
-          <button type="button" class="ui-btn ink" (click)="exportBackup()">Esporta JSON</button>
-          <label class="ui-btn subtle btn-import" [class.is-loading]="isImportingBackup">
-            {{ isImportingBackup ? 'Importazione…' : 'Importa JSON' }}
-            <input type="file" accept="application/json,.json" [disabled]="isImportingBackup" (change)="onBackupFileSelected($event)" />
+          <button type="button" class="ui-btn ink" [disabled]="busy()" (click)="exportBackup()">Esporta JSON</button>
+          <label class="ui-btn subtle btn-import" [class.is-loading]="busy()">
+            {{ busy() ? 'Attendi…' : 'Importa JSON' }}
+            <input type="file" accept="application/json,.json" [disabled]="busy()" (change)="onBackupFileSelected($event)" />
           </label>
         </div>
-        @if (backupFeedback) {
-          <p class="backup-feedback" [class]="'backup-feedback ' + backupFeedbackKind" role="status" aria-live="polite">{{ backupFeedback }}</p>
+        @if (lastBackup()) { <p class="backup-feedback">Ultimo backup confermato · {{ lastBackup() }}</p> }
+        <p class="backup-feedback" [class]="'backup-feedback ' + feedback().kind" role="status">{{ feedback().message }}</p>
+        @if (webDownload()) {
+          <button type="button" class="ui-btn subtle" (click)="rememberBackup()">Confermo di aver salvato il file</button>
         }
       </div>
     </section>
-
+    <section class="settings-group">
+      <h2 class="group-title">Informazioni · Puzzle Droid 1.0</h2>
+      <div class="ui-card about">
+        <details><summary>Privacy e dati locali</summary>
+          <p>Partite, nomi nei PGN, note, progressi e preferenze sono conservati sul dispositivo finché non li elimini. L’analisi avviene in locale. L’app non richiede un account e non invia questi dati a un nostro server.</p>
+          <p>I file esportati contengono i tuoi dati in chiaro. Puoi scegliere una destinazione anche cloud. Elimina separatamente le copie esportate. Le impostazioni di Android possono consentire il backup di sistema.</p>
+        </details>
+        <details><summary>Licenze e codice sorgente</summary>
+          <p>Puzzle Droid e Chessground 9.2.1 · GPLv3 o successiva. Stockfish.js 17.1 lite single · GPLv3. Nessuna garanzia.</p>
+          <a href="licenses.html">Licenze, autori e sorgenti</a>
+        </details>
+        <details><summary>Assistenza e segnalazioni</summary>
+          <p>Indica la versione, il modello del telefono e i passaggi per riprodurre il problema. Evita di condividere backup o informazioni personali.</p>
+          <a href="https://github.com/gm-m/puzzle-droid/issues" target="_blank" rel="noopener">Segnalazioni su GitHub</a>
+        </details>
+      </div>
+    </section>
+    <button type="button" class="reset-link" [disabled]="busy()" (click)="erase.set(true)">Elimina tutti i dati locali</button>
     <button type="button" class="reset-link" (click)="openResetConfirmation()">Ripristina impostazioni ai valori predefiniti</button>
   </div>
 </div>
@@ -145,5 +164,22 @@
   <div class="dialog-actions">
     <button type="button" class="ui-btn subtle" autofocus (click)="closeResetConfirmation()">Annulla</button>
     <button type="button" class="ui-btn danger-soft" (click)="confirmResetSettings()">Ripristina</button>
+  </div>
+</app-dialog>
+
+<app-dialog [open]="preview() !== null || erase()" [title]="erase() ? 'Eliminare i dati locali?' : 'Ripristinare il backup?'"
+  (closed)="!busy() && erase.set(false); !busy() && preview.set(null)">
+  @if (preview(); as info) {
+    <p>Backup del {{ formatDate(info.exportedAt) }}. Sostituirai {{ info.currentCount }} raccolte personali con {{ info.items.length }}.</p>
+    <p>Verranno sostituiti anche progressi, statistiche e preferenze inclusi nel backup.
+      @if (info.training.bookmarks; as marks) { Segnalibri nel file · {{ marks.length }}. }
+    </p>
+  } @else {
+    <p>Eliminerai raccolte personali, segnalibri, analisi, progressi, record e preferenze. I file esportati resteranno disponibili.</p>
+  }
+  <p>L’operazione è irreversibile. Salva prima un backup.</p>
+  <div class="dialog-actions">
+    <button type="button" class="ui-btn subtle" [disabled]="busy()" (click)="erase.set(false); preview.set(null)">Annulla</button>
+    <button type="button" class="ui-btn danger-soft" [disabled]="busy()" (click)="confirmDataChange()">{{ busy() ? 'Attendi…' : erase() ? 'Elimina dati' : 'Sostituisci dati' }}</button>
   </div>
 </app-dialog>

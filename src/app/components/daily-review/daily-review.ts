@@ -208,7 +208,7 @@ export class DailyReviewComponent implements OnInit {
     if (source === 'woodpecker') return 'Woodpecker';
     if (source === 'rush-mistake') return 'Errore Rush';
     if (source === 'repertoire') return 'Repertorio';
-    return 'Bookmark';
+    return 'Segnalibri';
   }
 
   progressPercent(): number {

@@ -1,13 +1,12 @@
 import { Injectable, inject } from '@angular/core';
+import { validatePgnInBackground } from '../utils/pgn-import-validator';
+import { validateBackup, BACKUP_KEYS, type BackupPreview } from './backup';
 import { TRAINING_STORES, LibraryStorageService, type TrainingStore } from './library-storage.service';
-import { NORMAL_PROGRESS_STORAGE_KEY } from './normal-puzzle-progress.service';
-import { PUZZLE_OPTIONS_STORAGE_KEY } from './library-puzzle-options.service';
 import {
   type FailedPuzzleSummary,
   validWoodpeckerCursor,
   type HardSetPuzzleSummary,
   type ImprovementPoint,
-  type PuzzleDroidBackupBundle,
   type TacticalTheme,
   type WoodpeckerAttemptLog,
   type WoodpeckerCycleDelta,
@@ -22,7 +21,6 @@ import {
   type WoodpeckerStatusCounts,
 } from '../models/woodpecker.models';
 
-const SETTINGS_STORAGE_KEY = 'puzzle-droid-settings-v1';
 const WOODPECKER_STORAGE_KEY = 'puzzle-droid-woodpecker-sessions-v1';
 const WOODPECKER_ANALYTICS_STORAGE_KEY = 'puzzle-droid-woodpecker-analytics-v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -208,75 +206,38 @@ export class WoodpeckerAnalyticsService {
   }
 
   async exportBackupBundle(): Promise<string> {
-    const bundle: PuzzleDroidBackupBundle = {
-      version: 2,
-      rushRecords: this.readJson('puzzle-droid-puzzle-rush-v1'),
-      trainingStores: Object.fromEntries(await Promise.all((['bookmarks', 'game-analyses', 'repertoire-progress'] as const)
-        .map(async name => [name, await this.libraryStorage.records<object>(name)]))),
-      exportedAt: Date.now(),
-      settings: this.readJson(SETTINGS_STORAGE_KEY),
-      libraryItems: await this.libraryStorage.loadAll(),
-      normalPuzzleProgress: this.readJson(NORMAL_PROGRESS_STORAGE_KEY),
-      libraryPuzzleOptions: this.readJson(PUZZLE_OPTIONS_STORAGE_KEY),
-      woodpeckerSessions: this.readJson(WOODPECKER_STORAGE_KEY),
-      woodpeckerAnalytics: this.analyticsByPgnId,
-    };
-
-    return JSON.stringify(bundle, null, 2);
+    const local = Object.fromEntries(Object.entries(BACKUP_KEYS).map(([field,key]) =>
+      [field, JSON.parse(localStorage.getItem(key) ?? 'null')]));
+    const stores = await Promise.all((Object.keys(TRAINING_STORES) as TrainingStore[])
+      .map(async name => [name, await this.libraryStorage.records<object>(name)]));
+    return JSON.stringify({
+      ...local, version: 2, exportedAt: Date.now(), trainingStores: Object.fromEntries(stores),
+      libraryItems: await this.libraryStorage.loadAll(), woodpeckerAnalytics: this.analyticsByPgnId,
+    });
   }
 
-  async importBackupBundle(rawText: string): Promise<{ ok: boolean; message: string }> {
-    let parsed: Partial<PuzzleDroidBackupBundle>;
-    try {
-      parsed = JSON.parse(rawText) as Partial<PuzzleDroidBackupBundle>;
-    } catch {
-      return { ok: false, message: 'Impossibile importare il backup: JSON non valido.' };
+  async previewBackup(raw: string): Promise<BackupPreview> {
+    const preview = validateBackup(raw);
+    for (const item of preview.items) {
+      const validation = await validatePgnInBackground(item.pgn);
+      if (validation.skipped.length || !validation.lengths.length) throw Error('PGN non valido nel backup.');
     }
+    preview.currentCount = (await this.libraryStorage.loadAll()).length;
+    return preview;
+  }
 
-    try {
-      if (!parsed || typeof parsed !== 'object') {
-        return { ok: false, message: 'Formato backup non valido.' };
-      }
+  async restore(preview: BackupPreview): Promise<void> {
+    await this.libraryStorage.replaceAll(preview.items, preview.training, preview.local);
+    this.analyticsByPgnId = this.loadAnalytics();
+  }
 
-      if (parsed.version !== 1 && parsed.version !== 2) return { ok:false, message:'Versione backup non supportata.' };
-      const training: Partial<Record<TrainingStore, object[]>> = {};
-      if (parsed.version === 2) {
-        for (const name of Object.keys(TRAINING_STORES) as TrainingStore[]) {
-          const values = parsed.trainingStores?.[name];
-          if (values === undefined) continue;
-          if (!Array.isArray(values) || !values.every(row => row && typeof row === 'object' &&
-            typeof Reflect.get(row,TRAINING_STORES[name]) === 'string')) throw Error('Archivio non valido.');
-          training[name] = values;
-        }
-      }
-      if ('libraryItems' in parsed || Object.keys(training).length) {
-        const items = parsed.libraryItems ?? await this.libraryStorage.loadAll();
-        if (!Array.isArray(items) || !items.every(entry => entry && typeof entry.id === 'string' && typeof entry.pgn === 'string')) {
-          throw Error('Libreria non valida.');
-        }
-        await this.libraryStorage.replaceAll(items,training);
-        if (training.bookmarks) localStorage.removeItem('puzzle-droid-position-bookmarks-v1');
-      }
-      if ('settings' in parsed) this.writeJson(SETTINGS_STORAGE_KEY, parsed.settings ?? null);
-      if ('rushRecords' in parsed) this.writeJson('puzzle-droid-puzzle-rush-v1', parsed.rushRecords);
-      if ('woodpeckerSessions' in parsed) {
-        this.writeJson(WOODPECKER_STORAGE_KEY, parsed.woodpeckerSessions ?? {});
-      }
-      if ('normalPuzzleProgress' in parsed) {
-        this.writeJson(NORMAL_PROGRESS_STORAGE_KEY, parsed.normalPuzzleProgress ?? {});
-      }
-      if ('libraryPuzzleOptions' in parsed) {
-        this.writeJson(PUZZLE_OPTIONS_STORAGE_KEY, parsed.libraryPuzzleOptions ?? {});
-      }
-      if ('woodpeckerAnalytics' in parsed && parsed.woodpeckerAnalytics && typeof parsed.woodpeckerAnalytics === 'object') {
-        this.analyticsByPgnId = parsed.woodpeckerAnalytics as Record<string, WoodpeckerPgnAnalytics>;
-        this.persistAnalytics();
-      }
-
-      return { ok: true, message: 'Backup importato. Ricarica la pagina per applicare tutti i dati.' };
-    } catch {
-      return { ok: false, message: 'Impossibile importare il backup: spazio di archiviazione insufficiente o dati non validi.' };
+  async eraseDeviceData(): Promise<void> {
+    const local = new Map<string, null>();
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('puzzle-droid-')) local.set(key,null);
     }
+    await this.libraryStorage.replaceAll([], { bookmarks: [], 'game-analyses': [], 'repertoire-progress': [] }, local);
+    this.analyticsByPgnId = {};
   }
 
   private ensureEntry(pgnId: string, pgnName: string): WoodpeckerPgnAnalytics {

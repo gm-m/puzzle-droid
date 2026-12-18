@@ -16,7 +16,7 @@
       </div>
       <div class="cycle-badges">
         <span>Ciclo {{ vm.currentCycle }}</span>
-        <span>Target {{ vm.targetDays }} giorni</span>
+        <span>Obiettivo {{ vm.targetDays }} giorni</span>
         <span class="risk-pill" [ngClass]="riskClass(vm.deadlineRisk)">Rischio {{ vm.deadlineRisk }}</span>
       </div>
     </header>
@@ -49,9 +49,9 @@
           </div>
         </div>
         <dl class="cycle-metrics">
-          <div><dt>Accuracy</dt><dd>{{ vm.accuracyPercent }}%</dd></div>
+          <div><dt>Precisione</dt><dd>{{ vm.accuracyPercent }}%</dd></div>
           <div><dt>Tempo medio</dt><dd>{{ vm.averageSolveTimeSeconds }}s</dd></div>
-          <div><dt>Streak</dt><dd>{{ vm.currentStreak }}</dd></div>
+          <div><dt>Serie</dt><dd>{{ vm.currentStreak }}</dd></div>
         </dl>
       </section>
       @if (themes().length) {
@@ -157,7 +157,7 @@
             }
           </div>
         } @else {
-          <p class="empty-message">Coda di ripasso vuota: nessun puzzle in review SRS al momento.</p>
+          <p class="empty-message">Coda di ripasso vuota: nessun puzzle in ripasso al momento.</p>
         }
       </section>
       @if (vm.failedPuzzles.length > 0) {
@@ -297,14 +297,16 @@
 } @else {
   <div class="dash-title">
     <p class="ui-kicker">WOODPECKER</p>
-    <h1 class="ui-display">Dashboard</h1>
+    <h1 class="ui-display">Statistiche</h1>
   </div>
   <section class="empty-box">
     <span class="empty-glyph" aria-hidden="true">♞</span>
     <app-empty-state
-      title="Nessun dato Woodpecker"
-      description="Apri un PGN in modalità puzzle con Woodpecker e risolvi qualche esercizio per generare le statistiche."
-    ></app-empty-state>
+      title="Ripeti, riconosci, migliora"
+      description="Risolvi la stessa raccolta in cicli sempre più brevi. Confronta tempi ed errori alla fine di ogni ciclo.">
+      <p>Matto in una · 60 esercizi<br>Inizia con 3 al giorno per 28 giorni.</p>
+      <a routerLink="/analysis" [queryParams]="{ resumeWoodpecker: 1, pgnId: 'famous-tactics-matto-in-una.pgn', puzzleIndex: 0 }" class="ui-btn accent">Inizia il primo ciclo</a>
+    </app-empty-state>
     @if (availablePgns().length > 0) {
       <div class="pgn-links">
         @for (pgn of availablePgns(); track trackByPgn($index, pgn)) {

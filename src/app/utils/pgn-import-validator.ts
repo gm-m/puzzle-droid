@@ -1,40 +1,20 @@
-import { pgnParser } from './pgn-parser';
+import { validateGames, type ValidatedPgn } from './pgn-validation';
 
-let nextRequestId = 1;
-
-function validateSync(pgn: string): boolean {
-  const games = pgnParser.parsePgnGames(pgn, 'sync-validate');
-  return games.some((game) => game.positions.length > 1 || Boolean(game.headers?.['FEN']));
-}
-
-export function validatePgnInBackground(pgn: string): Promise<boolean> {
-  if (typeof Worker === 'undefined') {
-    return Promise.resolve(validateSync(pgn));
+export async function validatePgnInBackground(pgn: string): Promise<ValidatedPgn> {
+  if (typeof Worker === 'undefined') return validateGames(pgn);
+  let worker: Worker;
+  try {
+    worker = new Worker(new URL('./pgn-import.worker', import.meta.url), { type: 'module' });
+  } catch {
+    return validateGames(pgn);
   }
-
-  return new Promise<boolean>((resolve) => {
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL('./pgn-import.worker', import.meta.url), { type: 'module' });
-    } catch {
-      resolve(validateSync(pgn));
-      return;
-    }
-
-    const id = nextRequestId++;
-    const finish = (valid: boolean) => {
-      worker.terminate();
-      resolve(valid);
-    };
-
-    worker.onmessage = (event: MessageEvent<{ id: number; valid: boolean }>) => {
-      if (event.data?.id === id) {
-        finish(Boolean(event.data.valid));
-      }
-    };
-    worker.onerror = () => {
-      finish(validateSync(pgn));
-    };
-    worker.postMessage({ id, pgn });
-  });
+  try {
+    return await new Promise<ValidatedPgn>((resolve, reject) => {
+      worker.onmessage = event => resolve(event.data);
+      worker.onerror = () => reject(Error('Verifica del file non riuscita.'));
+      worker.postMessage({ pgn });
+    });
+  } finally {
+    worker.terminate();
+  }
 }

@@ -28,10 +28,10 @@
             }
           </p>
         </div>
-        <div class="puzzle-clock" role="timer" aria-label="Tempo trascorso">
+        <button type="button" class="puzzle-clock" [attr.aria-label]="'Pausa · ' + puzzleClockLabel()" (click)="pausePractice()" [disabled]="isPuzzleAutoPlaying() || isPuzzleSurrendered()">
           <app-icon name="stopwatch"></app-icon>
-          <span>{{ puzzleClockLabel() }}</span>
-        </div>
+          <span>{{ puzzleClockLabel() }} Ⅱ</span>
+        </button>
       </div>
       @if (showWoodpeckerInfo()) {
         @let progress = woodpeckerProgressPercent();
@@ -102,11 +102,11 @@
     </header>
   }
 
-  <div class="content-area" [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
+  <div class="content-area" [style.visibility]="paused() ? 'hidden' : null" [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
     [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null"
     (touchstart)="onContentTouchStart($event)" (touchend)="onContentTouchEnd($event)" (touchcancel)="onContentTouchCancel()">
     @if (activeView() === 'analysis' && guessGame(); as game) {
-      <app-guess-the-move [game]="game" (closed)="endGuess($event)"/>
+      @defer (when game) { <app-guess-the-move [game]="game" (closed)="endGuess($event)"/> }
     } @else if (activeView() === 'analysis') {
       <section class="poc-shell">
         <app-analysis-panel
@@ -135,7 +135,7 @@
           [variationsByPly]="variationsByPly()"
           [hideEngine]="isEngineHidden()"
           [pgnFeedback]="pgnFeedback()"
-          [puzzleMessage]="puzzleMessage()" [mistake]="mistake()" [puzzleCompleted]="isPuzzleMode() && moveCursor() > 0 && moveCursor() === moveHistory().length" (refutationVisibility)="pauseForRefutation($event)" (playPosition)="sparring.start(currentFen())" (gameReview)="openGameReview()"
+          [puzzleMessage]="puzzleMessage()" [mistake]="mistake()" [puzzleCompleted]="isPuzzleMode() && moveCursor() > 0 && moveCursor() === moveHistory().length" (refutationVisibility)="pauseForRefutation($event)" (analyzePuzzle)="analyzePuzzle()" (playPosition)="sparring.start(currentFen())" (gameReview)="openGameReview()"
           [showSurrender]="showSurrenderButton()"
           [showPuzzleSkipMove]="showPuzzleAssistanceButtons()"
           [showPuzzleHint]="showPuzzleAssistanceButtons()"
@@ -194,9 +194,6 @@
           (puzzlePlayerColorChanged)="onPuzzlePlayerColorChanged($event)"
         ></app-analysis-panel>
         <section class="board-section" [class.reserve-eval-space]="isPuzzleMode() && showEvalBar() && isEngineHidden()">
-          @if (!arePuzzlePiecesHidden()) {
-            <app-material-bar [fen]="currentFen()" [color]="boardOrientation() === 'white' ? 'black' : 'white'" />
-          }
           <div class="board-stage">
             <app-eval-bar [score]="primaryScore()" [hidden]="!showEvalBar() || isEngineHidden()"></app-eval-bar>
             <app-chess-board
@@ -219,15 +216,13 @@
               (moved)="onBoardMove($event)"
             ></app-chess-board>
           </div>
-          @if (!arePuzzlePiecesHidden()) {
-            <app-material-bar [fen]="currentFen()" [color]="boardOrientation()" />
-          }
         </section>
       </section>
     }
 
     @if (activeView() === 'library') {
       <app-library-panel
+        [(activeTab)]="libraryTab"
         [dueCount]="daily.dueItems().length" (dailyRequested)="startDailyReview()" (rushRequested)="openRush()" (boardEditorRequested)="openBoardEditor()" (bookmarkReview)="daily.markBookmark($event)"
         [items]="libraryItems()"
         [famousTacticsItems]="famousTacticsItems()"
@@ -262,7 +257,7 @@
     }
 
     @if (activeView() === 'settings') {
-      <app-settings-panel></app-settings-panel>
+      @defer (when activeView() === 'settings') { <app-settings-panel></app-settings-panel> }
     }
   </div>
 
@@ -345,3 +340,22 @@
       <app-toast [message]="toastMessage()" [tone]="toastTone()" (closed)="clearToast()"></app-toast>
     }
   </main>
+
+<app-dialog title="Allenamento in pausa" [open]="paused()" (closed)="resumePractice()">
+  <p>{{ sessionSolved() }} risolti · {{ sessionErrors() }} errori · {{ puzzleClockLabel() }} sul puzzle</p>
+  <div class="practice-actions">
+    <button class="ui-btn ink" (click)="resumePractice()">Riprendi</button>
+    <button class="ui-btn subtle" (click)="closePuzzleSession()">Esci e salva</button>
+  </div>
+</app-dialog>
+<app-dialog [open]="!!recap()" [title]="recap()" (closed)="recap.set('')">
+  <p>In questa sessione · {{ sessionSolved() }} risolti, {{ sessionErrors() }} errori</p>
+  @if (woodpeckerSession()) { <p>{{ puzzleMessage() }}</p> }
+  <div class="practice-actions">
+    @if (mistakes().length) {
+      <button class="ui-btn accent" (click)="retryMistake()">Riprova gli errori ({{ mistakes().length }})</button>
+    }
+    <button class="ui-btn ink" (click)="analyzePuzzle()">Analizza con Stockfish</button>
+    <button class="ui-btn subtle" (click)="closePuzzleSession()">Fine</button>
+  </div>
+</app-dialog>

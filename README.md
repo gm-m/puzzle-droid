@@ -47,3 +47,7 @@ To enable the hosted site on GitHub:
 5. Save the configuration.
 
 The workflow in `.github/workflows/deploy-gh-pages.yml` publishes the production build to `gh-pages` on each push to `main` or `master` and generates a `404.html` fallback so client-side routes work on GitHub Pages.
+
+## License
+
+The original Puzzle Droid code is licensed under the GNU GPL version 3 or, at your option, any later version (SPDX-License-Identifier: GPL-3.0-or-later). It comes without warranty. See [LICENSE](LICENSE). Third-party works retain their respective licenses. See [notices](public/licenses.html).

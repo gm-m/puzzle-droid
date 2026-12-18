@@ -34,7 +34,7 @@
           <section class="pv-list">
             <div class="pv-list-header">
               <div class="header-left">
-                <h2>Varianti engine</h2>
+                <h2>Varianti del motore</h2>
                 <span class="engine-state" [class.analyzing]="isAnalyzing" aria-live="polite" aria-atomic="true">
                   @if (isAnalyzing) {
                     <span class="engine-spinner" aria-hidden="true"></span>
@@ -57,7 +57,7 @@
               <button
                 type="button"
                 class="engine-cog"
-                aria-label="Apri impostazioni engine"
+                aria-label="Apri impostazioni del motore"
                 aria-haspopup="dialog"
                 (click)="toggleEngineSettings()"
                 >
@@ -96,7 +96,7 @@
           <app-bottom-sheet
             class="engine-sheet"
             [open]="isEngineSettingsOpen"
-            title="Impostazioni engine"
+            title="Impostazioni del motore"
             [showCloseButton]="true"
             (closed)="closeEngineSettings()"
           >
@@ -177,49 +177,58 @@
             <div class="puzzle-status-toolbar">
               <!-- <p class="section-tag">Modalità Puzzle</p> -->
               <p class="puzzle-status-message" role="status" aria-live="polite" [title]="puzzleMessage || ''">{{ puzzleMessage || 'Trova la continuazione corretta del PGN.' }}</p>
-              <div class="puzzle-status-actions">
-                <button
-                  type="button"
-                  class="puzzle-assist compact-action icon-action"
-                  aria-label="Salta mossa"
-                  title="Salta mossa"
-                  [disabled]="!showPuzzleSkipMove"
-                  (click)="skipPuzzleMove.emit()"
-                  >
-                  <app-icon name="skip-move"></app-icon>
-                </button>
-                <button
-                  type="button"
-                  class="puzzle-assist compact-action icon-action"
-                  aria-label="Mostra suggerimento"
-                  title="Suggerimento"
-                  [disabled]="!showPuzzleHint"
-                  (click)="hintPuzzleMove.emit()"
-                  >
-                  <app-icon name="hint"></app-icon>
-                </button>
-                @if (showBlindfoldControl) {
+              <div class="puzzle-status-actions" [class.with-batch]="showBatchDrillInfo">
+                @if (puzzleCompleted) {
+                  <button type="button" class="puzzle-followup-chip" aria-label="Analizza con Stockfish" (click)="analyzePuzzle.emit()">
+                    Analizza <span>con Stockfish</span>
+                  </button>
+                  <button type="button" class="puzzle-followup-chip" aria-label="Gioca contro Stockfish" (click)="playPosition.emit()">
+                    Gioca <span>contro Stockfish</span>
+                  </button>
+                } @else {
                   <button
                     type="button"
-                    class="blindfold-reveal compact-action icon-action"
-                    aria-label="Mostra i pezzi e marca il tentativo come assistito"
-                    [disabled]="!canRevealBlindfold"
-                    title="Mostra pezzi (tentativo assistito)"
-                    (click)="revealBlindfoldPieces.emit()"
+                    class="puzzle-assist compact-action icon-action"
+                    aria-label="Salta mossa"
+                    title="Salta mossa"
+                    [disabled]="!showPuzzleSkipMove"
+                    (click)="skipPuzzleMove.emit()"
                     >
-                    <app-icon name="eye"></app-icon>
+                    <app-icon name="skip-move"></app-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="puzzle-assist compact-action icon-action"
+                    aria-label="Mostra suggerimento"
+                    title="Suggerimento"
+                    [disabled]="!showPuzzleHint"
+                    (click)="hintPuzzleMove.emit()"
+                    >
+                    <app-icon name="hint"></app-icon>
+                  </button>
+                  @if (showBlindfoldControl) {
+                    <button
+                      type="button"
+                      class="blindfold-reveal compact-action icon-action"
+                      aria-label="Mostra i pezzi e marca il tentativo come assistito"
+                      [disabled]="!canRevealBlindfold"
+                      title="Mostra pezzi (tentativo assistito)"
+                      (click)="revealBlindfoldPieces.emit()"
+                      >
+                      <app-icon name="eye"></app-icon>
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="surrender compact-action icon-action"
+                    aria-label="Arrenditi"
+                    title="Arrenditi"
+                    [disabled]="!showSurrender"
+                    (click)="surrenderPuzzle.emit()"
+                    >
+                    <app-icon name="surrender"></app-icon>
                   </button>
                 }
-                <button
-                  type="button"
-                  class="surrender compact-action icon-action"
-                  aria-label="Arrenditi"
-                  title="Arrenditi"
-                  [disabled]="!showSurrender"
-                  (click)="surrenderPuzzle.emit()"
-                  >
-                  <app-icon name="surrender"></app-icon>
-                </button>
                 @if (showBatchDrillInfo) {
                   <button
                     type="button"
@@ -243,19 +252,6 @@
                 }
               </div>
             </div>
-            @if ((mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) || puzzleCompleted) {
-              <div class="puzzle-followup-actions">
-                @if (mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) {
-                  <app-refutation-strip [mistake]="mistake" (visibility)="refutationVisibility.emit($event)" />
-                }
-                @if (puzzleCompleted) {
-                  <button type="button" class="puzzle-followup-chip" (click)="playPosition.emit()">
-                    <app-icon name="bolt"></app-icon>
-                    Converti vs Stockfish
-                  </button>
-                }
-              </div>
-            }
             @if (showBatchDrillInfo) {
               <div class="batch-drill-status">
                 <span class="batch-drill-badge">{{ batchDrillProgressLabel }}</span>
@@ -282,7 +278,7 @@
     </div>
   </app-dialog>
 
-  <app-dialog [open]="isBookmarkModalOpen" title="Salva bookmark posizione" (closed)="closeBookmarkModal()">
+  <app-dialog [open]="isBookmarkModalOpen" title="Salva posizione nei segnalibri" (closed)="closeBookmarkModal()">
     @if (isBookmarkModalOpen) {
       <form class="bookmark-form" (submit)="onSaveBookmark($event, bookmarkTitleInput, bookmarkNoteInput)">
         <label>
@@ -303,6 +299,9 @@
 
   @if (showMoveArea) {
     <section class="analysis-moves-region">
+      @if (hideEngine && mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) {
+        <app-refutation-strip [mistake]="mistake" (visibility)="refutationVisibility.emit($event)" />
+      }
       @if (showMoveList && moves.length > 0) {
         <section class="move-list">
           <div class="move-list-head">
@@ -401,7 +400,7 @@
             <button
               type="button"
               class="position-action-button"
-              aria-label="Salva la posizione nei bookmark"
+              aria-label="Salva la posizione nei segnalibri"
               (click)="openBookmarkModal()"
               >
               <app-icon name="bookmark"></app-icon>

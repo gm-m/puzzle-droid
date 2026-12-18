@@ -281,8 +281,8 @@ summary {
 }
 
 .ui-icon-btn {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -623,4 +623,17 @@ summary {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.ui-row .ui-row-sub {white-space:normal;overflow-wrap:anywhere;}
+html {scroll-padding-bottom:calc(95px + var(--safe-bottom,0px));}
+@media (orientation:landscape) and (max-height:600px) {
+  app-root:has(nav.tabbar) main#main-content {
+    margin-left:84px;
+    --tabbar-offset:0px;
+    --tabbar-space:0px;
+    --tabbar-rail-space:0px;
+  }
+  app-training-board:not(.board-host) {max-width:calc(100dvh - 80px - var(--safe-top) - var(--safe-bottom));margin-inline:auto;}
+  app-analysis-panel .analysis-panel .history-nav-shell {position:static;}
 }
