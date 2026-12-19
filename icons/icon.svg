@@ -1,7 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#e4412b"/>
-  <path
-    d="M170 396h172c10 0 18 8 18 18v18H152v-18c0-10 8-18 18-18zm16-24c8-48 44-76 58-106 8-16 2-32-12-34-18-3-36 16-54 24-12 5-24-4-22-17 4-28 24-56 46-74l-8-33c-2-9 8-16 16-11l28 16c24-8 54-6 78 10 38 25 58 76 52 138-3 34-10 64-16 87H186zm46-168a14 14 0 1 0 0-28 14 14 0 0 0 0 28z"
-    fill="#f1eee7"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" role="img">
+  <title>Puzzle Droid · Droid Knight</title>
+  <rect width="256" height="256" rx="0" fill="#0f172a"/>
+  <path fill="#334155" d="M139 42L167 46L194 68L204 90L218 130L218 145L193 184L172 187L174 76Z"/>
+  <path fill="#a3b8cd" d="M139 42L167 46L194 68L199 79L164 68Z"/>
+  <path fill="#a3b8cd" d="M180 80L204 90L214 118.57L192 104Z"/>
+  <path fill="#a3b8cd" d="M194 115L218 130L218 145L196 166Z"/>
+  <path fill="#f1f5f9" d="M72 191L84 167L138 117L146 77L178 110L190 142L183 191Z"/>
+  <path fill="#a3b8cd" d="M107 191L158 144L167 116L178 110L190 142L183 191Z"/>
+  <path fill="none" stroke="#0f172a" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" d="M134 194L159 169V150"/>
+  <circle cx="159" cy="149" r="12" fill="#0f172a"/>
+  <circle cx="159" cy="149" r="6.5" fill="#2dd4bf"/>
+  <path fill="#0f172a" d="M89 54L93 27Q94 23 98 26L114 42L127 34L149 56L173 76L186 113L147 135L121 128L100 131L72 156H51L31 135V119L76 72L79 59Z"/>
+  <path fill="#f1f5f9" d="M90 55L91 32Q92 28 96 31L111 45L132 37Q136 36 135 40L132 56L163 79L176 110L146 126L120 119L96 124L68 149H53L38 133V121L75.5 81.66L78 62Z"/>
+  <path fill="#a3b8cd" d="M53 149L89 110L120 96L107 113L120 119L96 124L68 149Z"/>
+  <path fill="#a3b8cd" d="M132 56L163 79L176 110L146 126L120 119L143 97L148 81Z"/>
+  <path fill="#0f172a" d="M70 83.3L135 64L117 93L80 102L60 92Z"/>
+  <path fill="#2dd4bf" d="M80 86L120 74L110 86L78 94Z"/>
+  <path fill="#76ffea" d="M80 86L120 74L94 86Z"/>
+  <path fill="none" stroke="#0f172a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" d="M50 126L56 120"/>
+  <path fill="#f1f5f9" d="M65 199H192L202 209V217H55V209Z"/>
 </svg>

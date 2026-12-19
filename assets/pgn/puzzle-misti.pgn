@@ -1,0 +1,10 @@
+[Variant "From Position"]
+[FEN "2k2r2/2p5/1pq5/p1p1n3/P1P2n1B/1R4Pp/2QR4/6K1 b - - 0 1"]
+
+1... Ne2+ 2. Rxe2 Rf1+ 3. Kxf1 Qh1+ 4. Kf2 Ng4#
+
+[Variant "From Position"]
+[FEN "4r1k1/pR3pp1/1n3P1p/q2p4/5N1P/P1rQpP2/8/2B2RK1 w - - 0 1"]
+
+1. Qg6 fxg6 2. Rxg7+ Kh8 3. Nxg6#
+

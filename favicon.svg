@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 256 256" role="img">
+  <title>Puzzle Droid · Droid Knight</title>
+  <rect width="256" height="256" rx="55" fill="#0f172a"/>
+  <path fill="#f1f5f9" d="M80 60L82 17L113 42Q227 44 208 218H51Q57 171 128 106L80 135L58 162L19 130Z"/>
+  <path fill="#0f172a" d="M58 84L151 54L118 108L64 119L48 99Z"/>
+  <path fill="#2dd4bf" d="M72 86L126 70L106 96L67 104Z"/>
+  <path fill="#0f172a" d="M149 219L188 143L169 220Z"/>
+</svg>
