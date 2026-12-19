@@ -6,14 +6,15 @@ export const STARTING_FEN = new Chess().fen();
 const PGN_HEADER_LINE = /^[ \t]*\[[ \t]*([A-Za-z0-9_+#=:-]+)[ \t]+"((?:\\[^\r\n]|[^"\\\r\n])*)"[ \t]*\][ \t]*$/;
 
 /** Bundled PGN collections shown in the library as "Tattiche famose" (served from public/assets/pgn). */
-export const FAMOUS_TACTICS_ASSETS = ['test.pgn', 'tattiche-vol-1.pgn', 'partite-integrali.pgn'];
+export const FAMOUS_TACTICS_ASSETS = ['puzzle-misti.pgn', 'finali-vol-1.pgn', 'tattiche-vol-1.pgn', 'partite-integrali.pgn'];
 
 export function famousTacticsItemId(assetName: string): string {
   return `famous-tactics-${assetName}`;
 }
 
 export function formatAssetPgnName(assetName: string): string {
-  if (assetName === 'test.pgn') return 'Test';
+  if (assetName === 'puzzle-misti.pgn') return 'Puzzle misti';
+  if (assetName === 'finali-vol-1.pgn') return 'Finali essenziali · Vol. 1';
   if (assetName === 'partite-integrali.pgn') return 'Partite originali · Studio';
   return assetName
     .replace(/\.pgn$/i, '')

@@ -11,6 +11,7 @@ import type { Key } from 'chessground/types';
     [legalDests]="destinations()" [puzzleHintSquare]="hintSquare()" [bestMoveArrow]="hint()" [lastMove]="lastMove()" [arrowColor]="arrowColor()"
     [pieceSet]="settings().pieceSet" [boardTheme]="settings().boardTheme" [is3d]="settings().is3d"
     [showCoordinates]="settings().showCoordinates" [highlightLastMove]="settings().highlightLastMove"
+    [drawableEnabled]="settings().manualDrawing"
     (moved)="moved.emit($event); board.syncBoard()"/>`
 })
 export class TrainingBoardComponent {

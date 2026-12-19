@@ -382,7 +382,7 @@ export class LibraryPanelComponent {
   activeDays() { return this.activity.week().filter(([,n]) => n > 0).length; }
 
   starter() {
-    return this.famousTacticsItems.find(item => item.id.endsWith('test.pgn') && item.games.length);
+    return this.famousTacticsItems.find(item => item.id.endsWith('finali-vol-1.pgn') && item.games.length);
   }
 
   startIntro(sample: PgnLibraryItem) {

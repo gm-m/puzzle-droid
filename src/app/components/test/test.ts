@@ -7,7 +7,7 @@ import type { Move as ChessMove } from 'chess.js';
 import type { Key } from 'chessground/types';
 import { Subscription } from 'rxjs';
 import { AnalysisPanelComponent, type AnalysisLine, type LineMoveSelection, type PositionBookmark } from '../analysis-panel/analysis-panel';
-import { ChessBoardComponent, type BoardMove } from '../chess-board/chess-board';
+import { ChessBoardComponent, type BoardArrow, type BoardMove } from '../chess-board/chess-board';
 import { EvalBarComponent } from '../eval-bar/eval-bar';
 import {
   LibraryPanelComponent,
@@ -164,6 +164,28 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly boardOrientation = signal<'white' | 'black'>('white');
   readonly showBestMoveArrow = signal(false);
   readonly bestMoveArrow = signal<{ from: Key; to: Key } | null>(null);
+  readonly multiPvArrows = computed<BoardArrow[]>(() => {
+    if (!this.settings().multiPvArrows || this.isEngineHidden() || this.arePuzzlePiecesHidden()) {
+      return [];
+    }
+    const seen = new Set<string>();
+    const arrows: BoardArrow[] = [];
+    const palette: Array<{ brush: NonNullable<BoardArrow['brush']>; lineWidth: number }> = [
+      { brush: 'green', lineWidth: 11 },
+      { brush: 'blue', lineWidth: 8 },
+      { brush: 'yellow', lineWidth: 6 },
+    ];
+    for (const [index, line] of this.lines().entries()) {
+      const parsed = this.parseUciMove(line.pv[0] ?? '');
+      if (!parsed) continue;
+      const key = `${parsed.from}-${parsed.to}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const style = palette[index] ?? { brush: 'yellow' as const, lineWidth: 5 };
+      arrows.push({ from: parsed.from, to: parsed.to, ...style });
+    }
+    return arrows;
+  });
   readonly puzzleHintSquare = signal<Key | null>(null);
 
   readonly isPuzzleMode = signal(false);
@@ -1539,6 +1561,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   onBestMoveArrowToggled(enabled: boolean): void {
     this.showBestMoveArrow.set(enabled);
+    this.settingsService.updateSettings({ multiPvArrows: enabled });
     this.refreshBestMoveArrow();
   }
 
@@ -3386,7 +3409,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private refreshBestMoveArrow(): void {
-    if (!this.showBestMoveArrow() || this.isEngineHidden()) {
+    if (!this.settings().multiPvArrows || this.isEngineHidden()) {
       this.bestMoveArrow.set(null);
       return;
     }

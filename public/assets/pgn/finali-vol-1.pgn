@@ -1,0 +1,129 @@
+[Event "Finali essenziali · Vol. 1"]
+[White "Matto con Torre e Re"]
+[Black "Matto in 1"]
+[Variant "From Position"]
+[FEN "3k4/8/3K4/8/8/8/8/R7 w - - 0 1"]
+[Result "1-0"]
+[Themes "Finale, Matto"]
+
+1. Ra8# {Con i due Re in opposizione sul bordo, la Torre chiude l'ottava traversa e dà scacco matto.} 1-0
+
+[Event "Finali essenziali · Vol. 1"]
+[White "Matto della scala (Due Torri)"]
+[Black "Matto in 1"]
+[Variant "From Position"]
+[FEN "3k4/R7/8/8/8/8/1R6/4K3 w - - 0 1"]
+[Result "1-0"]
+[Themes "Finale, Matto"]
+
+1. Rb8# {La Torre in a7 taglia la settima traversa; la seconda Torre completa la scala sull'ottava.} 1-0
+
+[Event "Finali essenziali · Vol. 1"]
+[White "Donna e Re: evita lo stallo"]
+[Black "Matto in 1"]
+[Variant "From Position"]
+[FEN "k7/8/2K5/8/8/8/1Q6/8 w - - 0 1"]
+[Result "1-0"]
+[Themes "Finale, Matto"]
+
+1. Qb7# {Attenzione a non giocare Qb6 (stallo). Qb7# è protetta dal Re ed è scacco matto immediato.} 1-0
+
+[Event "Finali essenziali · Vol. 1"]
+[White "Torre e Re sull'angolo"]
+[Black "Matto in 1"]
+[Variant "From Position"]
+[FEN "k7/8/1K6/8/8/8/8/7R w - - 0 1"]
+[Result "1-0"]
+[Themes "Finale, Matto"]
+
+1. Rh8# {Con il Re nero bloccato nell'angolo e coperto dal Re bianco, la Torre chiude la partita lungo l'ottava traversa.} 1-0
+
+[Event "Finali essenziali · Vol. 1"]
+[White "L'opposizione diretta"]
+[Black "Vittoria"]
+[Variant "From Position"]
+[FEN "8/4k3/8/8/3KP3/8/8/8 w - - 0 1"]
+[Result "1-0"]
+[Themes "Finale, Pedoni, Opposizione"]
+
+1. Ke5 {Unica mossa vincente: prende l'opposizione diretta. 1. Kd5? e 1. e5? permettono al Nero di pareggiare.} 1... Kd7 2. Kf6 Ke8 3. Ke6 {Il Re bianco raggiunge la sesta traversa davanti al pedone: vittoria tecnica assicurata.} 1-0
+
+[Event "Finali essenziali · Vol. 1"]
+[White "La regola del quadrato"]
+[Black "Vittoria"]
+[Variant "From Position"]
+[FEN "8/4k3/8/P7/8/8/8/4K3 w - - 0 1"]
+[Result "1-0"]
+[Themes "Finale, Pedoni"]
+
+1. a6 {Spingendo il pedone il quadrato si restringe (a6-c6-c8-a8) e il Re nero resta fuori in tempo.} 1... Kd7 2. a7 Kc7 3. a8=Q {Il pedone promuove senza essere raggiunto.} 1-0
+
+[Event "Finali essenziali · Vol. 1"]
+[White "La sfondata pedonale (3 vs 3)"]
+[Black "Vittoria"]
+[Variant "From Position"]
+[FEN "8/5ppp/8/5PPP/8/8/1k6/6K1 w - - 0 1"]
+[Result "1-0"]
+[Themes "Finale, Pedoni, Sfondata"]
+
+1. g6 {Il sacrificio centrale apre la strada a uno dei due pedoni laterali.} 1... fxg6 2. h6 {Secondo sacrificio! (Se 1... hxg6 2. f6! ottiene lo stesso effetto.)} 2... gxh6 3. f6 {Il pedone f è inarrestabile: il Re nero è troppo lontano.} 1-0
+
+[Event "Finali essenziali · Vol. 1"]
+[White "Difesa di stallo (Re contro pedone)"]
+[Black "Patta"]
+[Variant "From Position"]
+[FEN "8/8/8/8/4k3/4p3/8/4K3 w - - 0 1"]
+[Result "1/2-1/2"]
+[Themes "Finale, Pedoni, Stallo"]
+
+1. Ke2 {1. Kf1? perderebbe dopo 1... Kf3. Con 1. Ke2 il Bianco controlla le case critiche davanti al pedone.} 1... Kd4 2. Ke1 Kd3 3. Kd1 e2+ 4. Ke1 {Ora 4... Ke3 è stallo: patta teorica.} 1/2-1/2
+
+[Event "Finali essenziali · Vol. 1"]
+[White "Donna vs pedone di Alfiere (stallo)"]
+[Black "Patta"]
+[Variant "From Position"]
+[FEN "8/8/5K2/8/1Q6/8/1kp5/8 b - - 0 1"]
+[Result "1/2-1/2"]
+[Themes "Finale, Stallo"]
+
+1... Ka1 {Con il pedone di Alfiere (c o f) sulla settima e il Re avversario lontano, il rifugio nell'angolo forza la patta.} 2. Qc3+ Kb1 3. Qb3+ Ka1 {Se ora il Bianco cattura in c2 è stallo.} 1/2-1/2
+
+[Event "Finali essenziali · Vol. 1"]
+[White "Posizione di Philidor"]
+[Black "Patta"]
+[Variant "From Position"]
+[FEN "4k3/8/8/4P3/4K3/8/r5R1/8 b - - 0 1"]
+[Result "1/2-1/2"]
+[Themes "Finale, Torri"]
+
+1... Ra6 {Difesa di Philidor: la Torre resta sulla sesta traversa impedendo al Re bianco di avanzare davanti al pedone.} 2. Kf5 Rb6 3. e6 {Solo quando il pedone avanza in sesta si scende in prima traversa.} 3... Rb1 {Dall'ultima traversa la Torre darà scacchi continui alle spalle del Re bianco.} 1/2-1/2
+
+[Event "Finali essenziali · Vol. 1"]
+[White "Posizione di Lucena"]
+[Black "Vittoria"]
+[Variant "From Position"]
+[FEN "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1"]
+[Result "1-0"]
+[Themes "Finale, Torri"]
+
+1. Rd1+ {Allontana il Re nero di una colonna prima di costruire il ponte.} 1... Ke7 2. Rd4 {La Torre si prepara a raggiungere la quarta traversa per fare scudo agli scacchi.} 2... Rb2 3. Kc7 Rc2+ 4. Kb6 Rb2+ 5. Kc6 Rc2+ 6. Kb5 Rb2+ 7. Rb4 {Il ponte è completo: il pedone b7 promuove.} 1-0
+
+[Event "Finali essenziali · Vol. 1"]
+[White "Posizione di Saavedra (1895)"]
+[Black "Vittoria"]
+[Variant "From Position"]
+[FEN "8/8/1KP5/3r4/8/8/8/k7 w - - 0 1"]
+[Result "1-0"]
+[Themes "Finale, Sottopromozione"]
+
+1. c7 Rd6+ 2. Kb5 Rd5+ 3. Kb4 Rd4+ 4. Kb3 Rd3+ 5. Kc2 {Attacca la Torre evitando gli scacchi infiniti.} 5... Rd4 6. c8=R {Promuovere a Donna permetterebbe 6... Rc4+! 7. Qxc4 stallo. Scegliendo la Torre il Bianco vince.} 6... Ra4 7. Kb3 {Doppia minaccia: Kxa4 e Rc1#.} 1-0
+
+[Event "Finali essenziali · Vol. 1"]
+[White "Studio di Réti (1921)"]
+[Black "Patta"]
+[Variant "From Position"]
+[FEN "7K/8/k1P5/7p/8/8/8/8 w - - 0 1"]
+[Result "1/2-1/2"]
+[Themes "Finale, Pedoni"]
+
+1. Kg7 {Mossa diagonale paradossale: il Re si avvicina sia al pedone h5 sia al proprio pedone c6.} 1... h4 2. Kf6 Kb6 3. Ke5 Kxc6 4. Kf4 {Il Re bianco entra nel quadrato del pedone h e salva la patta.} 1/2-1/2

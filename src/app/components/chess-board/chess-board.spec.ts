@@ -75,4 +75,50 @@ describe('ChessBoardComponent', () => {
 
     expect(moves).toEqual([{ from: 'e7', to: 'e8', promotion: 'q' }]);
   });
+
+  it('should render multi-PV arrows with PV1 on top and fall back to bestMoveArrow when empty', () => {
+    const api = (component as unknown as {
+      boardApi: { state: { drawable: { autoShapes: Array<{ orig: Key; dest?: Key; brush?: string }> } } };
+    }).boardApi;
+
+    fixture.componentRef.setInput('bestMoveArrow', { from: 'e1', to: 'd1' });
+    fixture.detectChanges();
+    expect(api.state.drawable.autoShapes).toEqual([{ orig: 'e1', dest: 'd1', brush: 'green' }]);
+
+    fixture.componentRef.setInput('multiPvArrows', [
+      { from: 'e7', to: 'e8', brush: 'green', lineWidth: 11 },
+      { from: 'e1', to: 'f2', brush: 'blue', lineWidth: 8 },
+    ]);
+    fixture.detectChanges();
+    expect(api.state.drawable.autoShapes.map((shape) => [shape.orig, shape.dest, shape.brush])).toEqual([
+      ['e1', 'f2', 'blue'],
+      ['e7', 'e8', 'green'],
+    ]);
+  });
+
+  it('should toggle manual drawing and clear drawn shapes when disabled or when FEN changes', () => {
+    const api = (component as unknown as {
+      boardApi: {
+        state: { drawable: { enabled: boolean; shapes: Array<{ orig: Key; dest?: Key; brush?: string }> } };
+        setShapes(shapes: Array<{ orig: Key; dest?: Key; brush?: string }>): void;
+      };
+    }).boardApi;
+
+    fixture.componentRef.setInput('drawableEnabled', true);
+    fixture.detectChanges();
+    expect(api.state.drawable.enabled).toBe(true);
+
+    api.setShapes([{ orig: 'e1', dest: 'e2', brush: 'red' }]);
+    expect(api.state.drawable.shapes.length).toBe(1);
+
+    fixture.componentRef.setInput('fen', '8/4P3/8/8/8/8/k7/3K4 w - - 0 1');
+    fixture.detectChanges();
+    expect(api.state.drawable.shapes).toEqual([]);
+
+    api.setShapes([{ orig: 'd1', dest: 'e2', brush: 'blue' }]);
+    fixture.componentRef.setInput('drawableEnabled', false);
+    fixture.detectChanges();
+    expect(api.state.drawable.enabled).toBe(false);
+    expect(api.state.drawable.shapes).toEqual([]);
+  });
 });

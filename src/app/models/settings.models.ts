@@ -11,6 +11,10 @@ export interface AppSettings {
   puzzleEngineCheck: boolean;
   /** Play synthesized board and training sound effects. */
   soundEnabled: boolean;
+  /** Show color-coded Multi-PV candidate arrows during engine analysis. */
+  multiPvArrows: boolean;
+  /** Allow manual arrow and circle drawing on the chessboard. */
+  manualDrawing: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -23,4 +27,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoQueen: false,
   puzzleEngineCheck: false,
   soundEnabled: true,
+  multiPvArrows: true,
+  manualDrawing: true,
 };

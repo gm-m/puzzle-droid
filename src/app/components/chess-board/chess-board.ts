@@ -25,6 +25,13 @@ export interface BoardMove {
   promotion?: PromotionPiece;
 }
 
+export interface BoardArrow {
+  from: Key;
+  to: Key;
+  brush?: 'green' | 'blue' | 'yellow' | 'red';
+  lineWidth?: number;
+}
+
 interface PendingPromotion {
   from: Key;
   to: Key;
@@ -51,6 +58,8 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
   @Input() orientation: 'white' | 'black' = 'white';
   @Input() arrowColor: 'green' | 'red' = 'green';
   @Input() bestMoveArrow: { from: Key; to: Key } | null = null;
+  @Input() multiPvArrows: BoardArrow[] = [];
+  @Input() drawableEnabled = false;
   @Input() puzzleHintSquare: Key | null = null;
   @Input() showCoordinates = true;
   @Input() boardTheme: 'brown' | 'green' | 'blue' | 'grey' = 'brown';
@@ -129,12 +138,18 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
       return;
     }
 
+    if (changes['fen'] || (changes['drawableEnabled'] && !this.drawableEnabled)) {
+      this.boardApi.setShapes([]);
+    }
+
     if (
       changes['fen'] ||
       changes['turnColor'] ||
       changes['legalDests'] ||
       changes['orientation'] ||
       changes['bestMoveArrow'] ||
+      changes['multiPvArrows'] ||
+      changes['drawableEnabled'] ||
       changes['puzzleHintSquare'] ||
       changes['showCoordinates'] ||
       changes['is3d'] ||
@@ -206,6 +221,9 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
         check: true,
       },
       drawable: {
+        enabled: this.drawableEnabled,
+        visible: true,
+        eraseOnClick: true,
         autoShapes: this.boardShapes(),
       },
       movable: {
@@ -220,11 +238,20 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
   }
 
   private boardShapes() {
+    const engineArrows = this.multiPvArrows.length
+      ? [...this.multiPvArrows].reverse().map((arrow) => ({
+          orig: arrow.from,
+          dest: arrow.to,
+          brush: arrow.brush ?? this.arrowColor,
+          modifiers: arrow.lineWidth ? { lineWidth: arrow.lineWidth } : undefined,
+        }))
+      : this.bestMoveArrow
+        ? [{ orig: this.bestMoveArrow.from, dest: this.bestMoveArrow.to, brush: this.arrowColor }]
+        : [];
+
     return [
       ...(this.puzzleHintSquare ? [{ orig: this.puzzleHintSquare, brush: 'yellow' as const }] : []),
-      ...(this.bestMoveArrow
-        ? [{ orig: this.bestMoveArrow.from, dest: this.bestMoveArrow.to, brush: this.arrowColor }]
-        : []),
+      ...engineArrows,
     ];
   }
 }

@@ -76,15 +76,15 @@ import { EvalGraphComponent } from './eval-graph';
               @let active = plies()[selected()];
               <section class="ui-card tp-board-card">
                 <app-eval-graph [plies]="plies()" [selected]="selected()" (select)="selected.set($event)" />
-                <app-material-bar [fen]="active.fenBefore" [color]="active.fenBefore.split(' ')[1] === 'w' ? 'black' : 'white'" />
+                <app-material-bar [fen]="active.fenBefore" [color]="orientation() === 'white' ? 'black' : 'white'" />
                 <div class="tp-board-wrap">
                   <app-training-board
                     [fen]="active.fenBefore"
-                    [orientation]="active.fenBefore.split(' ')[1] === 'w' ? 'white' : 'black'"
+                    [orientation]="orientation()"
                     [suggestion]="active.bestUci"
                   />
                 </div>
-                <app-material-bar [fen]="active.fenBefore" [color]="active.fenBefore.split(' ')[1] === 'w' ? 'white' : 'black'" />
+                <app-material-bar [fen]="active.fenBefore" [color]="orientation()" />
                 <div class="gr-compare">
                   <div class="gr-compare-moves">
                     <span>Giocata: {{ active.playedSan }}{{ badges[active.classification] }}</span>
@@ -103,6 +103,9 @@ import { EvalGraphComponent } from './eval-graph';
                     Precedente
                   </button>
                   <span class="tp-pill">{{ active.ply }} / {{ plies().length }}</span>
+                  <button type="button" class="ui-icon-btn" aria-label="Ruota scacchiera" title="Ruota scacchiera" (click)="flipBoard()">
+                    <app-icon name="rotate"></app-icon>
+                  </button>
                   <button type="button" class="ui-btn subtle" [disabled]="selected() >= plies().length - 1" (click)="step(1)">
                     Successiva
                     <app-icon name="next"></app-icon>
@@ -112,7 +115,7 @@ import { EvalGraphComponent } from './eval-graph';
             } @else {
               <section class="ui-card tp-board-card">
                 <div class="tp-board-wrap">
-                  <app-training-board [fen]="game.initialFen" />
+                  <app-training-board [fen]="game.initialFen" [orientation]="orientation()" />
                 </div>
                 <div class="tp-board-meta">
                   <span>{{ game.uciMoves.length }} semimosse pronte per l'analisi</span>
@@ -289,6 +292,7 @@ export class GameReviewComponent implements OnInit, OnDestroy {
   readonly plies = signal<AnalyzedPly[]>([]);
   readonly report = signal<GameAnalysisRecord | null>(null);
   readonly selected = signal(0);
+  readonly orientation = signal<'white' | 'black'>('white');
   readonly onlyErrors = signal(false);
   readonly badges = { best: '!', good: '', inaccuracy: '?!', mistake: '?', blunder: '??' };
   readonly visiblePlies = computed(() =>
@@ -315,6 +319,9 @@ export class GameReviewComponent implements OnInit, OnDestroy {
     const index = Number(this.params.get('gameIndex'));
     const game = item?.games[index] ?? (history.state?.reviewPgn ? pgnParser.parsePgnGames(history.state.reviewPgn, 'import')[index] : null);
     this.game.set(game ?? null);
+    if (game) {
+      this.orientation.set(game.initialFen.split(' ')[1] === 'b' ? 'black' : 'white');
+    }
     this.status.set(game ? '' : 'Partita non trovata.');
     if (game) {
       const cached = await this.analysis.cached(this.key);
@@ -348,6 +355,10 @@ export class GameReviewComponent implements OnInit, OnDestroy {
   step(delta: number): void {
     const next = Math.max(0, Math.min(this.plies().length - 1, this.selected() + delta));
     this.selected.set(next);
+  }
+
+  flipBoard(): void {
+    this.orientation.update((current) => (current === 'white' ? 'black' : 'white'));
   }
 
   @HostListener('window:keydown', ['$event'])

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { PgnParser } from './pgn-parser';
+import { FAMOUS_TACTICS_ASSETS, PgnParser, formatAssetPgnName } from './pgn-parser';
 
 describe('PgnParser', () => {
   afterEach(() => {
@@ -71,5 +71,10 @@ describe('PgnParser', () => {
     const [game] = parse('[Event "Uno"]\n[Motif "A \\"decoy\\" [fork]"]\n  [Difficulty "2"]  \n\n1. e4 *');
     expect(game.headers).toEqual({ Event: 'Uno', Motif: 'A "decoy" [fork]', Difficulty: '2' });
     expect(load).not.toHaveBeenCalled();
+    expect(FAMOUS_TACTICS_ASSETS).toContain('puzzle-misti.pgn');
+    expect(FAMOUS_TACTICS_ASSETS).toContain('finali-vol-1.pgn');
+    expect(FAMOUS_TACTICS_ASSETS).not.toContain('test.pgn');
+    expect(formatAssetPgnName('puzzle-misti.pgn')).toBe('Puzzle misti');
+    expect(formatAssetPgnName('finali-vol-1.pgn')).toBe('Finali essenziali · Vol. 1');
   });
 });

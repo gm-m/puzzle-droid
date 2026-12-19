@@ -82,6 +82,22 @@
           </span>
           <input id="highlight-move" type="checkbox" class="ui-switch" [checked]="settings().highlightLastMove" (change)="onHighlightChange($event)" />
         </label>
+
+        <label class="ui-row" for="multi-pv-arrows">
+          <span class="ui-row-copy">
+            <span class="ui-row-title">Frecce Multi-PV</span>
+            <span class="ui-row-sub">Mostra le frecce delle varianti principali del motore in analisi</span>
+          </span>
+          <input id="multi-pv-arrows" type="checkbox" class="ui-switch" [checked]="settings().multiPvArrows" (change)="onToggleChange('multiPvArrows', $event)" />
+        </label>
+
+        <label class="ui-row" for="manual-drawing">
+          <span class="ui-row-copy">
+            <span class="ui-row-title">Disegno manuale sulla scacchiera</span>
+            <span class="ui-row-sub">Traccia frecce e cerchi con il tasto destro del mouse</span>
+          </span>
+          <input id="manual-drawing" type="checkbox" class="ui-switch" [checked]="settings().manualDrawing" (change)="onToggleChange('manualDrawing', $event)" />
+        </label>
       </div>
     </section>
 

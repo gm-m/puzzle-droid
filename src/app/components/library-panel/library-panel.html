@@ -103,8 +103,8 @@
           <button type="button" class="hero-resume" (click)="startIntro(sample)">
             <app-icon name="play"/>
             <span class="hero-copy">
-              <small>Matto in una mossa · Muove il Bianco</small>
-              <strong>{{ solvedCount(sample) === 5 ? 'Ripeti le 5 tattiche' : 'Inizia con 5 puzzle' }}</strong>
+              <small>{{ sample.name }} · {{ sample.games.length }} posizioni</small>
+              <strong>{{ solvedCount(sample) === sample.games.length ? 'Ripeti la raccolta' : 'Inizia con ' + sample.games.length + ' finali' }}</strong>
             </span>
           </button>
         </article>
@@ -531,7 +531,7 @@
                           </div>
                           @if (items.length && starter(); as sample) {
                             <button type="button" class="sheet-option" (click)="startIntro(sample)">
-                              {{ solvedCount(sample) === 5 ? 'Ripeti le 5 tattiche' : 'Inizia con 5 puzzle' }}
+                              {{ solvedCount(sample) === sample.games.length ? 'Ripeti i finali Vol. 1' : 'Inizia con Finali Vol. 1' }}
                               <app-icon name="play"/>
                             </button>
                           }
