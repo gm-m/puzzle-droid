@@ -48,13 +48,27 @@
           <span class="topbar-turn-dot" aria-hidden="true"></span>
           Al tratto: {{ turnColor() === 'white' ? 'Bianco' : 'Nero' }}
         </span>
-        @if (showLibraryGameNavigation()) {
-          <button type="button" class="puzzle-game-picker"
-            aria-label="Apri elenco partite" aria-controls="library-game-picker" (click)="openLibraryGamePicker()">
-            <app-icon name="list"></app-icon>
-            Elenco partite
+        <div class="puzzle-tools-actions">
+          <button
+            type="button"
+            class="puzzle-study-toggle"
+            [class.active]="isStudyMode()"
+            [attr.aria-pressed]="isStudyMode()"
+            aria-label="Attiva o disattiva modalità studio"
+            title="Modalità studio (Libro interattivo)"
+            (click)="toggleStudyMode()"
+          >
+            <app-icon name="books"></app-icon>
+            Studio
           </button>
-        }
+          @if (showLibraryGameNavigation()) {
+            <button type="button" class="puzzle-game-picker"
+              aria-label="Apri elenco partite" aria-controls="library-game-picker" (click)="openLibraryGamePicker()">
+              <app-icon name="list"></app-icon>
+              Elenco partite
+            </button>
+          }
+        </div>
       </div>
     </header>
   }
@@ -156,8 +170,17 @@
           [showBestMoveArrow]="settings().multiPvArrows"
           [showLibraryGameNavigation]="showLibraryGameNavigation()"
           [showLibraryGamePicker]="showLibraryGameNavigation()"
-          [pgnComment]="currentPgnComment()"
+          [pgnComment]="currentPgnCommentText()"
           [showPgnComment]="showCurrentPgnComment()"
+          [studyMode]="isStudyMode()"
+          [studyCommentStage]="studyCommentStage()"
+          [studyHasBoardAnnotations]="parsedPgnComment().shapes.length > 0"
+          [studyThemes]="studyThemes()"
+          [studyShowThemes]="studyShowThemes()"
+          [studyAwaitingContinue]="studyAwaitingContinue()"
+          [studyShowVulnerable]="studyShowVulnerable()"
+          [studyShowKingZone]="studyShowKingZone()"
+          [studyCoachSummary]="studyCoachAnalysis().summary"
           [showEngineArea]="true"
           [showMoveArea]="true"
           (analyze)="analyzePosition()"
@@ -192,6 +215,10 @@
           (revealBlindfoldPieces)="revealBlindfoldPieces()"
           (shuffleBatch)="shuffleBatchNow()"
           (puzzlePlayerColorChanged)="onPuzzlePlayerColorChanged($event)"
+          (studyContinueRequested)="continueStudyStep()"
+          (studyToggleVulnerable)="toggleStudyVulnerable()"
+          (studyToggleKingZone)="toggleStudyKingZone()"
+          (studyToggleThemes)="toggleStudyThemes()"
         ></app-analysis-panel>
         <section class="board-section" [class.reserve-eval-space]="isPuzzleMode() && showEvalBar() && isEngineHidden()">
           <div class="board-stage">
@@ -205,6 +232,7 @@
               [orientation]="boardOrientation()"
               [bestMoveArrow]="arePuzzlePiecesHidden() || !settings().multiPvArrows ? null : bestMoveArrow()"
               [multiPvArrows]="multiPvArrows()"
+              [studyShapes]="studyBoardShapes()"
               [drawableEnabled]="settings().manualDrawing"
               [puzzleHintSquare]="arePuzzlePiecesHidden() ? null : puzzleHintSquare()"
               [showCoordinates]="settings().showCoordinates"

@@ -503,6 +503,65 @@ describe('ChessWorkspaceComponent', () => {
       expect(component.batchHasMistake()).toBe(true);
       expect(component.puzzleMessage()).toBe('Mossa sbagliata, riprova.');
     });
+
+    it('should keep study mode disabled by default and hide PGN comments in active puzzles', () => {
+      const fen = '8/4k3/8/8/3KP3/8/8/8 w - - 0 1';
+      component.onLibraryGameSelected({
+        ...buildSelection(fen, ['d4e5', 'e7d7']),
+        positions: [
+          { id: 'p0', ply: 0, moveNumber: 1, turn: 'white', san: '', label: 'Inizio partita', fen, comment: 'Trova la casa chiave.' },
+        ],
+      });
+
+      expect(component.isStudyMode()).toBe(false);
+      expect(component.showCurrentPgnComment()).toBe(false);
+    });
+
+    it('should show leading comment, pause for reading on commented moves with [%cal], and resume on continue', () => {
+      const fen0 = '8/4k3/8/8/3KP3/8/8/8 w - - 0 1';
+      const fen1 = '8/4k3/8/4K3/4P3/8/8/8 b - - 1 1';
+      component.onLibraryGameSelected({
+        ...buildSelection(fen0, ['d4e5', 'e7d7']),
+        studyModeEnabled: true,
+        positions: [
+          { id: 'p0', ply: 0, moveNumber: 1, turn: 'white', san: '', label: 'Inizio partita', fen: fen0, comment: 'Osserva opposizione.' },
+          {
+            id: 'p1',
+            ply: 1,
+            moveNumber: 1,
+            turn: 'white',
+            san: 'Ke5',
+            label: '1. Ke5',
+            fen: fen1,
+            comment: 'Prende opposizione diretta. [%cal Ge5e7] [%csl Ge6]',
+          },
+        ],
+      });
+
+      expect(component.isStudyMode()).toBe(true);
+      expect(component.showCurrentPgnComment()).toBe(true);
+      expect(component.currentPgnCommentText()).toBe('Osserva opposizione.');
+      expect(component.studyCommentStage()).toBe('context');
+
+      component.onBoardMove({ from: 'd4', to: 'e5' });
+
+      expect(component.moveCursor()).toBe(1);
+      expect(component.studyAwaitingContinue()).toBe(true);
+      expect(component.isPuzzleAutoPlaying()).toBe(false);
+      expect(component.currentPgnCommentText()).toBe('Prende opposizione diretta.');
+      expect(component.studyCommentStage()).toBe('explanation');
+      expect(component.studyBoardShapes()).toEqual([
+        { orig: 'e5', dest: 'e7', brush: 'green' },
+        { orig: 'e6', brush: 'green' },
+      ]);
+
+      component.toggleStudyKingZone();
+      expect(component.studyCoachAnalysis().summary).toContain('Re nero (e7)');
+
+      component.continueStudyStep();
+      expect(component.studyAwaitingContinue()).toBe(false);
+      expect(component.isPuzzleAutoPlaying()).toBe(true);
+    });
   });
 
   it('should reject PGN files whose content is already in the library', async () => {

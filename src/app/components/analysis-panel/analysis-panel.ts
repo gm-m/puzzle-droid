@@ -7,6 +7,7 @@ import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 
 import { RefutationStripComponent } from '../refutation-strip/refutation-strip';
+import { StudyGuideCardComponent, type StudyCommentStage } from '../study-guide-card/study-guide-card';
 import type { Mistake } from '../../services/refutation.service';
 
 export interface AnalysisLine {
@@ -34,7 +35,7 @@ interface MoveRow {
 
 @Component({
   selector: 'app-analysis-panel',
-  imports: [RefutationStripComponent, AppIconComponent, AppBottomSheetComponent, AppDialogComponent],
+  imports: [RefutationStripComponent, StudyGuideCardComponent, AppIconComponent, AppBottomSheetComponent, AppDialogComponent],
   templateUrl: './analysis-panel.html',
   styleUrl: './analysis-panel.scss',
 })
@@ -77,6 +78,15 @@ export class AnalysisPanelComponent {
   @Input() variationsByPly: Record<number, AnalysisVariationChoice[]> = {};
   @Input() pgnComment = '';
   @Input() showPgnComment = false;
+  @Input() studyMode = false;
+  @Input() studyCommentStage: StudyCommentStage = 'none';
+  @Input() studyHasBoardAnnotations = false;
+  @Input() studyThemes: string[] = [];
+  @Input() studyShowThemes = true;
+  @Input() studyAwaitingContinue = false;
+  @Input() studyShowVulnerable = false;
+  @Input() studyShowKingZone = false;
+  @Input() studyCoachSummary = '';
   @Input() fenFeedback = '';
   @Input() pgnFeedback = '';
   @Input() hideEngine = false;
@@ -139,6 +149,10 @@ export class AnalysisPanelComponent {
   @Output() readonly openLibraryGamePickerRequested = new EventEmitter<void>();
   @Output() readonly shuffleBatch = new EventEmitter<void>();
   @Output() readonly puzzlePlayerColorChanged = new EventEmitter<PuzzlePlayerColor>();
+  @Output() readonly studyContinueRequested = new EventEmitter<void>();
+  @Output() readonly studyToggleVulnerable = new EventEmitter<void>();
+  @Output() readonly studyToggleKingZone = new EventEmitter<void>();
+  @Output() readonly studyToggleThemes = new EventEmitter<void>();
 
   onPuzzlePlayerColorChange(event: Event): void {
     this.puzzlePlayerColorChanged.emit((event.target as HTMLSelectElement).value as PuzzlePlayerColor);

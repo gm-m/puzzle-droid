@@ -299,6 +299,28 @@
 
   @if (showMoveArea) {
     <section class="analysis-moves-region">
+      @if (studyMode && hideEngine) {
+        <app-study-guide-card
+          [fen]="fen"
+          [orientation]="boardOrientation"
+          [commentText]="showPgnComment ? pgnComment : ''"
+          [commentStage]="studyCommentStage"
+          [hasBoardAnnotations]="studyHasBoardAnnotations"
+          [themes]="studyThemes"
+          [showThemes]="studyShowThemes"
+          [awaitingContinue]="studyAwaitingContinue"
+          [completed]="puzzleCompleted"
+          [canGoNextGame]="canGoNextGame"
+          [showVulnerable]="studyShowVulnerable"
+          [showKingZone]="studyShowKingZone"
+          [coachSummary]="studyCoachSummary"
+          (continueRequested)="studyContinueRequested.emit()"
+          (nextPuzzleRequested)="nextGame.emit()"
+          (toggleVulnerable)="studyToggleVulnerable.emit()"
+          (toggleKingZone)="studyToggleKingZone.emit()"
+          (toggleThemes)="studyToggleThemes.emit()"
+        />
+      }
       @if (hideEngine && mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) {
         <app-refutation-strip [mistake]="mistake" (visibility)="refutationVisibility.emit($event)" />
       }
@@ -361,7 +383,7 @@
           </ol>
         </section>
       }
-      @if (showMoveArea && showPgnComment && pgnComment) {
+      @if (showMoveArea && showPgnComment && pgnComment && !(studyMode && hideEngine)) {
         <section class="pgn-comment-panel">
           <section class="pgn-comment">
             <h3>Commento PGN</h3>

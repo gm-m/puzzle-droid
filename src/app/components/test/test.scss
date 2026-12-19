@@ -326,7 +326,9 @@ app-library-panel {
 }
 
 .puzzle-tools,
+.puzzle-tools-actions,
 .puzzle-turn,
+.puzzle-study-toggle,
 .puzzle-game-picker {
   display: flex;
   align-items: center;
@@ -335,6 +337,32 @@ app-library-panel {
 .puzzle-tools {
   justify-content: space-between;
   gap: 8px;
+}
+
+.puzzle-tools-actions {
+  gap: 4px;
+}
+
+.puzzle-study-toggle {
+  min-height: 34px;
+  gap: 5px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2n);
+  color: var(--ink-2);
+  font: 600 12px var(--font-body);
+  cursor: pointer;
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--primary-soft);
+    color: var(--accent);
+  }
+
+  app-icon {
+    font-size: 14px;
+  }
 }
 
 .puzzle-turn {

@@ -37,6 +37,7 @@ export interface LibraryGameSelection {
   autoAdvanceOnSuccess: boolean;
   autoRotateBoardOnTurn: boolean;
   woodpeckerEnabled: boolean;
+  studyModeEnabled?: boolean;
   blindfoldEnabled: boolean;
   blindfoldObservationSeconds: number;
   blindfoldShowAfterAutoMove: boolean;
@@ -68,6 +69,7 @@ export interface LibraryResumeRequest {
   autoAdvanceOnSuccess: boolean;
   autoRotateBoardOnTurn: boolean;
   woodpeckerEnabled: boolean;
+  studyModeEnabled?: boolean;
   blindfoldEnabled: boolean;
   blindfoldObservationSeconds: number;
   blindfoldShowAfterAutoMove: boolean;
@@ -462,6 +464,7 @@ export class LibraryPanelComponent {
   /** Active puzzle automation options, e.g. "Prima mossa auto · Rotazione auto". */
   puzzleOptionsSummary(itemId: string): string {
     const active: string[] = [];
+    if (this.isPuzzleStudyMode(itemId)) active.push('Modalità studio');
     if (this.isPuzzleAutoFirstMove(itemId)) active.push('Prima mossa auto');
     if (this.isPuzzleAutoAdvance(itemId)) active.push('Successivo auto');
     if (this.isPuzzleAutoRotate(itemId)) active.push('Rotazione auto');
@@ -471,6 +474,7 @@ export class LibraryPanelComponent {
 
   puzzleOptionsActiveCount(itemId: string): number {
     return (
+      Number(this.isPuzzleStudyMode(itemId)) +
       Number(this.isPuzzleAutoFirstMove(itemId)) +
       Number(this.isPuzzleAutoAdvance(itemId)) +
       Number(this.isPuzzleAutoRotate(itemId)) +
@@ -943,6 +947,7 @@ export class LibraryPanelComponent {
       autoAdvanceOnSuccess: this.isPuzzleAutoAdvance(item.id),
       autoRotateBoardOnTurn: this.isPuzzleAutoRotate(item.id),
       woodpeckerEnabled: this.isPuzzleWoodpecker(item.id),
+      studyModeEnabled: this.isPuzzleStudyMode(item.id),
       blindfoldEnabled: this.isPuzzleBlindfold(item.id),
       blindfoldObservationSeconds: this.puzzleBlindfoldSeconds(item.id),
       blindfoldShowAfterAutoMove: this.isPuzzleBlindfoldShowAfterAutoMove(item.id),
@@ -1003,6 +1008,7 @@ export class LibraryPanelComponent {
       autoAdvanceOnSuccess: this.isPuzzleAutoAdvance(item.id),
       autoRotateBoardOnTurn: this.isPuzzleAutoRotate(item.id),
       woodpeckerEnabled: this.isPuzzleWoodpecker(item.id),
+      studyModeEnabled: this.isPuzzleStudyMode(item.id),
       blindfoldEnabled: this.isPuzzleBlindfold(item.id),
       blindfoldObservationSeconds: this.puzzleBlindfoldSeconds(item.id),
       blindfoldShowAfterAutoMove: this.isPuzzleBlindfoldShowAfterAutoMove(item.id),
@@ -1031,6 +1037,14 @@ export class LibraryPanelComponent {
   onPuzzlePlayerColorChange(gameId: string, event: Event): void {
     const color = (event.target as HTMLSelectElement).value as PuzzlePlayerColor;
     this.puzzlePlayerColorChanged.emit({ gameId, color });
+  }
+
+  onPuzzleStudyModeChange(itemId: string, event: Event): void {
+    this.updatePuzzleOptions(itemId, { studyMode: (event.target as HTMLInputElement).checked });
+  }
+
+  isPuzzleStudyMode(itemId: string): boolean {
+    return this.puzzleOptions(itemId).studyMode;
   }
 
   onPuzzleAutoFirstMoveChange(itemId: string, event: Event): void {

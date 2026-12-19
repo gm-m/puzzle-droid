@@ -5,6 +5,7 @@ export interface PuzzleItemOptions {
   autoAdvance: boolean;
   autoRotate: boolean;
   woodpecker: boolean;
+  studyMode: boolean;
   blindfold: boolean;
   blindfoldSeconds: number;
   blindfoldShowAfterAutoMove: boolean;
@@ -20,6 +21,7 @@ const DEFAULT_PUZZLE_OPTIONS: PuzzleItemOptions = {
   autoAdvance: true,
   autoRotate: true,
   woodpecker: false,
+  studyMode: false,
   blindfold: false,
   blindfoldSeconds: 2,
   blindfoldShowAfterAutoMove: false,

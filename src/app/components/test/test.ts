@@ -58,6 +58,9 @@ import { SparringStateService } from '../../services/sparring-state.service';
 
 import { updatePuzzleStatsOnSuccess, updatePuzzleStatsOnFailure } from '../../utils/woodpecker-srs';
 import { tacticalThemes } from '../../utils/tactical-themes';
+import { parsePgnComment, type BoardShape } from '../../utils/pgn-annotations';
+import { analyzeKingZone, analyzeVulnerablePieces } from '../../utils/board-coach';
+import type { StudyCommentStage } from '../study-guide-card/study-guide-card';
 
 import { woodpeckerKey } from '../../utils/woodpecker-key';
 import { DailyReviewService } from '../../services/daily-review.service';
@@ -197,6 +200,68 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly isBlindfoldMode = signal(false);
   readonly arePuzzlePiecesHidden = signal(false);
   readonly blindfoldCountdown = signal(0);
+  readonly isStudyMode = signal(false);
+  readonly studyAwaitingContinue = signal(false);
+  readonly studyPendingAutoMovePly = signal<number | null>(null);
+  readonly studyShowVulnerable = signal(false);
+  readonly studyShowKingZone = signal(false);
+  readonly studyShowThemes = signal(true);
+  readonly studyThemes = signal<string[]>([]);
+  readonly parsedPgnComment = computed(() => parsePgnComment(this.currentPgnComment()));
+  readonly currentPgnCommentText = computed(() => this.parsedPgnComment().text);
+  readonly studyCommentStage = computed<StudyCommentStage>(() => {
+    if (!this.currentPgnCommentText()) return 'none';
+    const cursor = this.moveCursor();
+    if (cursor === 0) return 'context';
+    const total = this.moveHistory().length;
+    if (total > 0 && cursor >= total) return 'conclusion';
+    return 'explanation';
+  });
+  readonly studyCoachAnalysis = computed<{ shapes: BoardShape[]; summary: string }>(() => {
+    if (!this.isPuzzleMode() || !this.isStudyMode() || this.arePuzzlePiecesHidden()) {
+      return { shapes: [], summary: '' };
+    }
+    const fen = this.currentFen();
+    const orientation = this.boardOrientation();
+    const shapes: BoardShape[] = [];
+    const parts: string[] = [];
+
+    if (this.studyShowVulnerable()) {
+      const vuln = analyzeVulnerablePieces(fen, orientation);
+      shapes.push(...vuln.shapes);
+      if (vuln.enemyTargets.length > 0 || vuln.ownAtRisk.length > 0) {
+        const sub: string[] = [];
+        if (vuln.enemyTargets.length > 0) sub.push(`Bersagli: ${vuln.enemyTargets.join(', ')}`);
+        if (vuln.ownAtRisk.length > 0) sub.push(`A rischio: ${vuln.ownAtRisk.join(', ')}`);
+        parts.push(sub.join(' · '));
+      } else {
+        parts.push('Nessun pezzo esposto');
+      }
+    }
+
+    if (this.studyShowKingZone()) {
+      const targetKing: 'white' | 'black' = orientation === 'white' ? 'black' : 'white';
+      const zone = analyzeKingZone(fen, targetKing);
+      shapes.push(...zone.shapes);
+      if (zone.kingSquare) {
+        const kingName = targetKing === 'white' ? 'Re bianco' : 'Re nero';
+        const escapeText =
+          zone.escapeSquares.length > 0
+            ? `${zone.escapeSquares.length} di fuga (${zone.escapeSquares.join(', ')})`
+            : 'nessuna fuga';
+        parts.push(`${kingName} (${zone.kingSquare}): ${zone.controlledSquares.length} controllate · ${escapeText}`);
+      }
+    }
+
+    return { shapes, summary: parts.join(' | ') };
+  });
+  readonly studyBoardShapes = computed<BoardShape[]>(() => {
+    if (this.arePuzzlePiecesHidden()) {
+      return [];
+    }
+    const commentShapes = this.showCurrentPgnComment() ? this.parsedPgnComment().shapes : [];
+    return [...commentShapes, ...this.studyCoachAnalysis().shapes];
+  });
 
   private readonly library = inject(LibraryService);
   readonly libraryItems = this.library.items;
@@ -877,6 +942,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       autoAdvanceOnSuccess: request.autoAdvanceOnSuccess,
       autoRotateBoardOnTurn: request.autoRotateBoardOnTurn,
       woodpeckerEnabled: request.woodpeckerEnabled,
+      studyModeEnabled: request.studyModeEnabled,
       blindfoldEnabled: request.blindfoldEnabled,
       blindfoldObservationSeconds: request.blindfoldObservationSeconds,
       blindfoldShowAfterAutoMove: request.blindfoldShowAfterAutoMove,
@@ -1078,6 +1144,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.isPuzzleAssisted.set(false);
       this.puzzleHintSquare.set(null);
       this.puzzleAutoRotateBoardOnTurn.set(selection.autoRotateBoardOnTurn);
+      this.isStudyMode.set(Boolean(selection.studyModeEnabled));
+      this.studyAwaitingContinue.set(false);
+      this.studyPendingAutoMovePly.set(null);
       this.isBlindfoldMode.set(selection.blindfoldEnabled);
       this.arePuzzlePiecesHidden.set(false);
       this.blindfoldCountdown.set(0);
@@ -1100,6 +1169,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.isPuzzleAssisted.set(false);
       this.puzzleHintSquare.set(null);
       this.puzzleAutoRotateBoardOnTurn.set(false);
+      this.isStudyMode.set(false);
+      this.studyAwaitingContinue.set(false);
+      this.studyPendingAutoMovePly.set(null);
+      this.studyThemes.set([]);
       this.isBlindfoldMode.set(false);
       this.arePuzzlePiecesHidden.set(false);
       this.blindfoldCountdown.set(0);
@@ -1119,6 +1192,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.setAnalysisTree(createAnalysisTree(selection.initialFen, fullHistory), undefined, 0);
     }
     this.puzzleReplayLimit.set(selection.mode === 'puzzle' ? 0 : fullHistory.length);
+    const currentLocation = this.getCurrentLibraryGameLocation();
+    const currentGame = currentLocation ? currentLocation.item.games[currentLocation.gameIndex] : undefined;
+    this.studyThemes.set(
+      selection.mode === 'puzzle' && currentGame ? tacticalThemes(currentGame, currentGame.initialFen, currentGame.uciMoves[0]) : [],
+    );
     this.syncCurrentPgnComment();
     this.fenFeedback.set('Partita caricata dalla libreria.');
     this.pgnFeedback.set('');
@@ -1143,7 +1221,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (this.paused() || this.recap()) return;
     this.mistake.set(null);
     if (this.isPuzzleActive()) {
-      if (this.isPuzzleAutoPlaying()) {
+      if (this.isPuzzleAutoPlaying() || this.studyAwaitingContinue()) {
         this.syncGameState();
         return;
       }
@@ -1378,6 +1456,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAssisted.set(false);
     this.puzzleHintSquare.set(null);
     this.puzzleAutoRotateBoardOnTurn.set(false);
+    this.isStudyMode.set(false);
+    this.studyAwaitingContinue.set(false);
+    this.studyPendingAutoMovePly.set(null);
+    this.studyThemes.set([]);
     this.isBlindfoldMode.set(false);
     this.arePuzzlePiecesHidden.set(false);
     this.blindfoldRevealUsed = false;
@@ -1425,6 +1507,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAssisted.set(false);
     this.puzzleHintSquare.set(null);
     this.puzzleAutoRotateBoardOnTurn.set(false);
+    this.isStudyMode.set(false);
+    this.studyAwaitingContinue.set(false);
+    this.studyPendingAutoMovePly.set(null);
+    this.studyThemes.set([]);
     this.isBlindfoldMode.set(false);
     this.arePuzzlePiecesHidden.set(false);
     this.blindfoldRevealUsed = false;
@@ -1492,6 +1578,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAssisted.set(false);
     this.puzzleHintSquare.set(null);
     this.puzzleAutoRotateBoardOnTurn.set(false);
+    this.isStudyMode.set(false);
+    this.studyAwaitingContinue.set(false);
+    this.studyPendingAutoMovePly.set(null);
+    this.studyThemes.set([]);
     this.isBlindfoldMode.set(false);
     this.arePuzzlePiecesHidden.set(false);
     this.blindfoldRevealUsed = false;
@@ -1644,6 +1734,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.clearBlindfoldTimer();
     this.arePuzzlePiecesHidden.set(false);
     this.isPuzzleAutoPlaying.set(false);
+    this.studyAwaitingContinue.set(false);
+    this.studyPendingAutoMovePly.set(null);
     this.puzzleHintSquare.set(null);
     const location = this.getCurrentLibraryGameLocation();
     const expectedUci = this.moveHistory()[this.moveCursor()] ?? '';
@@ -1684,6 +1776,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.clearPuzzleAutoMoveTimer();
     this.clearPuzzleAutoNextGameTimer();
+    this.studyAwaitingContinue.set(false);
+    this.studyPendingAutoMovePly.set(null);
     this.puzzleHintSquare.set(null);
     this.markCurrentPuzzleAssistedFailure(expectedUci, 'Mossa saltata.');
 
@@ -1980,12 +2074,50 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     return !this.isPuzzleActive();
   }
 
+  toggleStudyMode(): void {
+    if (!this.isPuzzleMode()) return;
+    const next = !this.isStudyMode();
+    this.isStudyMode.set(next);
+    if (this.currentLibrarySelection) {
+      this.currentLibrarySelection = { ...this.currentLibrarySelection, studyModeEnabled: next };
+      this.puzzleOptions.update(this.currentLibrarySelection.itemId, { studyMode: next });
+    }
+    if (!next && this.studyAwaitingContinue()) {
+      this.continueStudyStep();
+    }
+  }
+
+  continueStudyStep(): void {
+    const pendingPly = this.studyPendingAutoMovePly();
+    this.studyAwaitingContinue.set(false);
+    this.studyPendingAutoMovePly.set(null);
+    if (pendingPly === null || !this.isPuzzleActive()) {
+      return;
+    }
+    if (this.moveCursor() !== pendingPly) {
+      this.rebuildPositionFromHistory(pendingPly);
+    }
+    this.schedulePuzzleAutoMove(pendingPly, 'Mossa avversaria in arrivo...');
+  }
+
+  toggleStudyVulnerable(): void {
+    this.studyShowVulnerable.update((v) => !v);
+  }
+
+  toggleStudyKingZone(): void {
+    this.studyShowKingZone.update((v) => !v);
+  }
+
+  toggleStudyThemes(): void {
+    this.studyShowThemes.update((v) => !v);
+  }
+
   showCurrentPgnComment(): boolean {
-    if (!this.currentPgnComment()) {
+    if (!this.currentPgnCommentText() && this.parsedPgnComment().shapes.length === 0) {
       return false;
     }
 
-    return !this.isPuzzleMode() || this.isPuzzleSurrendered();
+    return !this.isPuzzleMode() || this.isPuzzleSurrendered() || this.isStudyMode();
   }
 
   showLibraryGameNavigation(): boolean {
@@ -2156,6 +2288,13 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     if (newCursor >= history.length) {
       this.handlePuzzleSolved(expectedUci, tacticalTheme);
+      return;
+    }
+
+    if (this.isStudyMode() && (this.currentPgnCommentText().length > 0 || this.parsedPgnComment().shapes.length > 0)) {
+      this.studyPendingAutoMovePly.set(newCursor);
+      this.studyAwaitingContinue.set(true);
+      this.puzzleMessage.set('Corretto! Leggi la nota e premi Continua.');
       return;
     }
 
@@ -2440,6 +2579,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const shouldAutoAdvance =
       this.isPuzzleMode() &&
       !this.isPuzzleSurrendered() &&
+      !this.isStudyMode() &&
       this.currentLibrarySelection?.mode === 'puzzle' &&
       this.currentLibrarySelection?.autoAdvanceOnSuccess === true;
 
@@ -2450,7 +2590,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.puzzleMessage.set('Puzzle risolto!');
     if (location && nextNormalIndex === null) this.recap.set('Raccolta completata');
-    else if (this.mistakes().length && !shouldAutoAdvance) this.recap.set('Puzzle risolto');
+    else if (this.mistakes().length && !shouldAutoAdvance && !this.isStudyMode()) this.recap.set('Puzzle risolto');
   }
 
   private handleBatchDrillSolved(location: { item: PgnLibraryItem; gameIndex: number }): number | undefined {
@@ -2467,6 +2607,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const shouldAutoAdvance =
       this.isPuzzleMode() &&
       !this.isPuzzleSurrendered() &&
+      !this.isStudyMode() &&
       this.currentLibrarySelection?.mode === 'puzzle' &&
       this.currentLibrarySelection?.autoAdvanceOnSuccess === true;
 
@@ -2587,6 +2728,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.currentLibrarySelection?.autoAdvanceOnSuccess === true &&
       this.isPuzzleMode() &&
       !this.isPuzzleSurrendered() &&
+      !this.isStudyMode() &&
       hasNextGame;
 
     if (shouldAutoAdvance && location) {
@@ -2595,7 +2737,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     this.puzzleMessage.set('Puzzle completato con aiuto.');
-    this.recap.set('Completato con aiuto');
+    if (!this.isStudyMode()) this.recap.set('Completato con aiuto');
   }
 
 
@@ -2880,7 +3022,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     overrides?: Partial<
       Pick<
         LibraryGameSelection,
-        'mode' | 'autoPlayFirstMove' | 'autoAdvanceOnSuccess' | 'autoRotateBoardOnTurn' | 'woodpeckerEnabled' | 'blindfoldEnabled' | 'blindfoldObservationSeconds' | 'blindfoldShowAfterAutoMove' | 'batchConfig'
+        'mode' | 'autoPlayFirstMove' | 'autoAdvanceOnSuccess' | 'autoRotateBoardOnTurn' | 'woodpeckerEnabled' | 'studyModeEnabled' | 'blindfoldEnabled' | 'blindfoldObservationSeconds' | 'blindfoldShowAfterAutoMove' | 'batchConfig'
       >
     >,
   ): void {
@@ -2899,6 +3041,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       autoAdvanceOnSuccess: overrides?.autoAdvanceOnSuccess ?? reference?.autoAdvanceOnSuccess ?? true,
       autoRotateBoardOnTurn: overrides?.autoRotateBoardOnTurn ?? reference?.autoRotateBoardOnTurn ?? true,
       woodpeckerEnabled: overrides?.woodpeckerEnabled ?? reference?.woodpeckerEnabled ?? false,
+      studyModeEnabled: overrides?.studyModeEnabled ?? reference?.studyModeEnabled ?? false,
       blindfoldEnabled: overrides?.blindfoldEnabled ?? reference?.blindfoldEnabled ?? false,
       blindfoldObservationSeconds: overrides?.blindfoldObservationSeconds ?? reference?.blindfoldObservationSeconds ?? 2,
       blindfoldShowAfterAutoMove: overrides?.blindfoldShowAfterAutoMove ?? reference?.blindfoldShowAfterAutoMove ?? false,

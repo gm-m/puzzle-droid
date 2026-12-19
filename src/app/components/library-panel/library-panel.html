@@ -338,7 +338,7 @@
                   <span class="ui-row-title">Opzioni puzzle</span>
                   <span class="ui-row-sub">{{ puzzleOptionsSummary(item.id) }}</span>
                 </span>
-                <span class="opt-count">{{ puzzleOptionsActiveCount(item.id) }}/4</span>
+                <span class="opt-count">{{ puzzleOptionsActiveCount(item.id) }}/5</span>
                 <app-icon name="chevron-right" class="ui-row-trail"></app-icon>
               </button>
             } @else {
@@ -580,6 +580,14 @@
                               <!-- Opzioni puzzle -->
                               @if (activeSheet() === 'options') {
                                 @if (openedItem(); as optItem) {
+                                  <label class="ui-row sheet-switch-row">
+                                    <span class="ui-row-copy">
+                                      <span class="ui-row-title">Modalità studio (Libro interattivo)</span>
+                                      <span class="ui-row-sub">Commenti PGN in primo piano, pause di lettura e aiuti visivi</span>
+                                    </span>
+                                    <input type="checkbox" class="ui-switch" [checked]="isPuzzleStudyMode(optItem.id)"
+                                      (change)="onPuzzleStudyModeChange(optItem.id, $event)" />
+                                  </label>
                                   <label class="ui-row sheet-switch-row">
                                     <span class="ui-row-copy">
                                       <span class="ui-row-title">Auto-esegui la prima mossa</span>

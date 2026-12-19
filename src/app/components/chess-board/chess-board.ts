@@ -16,6 +16,7 @@ import { read } from 'chessground/fen';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
+import type { BoardShape } from '../../utils/pgn-annotations';
 
 export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
 
@@ -59,6 +60,7 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
   @Input() arrowColor: 'green' | 'red' = 'green';
   @Input() bestMoveArrow: { from: Key; to: Key } | null = null;
   @Input() multiPvArrows: BoardArrow[] = [];
+  @Input() studyShapes: BoardShape[] = [];
   @Input() drawableEnabled = false;
   @Input() puzzleHintSquare: Key | null = null;
   @Input() showCoordinates = true;
@@ -149,6 +151,7 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
       changes['orientation'] ||
       changes['bestMoveArrow'] ||
       changes['multiPvArrows'] ||
+      changes['studyShapes'] ||
       changes['drawableEnabled'] ||
       changes['puzzleHintSquare'] ||
       changes['showCoordinates'] ||
@@ -249,7 +252,15 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
         ? [{ orig: this.bestMoveArrow.from, dest: this.bestMoveArrow.to, brush: this.arrowColor }]
         : [];
 
+    const studyOverlay = this.studyShapes.map((shape) => ({
+      orig: shape.orig,
+      ...(shape.dest ? { dest: shape.dest } : {}),
+      brush: shape.brush,
+      ...(shape.lineWidth ? { modifiers: { lineWidth: shape.lineWidth } } : {}),
+    }));
+
     return [
+      ...studyOverlay,
       ...(this.puzzleHintSquare ? [{ orig: this.puzzleHintSquare, brush: 'yellow' as const }] : []),
       ...engineArrows,
     ];
