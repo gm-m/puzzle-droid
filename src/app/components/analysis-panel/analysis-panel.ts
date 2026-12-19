@@ -7,8 +7,20 @@ import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 
 import { RefutationStripComponent } from '../refutation-strip/refutation-strip';
-import { StudyGuideCardComponent, type StudyCommentStage } from '../study-guide-card/study-guide-card';
+import {
+  StudyGuideCardComponent,
+  type StudyCommentStage,
+  type StudyThreatStatus,
+} from '../study-guide-card/study-guide-card';
 import type { Mistake } from '../../services/refutation.service';
+import type { BoardShape } from '../../utils/pgn-annotations';
+import type { ProgressiveHint } from '../../utils/board-coach';
+import type {
+  CommentToken,
+  StudyAuthorMistake,
+  StudyVariationChip,
+  StudyVariationPreview,
+} from '../../utils/study-helpers';
 
 export interface AnalysisLine {
   line: EngineLine;
@@ -80,13 +92,24 @@ export class AnalysisPanelComponent {
   @Input() showPgnComment = false;
   @Input() studyMode = false;
   @Input() studyCommentStage: StudyCommentStage = 'none';
+  @Input() studyCommentTokens: CommentToken[] = [];
+  @Input() studyNagSymbol = '';
   @Input() studyHasBoardAnnotations = false;
   @Input() studyThemes: string[] = [];
   @Input() studyShowThemes = true;
   @Input() studyAwaitingContinue = false;
   @Input() studyShowVulnerable = false;
   @Input() studyShowKingZone = false;
+  @Input() studyShowPieceFocus = false;
   @Input() studyCoachSummary = '';
+  @Input() studyAuthorMistake: StudyAuthorMistake | null = null;
+  @Input() studyVariationChips: StudyVariationChip[] = [];
+  @Input() studyVariationPreview: StudyVariationPreview | null = null;
+  @Input() studyProgressiveHint: ProgressiveHint | null = null;
+  @Input() studyThreatStatus: StudyThreatStatus = 'idle';
+  @Input() studyThreatSummary = '';
+  @Input() studyCoachDisabledReason = '';
+  @Input() studyWoodpeckerStatsNote = '';
   @Input() fenFeedback = '';
   @Input() pgnFeedback = '';
   @Input() hideEngine = false;
@@ -152,7 +175,13 @@ export class AnalysisPanelComponent {
   @Output() readonly studyContinueRequested = new EventEmitter<void>();
   @Output() readonly studyToggleVulnerable = new EventEmitter<void>();
   @Output() readonly studyToggleKingZone = new EventEmitter<void>();
+  @Output() readonly studyTogglePieceFocus = new EventEmitter<void>();
+  @Output() readonly studyToggleThreat = new EventEmitter<void>();
   @Output() readonly studyToggleThemes = new EventEmitter<void>();
+  @Output() readonly studyReferenceHover = new EventEmitter<BoardShape[]>();
+  @Output() readonly studyOpenVariation = new EventEmitter<string>();
+  @Output() readonly studyStepVariation = new EventEmitter<number>();
+  @Output() readonly studyCloseVariation = new EventEmitter<void>();
 
   onPuzzlePlayerColorChange(event: Event): void {
     this.puzzlePlayerColorChanged.emit((event.target as HTMLSelectElement).value as PuzzlePlayerColor);

@@ -121,4 +121,16 @@ describe('ChessBoardComponent', () => {
     expect(api.state.drawable.enabled).toBe(false);
     expect(api.state.drawable.shapes).toEqual([]);
   });
+
+  it('should emit squareSelected when chessground selects a square', async () => {
+    const selected: Array<Key | null> = [];
+    component.squareSelected.subscribe((sq) => selected.push(sq));
+    const api = (component as unknown as {
+      boardApi: { selectSquare(key: Key | null, force?: boolean): void };
+    }).boardApi;
+
+    api.selectSquare('e1', true);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(selected).toEqual(['e1']);
+  });
 });

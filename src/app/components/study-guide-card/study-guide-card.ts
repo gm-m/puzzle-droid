@@ -1,8 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { MaterialBarComponent } from '../ui/material-bar/material-bar';
+import type { BoardShape } from '../../utils/pgn-annotations';
+import type { ProgressiveHint } from '../../utils/board-coach';
+import type {
+  CommentToken,
+  StudyAuthorMistake,
+  StudyVariationChip,
+  StudyVariationPreview,
+} from '../../utils/study-helpers';
 
 export type StudyCommentStage = 'context' | 'explanation' | 'conclusion' | 'none';
+export type StudyThreatStatus = 'idle' | 'loading' | 'active' | 'unavailable';
 
 const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
   context: 'Contesto',
@@ -39,6 +48,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       align-items: center;
       gap: 6px;
       min-width: 0;
+      flex-wrap: wrap;
     }
     .study-title app-icon {
       font-size: 14px;
@@ -52,6 +62,16 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.02em;
+    }
+    .study-nag {
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--primary-border);
+      background: var(--surface-2n);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
     }
     .study-theme-toggle {
       height: 26px;
@@ -83,6 +103,22 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       font-size: 11.5px;
       font-weight: 600;
     }
+    .study-stats-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin: 0;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--surface-2n);
+      color: var(--ink-2);
+      font-size: 11.5px;
+    }
+    .study-stats-note app-icon {
+      font-size: 13px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
     .study-material {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -98,6 +134,27 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       color: var(--ink);
       white-space: pre-wrap;
     }
+    .comment-ref {
+      display: inline;
+      padding: 0 4px;
+      margin: 0 1px;
+      border: 1px solid var(--primary-border);
+      border-radius: 5px;
+      background: var(--primary-soft);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      font-weight: 600;
+      line-height: 1.3;
+      cursor: pointer;
+    }
+    .comment-ref.active,
+    .comment-ref:hover,
+    .comment-ref:focus-visible {
+      background: var(--accent);
+      color: var(--bg);
+      outline: none;
+    }
     .study-comment-empty {
       margin: 0;
       font-size: 13px;
@@ -111,6 +168,152 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       margin: 0;
       font-size: 11.5px;
       color: var(--ink-2);
+    }
+    .author-mistake {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+      padding: 10px 12px;
+      border: 1px solid var(--danger-border);
+      border-radius: 10px;
+      background: var(--bad-soft);
+    }
+    .author-mistake-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .author-mistake-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--bad);
+    }
+    .author-mistake-text {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+    .author-mistake-line {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-2);
+    }
+    .study-variations {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+    .study-variations-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+    .variation-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .variation-chip-btn {
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-2n);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .variation-chip-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .variation-chip-btn.has-comment {
+      border-color: var(--primary-border);
+    }
+    .variation-preview {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--primary-border);
+      border-radius: 10px;
+      background: var(--primary-soft);
+    }
+    .variation-preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .variation-preview-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .variation-preview-step {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+    .variation-preview-comment {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+    .variation-preview-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .variation-preview-controls .ui-btn {
+      flex: 1;
+      justify-content: center;
+    }
+    .study-hint-box {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      padding: 9px 11px;
+      border: 1px solid var(--primary-border);
+      border-radius: 10px;
+      background: var(--surface-2n);
+    }
+    .study-hint-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .study-hint-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .study-hint-level {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+    .study-hint-msg {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink);
     }
     .study-coach-bar {
       display: flex;
@@ -142,10 +345,19 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       font-weight: 600;
       cursor: pointer;
     }
+    .coach-chip:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
     .coach-chip.active {
       border-color: var(--accent);
       background: var(--primary-soft);
       color: var(--accent);
+    }
+    .coach-chip.threat.active {
+      border-color: var(--danger-border);
+      background: var(--bad-soft);
+      color: var(--bad);
     }
     .coach-summary {
       margin: 0;
@@ -153,6 +365,9 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       line-height: 1.4;
       color: var(--ink-2);
       font-family: var(--font-mono);
+    }
+    .coach-summary.threat {
+      color: var(--bad);
     }
     .study-actions {
       display: flex;
@@ -173,6 +388,9 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
           @if (stageLabel(); as label) {
             <span class="study-stage">{{ label }}</span>
           }
+          @if (nagSymbol()) {
+            <span class="study-nag" aria-label="Valutazione mossa">{{ nagSymbol() }}</span>
+          }
         </div>
         @if (themes().length > 0) {
           <button
@@ -187,6 +405,13 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
         }
       </div>
 
+      @if (woodpeckerStatsNote()) {
+        <p class="study-stats-note" role="note">
+          <app-icon name="info" aria-hidden="true"></app-icon>
+          {{ woodpeckerStatsNote() }}
+        </p>
+      }
+
       @if (showThemes() && themes().length > 0) {
         <div class="study-themes" aria-label="Temi della posizione">
           @for (theme of themes(); track theme) {
@@ -195,22 +420,128 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
         </div>
       }
 
-      @if (commentText()) {
-        <p class="study-comment" role="status">{{ commentText() }}</p>
-        @if (hasBoardAnnotations()) {
-          <p class="study-annot-note">
-            <app-icon name="info" aria-hidden="true"></app-icon>
-            Annotazioni grafiche del PGN evidenziate sulla scacchiera.
+      @if (variationPreview(); as preview) {
+        @let frame = preview.frames[preview.stepIndex];
+        <div class="variation-preview" role="region" aria-label="Anteprima variante PGN">
+          <div class="variation-preview-head">
+            <span class="variation-preview-title">Variante: {{ frame?.moveLabel || preview.title }}</span>
+            <span class="variation-preview-step">{{ preview.stepIndex + 1 }}/{{ preview.frames.length }}</span>
+          </div>
+          @if (frame?.commentText) {
+            <p class="variation-preview-comment">{{ frame.commentText }}</p>
+          } @else {
+            <p class="variation-preview-comment">Esplora i passi della variante sulla scacchiera.</p>
+          }
+          <div class="variation-preview-controls">
+            <button
+              type="button"
+              class="ui-icon-btn"
+              aria-label="Mossa precedente della variante"
+              [disabled]="preview.stepIndex <= 0"
+              (click)="stepVariation.emit(-1)"
+            >
+              <app-icon name="previous"></app-icon>
+            </button>
+            <button
+              type="button"
+              class="ui-icon-btn"
+              aria-label="Mossa successiva della variante"
+              [disabled]="preview.stepIndex >= preview.frames.length - 1"
+              (click)="stepVariation.emit(1)"
+            >
+              <app-icon name="next"></app-icon>
+            </button>
+            <button type="button" class="ui-btn ink" (click)="closeVariation.emit()">Torna al puzzle</button>
+          </div>
+        </div>
+      } @else {
+        @if (authorMistake(); as trap) {
+          <div class="author-mistake" role="status" aria-label="Nota d'autore sull'errore">
+            <div class="author-mistake-head">
+              <span class="author-mistake-title">Nota dell'autore · {{ trap.san }}{{ trap.nagSymbol }}</span>
+              <button
+                type="button"
+                class="variation-chip-btn has-comment"
+                (click)="openVariation.emit(trap.nodeId)"
+              >
+                Esplora linea
+              </button>
+            </div>
+            @if (trap.commentText) {
+              <p class="author-mistake-text">{{ trap.commentText }}</p>
+            }
+            <p class="author-mistake-line">{{ trap.linePreview }}</p>
+          </div>
+        }
+
+        @if (commentText()) {
+          <p class="study-comment" role="status">
+            @if (commentTokens().length > 0) {
+              @for (token of commentTokens(); track $index) {
+                @if (token.kind === 'ref') {
+                  <button
+                    type="button"
+                    class="comment-ref"
+                    [class.active]="activeRefIndex() === $index"
+                    [attr.aria-pressed]="activeRefIndex() === $index"
+                    (mouseenter)="onRefEnter(token.shapes)"
+                    (mouseleave)="onRefLeave()"
+                    (focus)="onRefEnter(token.shapes)"
+                    (blur)="onRefLeave()"
+                    (click)="onRefClick($index, token.shapes)"
+                  >{{ token.text }}</button>
+                } @else {
+                  {{ token.text }}
+                }
+              }
+            } @else {
+              {{ commentText() }}
+            }
+          </p>
+          @if (hasBoardAnnotations()) {
+            <p class="study-annot-note">
+              <app-icon name="info" aria-hidden="true"></app-icon>
+              Annotazioni grafiche del PGN evidenziate sulla scacchiera.
+            </p>
+          }
+        } @else {
+          <p class="study-comment-empty">
+            @if (completed()) {
+              Puzzle completato. Puoi rivedere le mosse con le frecce o passare al prossimo esercizio.
+            } @else {
+              Nessun commento PGN in questo punto. Osserva la posizione o attiva gli indicatori del coach visivo.
+            }
           </p>
         }
-      } @else {
-        <p class="study-comment-empty">
-          @if (completed()) {
-            Puzzle completato. Puoi rivedere le mosse con le frecce o passare al prossimo esercizio.
-          } @else {
-            Nessun commento PGN in questo punto. Osserva la posizione o attiva gli indicatori del coach visivo.
-          }
-        </p>
+
+        @if (variationChips().length > 0) {
+          <div class="study-variations" role="group" aria-label="Varianti secondarie del PGN">
+            <span class="study-variations-label">Varianti</span>
+            <div class="variation-chips">
+              @for (chip of variationChips(); track chip.nodeId) {
+                <button
+                  type="button"
+                  class="variation-chip-btn"
+                  [class.has-comment]="chip.hasComment"
+                  [title]="chip.preview"
+                  (click)="openVariation.emit(chip.nodeId)"
+                >
+                  {{ chip.label }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+      }
+
+      @if (progressiveHint(); as hint) {
+        <div class="study-hint-box" role="status" aria-label="Suggerimento progressivo">
+          <div class="study-hint-head">
+            <span class="study-hint-title">{{ hint.title }}</span>
+            <span class="study-hint-level">Livello {{ hint.level }}/4</span>
+          </div>
+          <p class="study-hint-msg">{{ hint.message }}</p>
+        </div>
       }
 
       <div class="study-material" aria-label="Bilancio materiale">
@@ -218,27 +549,65 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
         <app-material-bar [fen]="fen()" [color]="bottomColor()" [showLabel]="true" />
       </div>
 
-      <div class="study-coach-bar" role="group" aria-label="Indicatori coach visivo">
-        <span class="study-coach-label">Coach</span>
-        <button
-          type="button"
-          class="coach-chip"
-          [class.active]="showVulnerable()"
-          [attr.aria-pressed]="showVulnerable()"
-          (click)="toggleVulnerable.emit()"
-        >
-          Pezzi esposti
-        </button>
-        <button
-          type="button"
-          class="coach-chip"
-          [class.active]="showKingZone()"
-          [attr.aria-pressed]="showKingZone()"
-          (click)="toggleKingZone.emit()"
-        >
-          Case del Re
-        </button>
-      </div>
+      @if (coachDisabledReason()) {
+        <p class="coach-summary" role="note">{{ coachDisabledReason() }}</p>
+      } @else {
+        <div class="study-coach-bar" role="group" aria-label="Indicatori coach visivo">
+          <span class="study-coach-label">Coach</span>
+          <button
+            type="button"
+            class="coach-chip"
+            [class.active]="showVulnerable()"
+            [attr.aria-pressed]="showVulnerable()"
+            (click)="toggleVulnerable.emit()"
+          >
+            Pezzi esposti
+          </button>
+          <button
+            type="button"
+            class="coach-chip"
+            [class.active]="showKingZone()"
+            [attr.aria-pressed]="showKingZone()"
+            (click)="toggleKingZone.emit()"
+          >
+            Case del Re
+          </button>
+          <button
+            type="button"
+            class="coach-chip"
+            [class.active]="showPieceFocus()"
+            [attr.aria-pressed]="showPieceFocus()"
+            (click)="togglePieceFocus.emit()"
+          >
+            Focus pezzo
+          </button>
+          <button
+            type="button"
+            class="coach-chip threat"
+            [class.active]="threatStatus() === 'active' || threatStatus() === 'loading'"
+            [attr.aria-pressed]="threatStatus() === 'active'"
+            [disabled]="threatStatus() === 'loading'"
+            (click)="toggleThreat.emit()"
+          >
+            {{ threatStatus() === 'loading' ? 'Calcolo…' : threatStatus() === 'active' ? 'Nascondi minaccia' : 'Mostra minaccia' }}
+          </button>
+          @if (canRequestHint()) {
+            <button
+              type="button"
+              class="coach-chip"
+              [class.active]="(progressiveHint()?.level ?? 0) > 0"
+              (click)="hintRequested.emit()"
+            >
+              <app-icon name="hint" aria-hidden="true"></app-icon>
+              {{ (progressiveHint()?.level ?? 0) === 0 ? 'Indizio' : (progressiveHint()!.level < 4 ? 'Indizio ' + progressiveHint()!.level + '/4 +' : 'Indizio 4/4') }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (threatSummary()) {
+        <p class="coach-summary threat" role="status">{{ threatSummary() }}</p>
+      }
 
       @if (coachSummary()) {
         <p class="coach-summary" role="status">{{ coachSummary() }}</p>
@@ -266,7 +635,9 @@ export class StudyGuideCardComponent {
   readonly fen = input.required<string>();
   readonly orientation = input<'white' | 'black'>('white');
   readonly commentText = input('');
+  readonly commentTokens = input<CommentToken[]>([]);
   readonly commentStage = input<StudyCommentStage>('none');
+  readonly nagSymbol = input('');
   readonly hasBoardAnnotations = input(false);
   readonly themes = input<string[]>([]);
   readonly showThemes = input(true);
@@ -275,13 +646,32 @@ export class StudyGuideCardComponent {
   readonly canGoNextGame = input(false);
   readonly showVulnerable = input(false);
   readonly showKingZone = input(false);
+  readonly showPieceFocus = input(false);
   readonly coachSummary = input('');
+  readonly authorMistake = input<StudyAuthorMistake | null>(null);
+  readonly variationChips = input<StudyVariationChip[]>([]);
+  readonly variationPreview = input<StudyVariationPreview | null>(null);
+  readonly progressiveHint = input<ProgressiveHint | null>(null);
+  readonly canRequestHint = input(false);
+  readonly threatStatus = input<StudyThreatStatus>('idle');
+  readonly threatSummary = input('');
+  readonly coachDisabledReason = input('');
+  readonly woodpeckerStatsNote = input('');
 
   readonly continueRequested = output<void>();
   readonly nextPuzzleRequested = output<void>();
   readonly toggleVulnerable = output<void>();
   readonly toggleKingZone = output<void>();
+  readonly togglePieceFocus = output<void>();
+  readonly toggleThreat = output<void>();
   readonly toggleThemes = output<void>();
+  readonly hintRequested = output<void>();
+  readonly referenceHover = output<BoardShape[]>();
+  readonly openVariation = output<string>();
+  readonly stepVariation = output<number>();
+  readonly closeVariation = output<void>();
+
+  readonly activeRefIndex = signal<number | null>(null);
 
   readonly stageLabel = computed(() => {
     const stage = this.commentStage();
@@ -289,4 +679,35 @@ export class StudyGuideCardComponent {
   });
   readonly topColor = computed<'white' | 'black'>(() => (this.orientation() === 'white' ? 'black' : 'white'));
   readonly bottomColor = computed<'white' | 'black'>(() => this.orientation());
+
+  constructor() {
+    effect(() => {
+      // Reset sticky reference highlight whenever the comment text or position changes.
+      this.fen();
+      this.commentText();
+      this.activeRefIndex.set(null);
+    });
+  }
+
+  onRefEnter(shapes: BoardShape[]): void {
+    if (this.activeRefIndex() === null) {
+      this.referenceHover.emit(shapes);
+    }
+  }
+
+  onRefLeave(): void {
+    if (this.activeRefIndex() === null) {
+      this.referenceHover.emit([]);
+    }
+  }
+
+  onRefClick(index: number, shapes: BoardShape[]): void {
+    if (this.activeRefIndex() === index) {
+      this.activeRefIndex.set(null);
+      this.referenceHover.emit([]);
+      return;
+    }
+    this.activeRefIndex.set(index);
+    this.referenceHover.emit(shapes);
+  }
 }

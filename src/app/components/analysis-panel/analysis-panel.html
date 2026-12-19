@@ -304,7 +304,9 @@
           [fen]="fen"
           [orientation]="boardOrientation"
           [commentText]="showPgnComment ? pgnComment : ''"
+          [commentTokens]="showPgnComment ? studyCommentTokens : []"
           [commentStage]="studyCommentStage"
+          [nagSymbol]="studyNagSymbol"
           [hasBoardAnnotations]="studyHasBoardAnnotations"
           [themes]="studyThemes"
           [showThemes]="studyShowThemes"
@@ -313,12 +315,29 @@
           [canGoNextGame]="canGoNextGame"
           [showVulnerable]="studyShowVulnerable"
           [showKingZone]="studyShowKingZone"
+          [showPieceFocus]="studyShowPieceFocus"
           [coachSummary]="studyCoachSummary"
+          [authorMistake]="studyAuthorMistake"
+          [variationChips]="studyVariationChips"
+          [variationPreview]="studyVariationPreview"
+          [progressiveHint]="studyProgressiveHint"
+          [canRequestHint]="showPuzzleHint"
+          [threatStatus]="studyThreatStatus"
+          [threatSummary]="studyThreatSummary"
+          [coachDisabledReason]="studyCoachDisabledReason"
+          [woodpeckerStatsNote]="studyWoodpeckerStatsNote"
           (continueRequested)="studyContinueRequested.emit()"
           (nextPuzzleRequested)="nextGame.emit()"
           (toggleVulnerable)="studyToggleVulnerable.emit()"
           (toggleKingZone)="studyToggleKingZone.emit()"
+          (togglePieceFocus)="studyTogglePieceFocus.emit()"
+          (toggleThreat)="studyToggleThreat.emit()"
           (toggleThemes)="studyToggleThemes.emit()"
+          (hintRequested)="hintPuzzleMove.emit()"
+          (referenceHover)="studyReferenceHover.emit($event)"
+          (openVariation)="studyOpenVariation.emit($event)"
+          (stepVariation)="studyStepVariation.emit($event)"
+          (closeVariation)="studyCloseVariation.emit()"
         />
       }
       @if (hideEngine && mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) {
@@ -383,11 +402,19 @@
           </ol>
         </section>
       }
-      @if (showMoveArea && showPgnComment && pgnComment && !(studyMode && hideEngine)) {
+      @if (showMoveArea && showPgnComment && (pgnComment || studyHasBoardAnnotations) && !(studyMode && hideEngine)) {
         <section class="pgn-comment-panel">
           <section class="pgn-comment">
             <h3>Commento PGN</h3>
-            <p>{{ pgnComment }}</p>
+            @if (pgnComment) {
+              <p>{{ pgnComment }}</p>
+            }
+            @if (studyHasBoardAnnotations) {
+              <p class="pgn-annot-note">
+                <app-icon name="info" aria-hidden="true"></app-icon>
+                Annotazioni grafiche del PGN evidenziate sulla scacchiera.
+              </p>
+            }
           </section>
         </section>
       }

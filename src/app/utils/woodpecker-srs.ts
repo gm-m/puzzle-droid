@@ -2,13 +2,22 @@ import type { WoodpeckerPuzzleStats, WoodpeckerSession } from '../models/woodpec
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
-export function updatePuzzleStatsOnSuccess(session: WoodpeckerSession, puzzleIndex: number, elapsedMs: number): WoodpeckerPuzzleStats {
+export function updatePuzzleStatsOnSuccess(
+  session: WoodpeckerSession,
+  puzzleIndex: number,
+  elapsedMs: number,
+  options?: { studyMode?: boolean },
+): WoodpeckerPuzzleStats {
   const now = Date.now();
   const previous = getPuzzleStats(session, puzzleIndex);
   const nextTotalAttempts = previous.totalAttempts + 1;
-  const nextTotalSolve = previous.totalSolveTimeMs + elapsedMs;
-  const speedFactor = elapsedMs <= 15000 ? 1.25 : elapsedMs <= 45000 ? 1 : 0.8;
-  const nextEase = clamp(previous.ease + (elapsedMs <= 15000 ? 0.1 : elapsedMs > 90000 ? -0.15 : 0.02), 1.3, 2.8);
+  const isStudy = options?.studyMode === true;
+  const nextTotalSolve = isStudy ? previous.totalSolveTimeMs : previous.totalSolveTimeMs + elapsedMs;
+  const nextTimedAttempts = isStudy ? Math.max(0, previous.totalAttempts) : nextTotalAttempts;
+  const speedFactor = isStudy ? 1 : elapsedMs <= 15000 ? 1.25 : elapsedMs <= 45000 ? 1 : 0.8;
+  const nextEase = isStudy
+    ? previous.ease
+    : clamp(previous.ease + (elapsedMs <= 15000 ? 0.1 : elapsedMs > 90000 ? -0.15 : 0.02), 1.3, 2.8);
   const nextInterval = Math.max(1, Math.round(Math.max(1, previous.intervalDays) * nextEase * speedFactor));
 
   return {
@@ -16,14 +25,14 @@ export function updatePuzzleStatsOnSuccess(session: WoodpeckerSession, puzzleInd
     totalAttempts: nextTotalAttempts,
     correctAttempts: previous.correctAttempts + 1,
     totalSolveTimeMs: nextTotalSolve,
-    averageSolveTimeMs: Math.round(nextTotalSolve / nextTotalAttempts),
+    averageSolveTimeMs: isStudy ? previous.averageSolveTimeMs : Math.round(nextTotalSolve / Math.max(1, nextTimedAttempts)),
     currentStreak: previous.currentStreak + 1,
     bestStreak: Math.max(previous.bestStreak, previous.currentStreak + 1),
     ease: nextEase,
     intervalDays: nextInterval,
     dueAt: now + nextInterval * 86_400_000,
     lastAttemptAt: now,
-    lastElapsedMs: elapsedMs,
+    lastElapsedMs: isStudy ? previous.lastElapsedMs : elapsedMs,
     lastOutcome: 'solved',
     wrongAttempts: previous.wrongAttempts,
     skippedAttempts: previous.skippedAttempts,
@@ -35,11 +44,13 @@ export function updatePuzzleStatsOnFailure(
   puzzleIndex: number,
   elapsedMs: number,
   skipped = false,
+  options?: { studyMode?: boolean },
 ): WoodpeckerPuzzleStats {
   const now = Date.now();
   const previous = getPuzzleStats(session, puzzleIndex);
   const nextTotalAttempts = previous.totalAttempts + 1;
-  const nextTotalSolve = previous.totalSolveTimeMs + elapsedMs;
+  const isStudy = options?.studyMode === true;
+  const nextTotalSolve = isStudy ? previous.totalSolveTimeMs : previous.totalSolveTimeMs + elapsedMs;
 
   return {
     ...previous,
@@ -47,13 +58,13 @@ export function updatePuzzleStatsOnFailure(
     wrongAttempts: previous.wrongAttempts + (skipped ? 0 : 1),
     skippedAttempts: previous.skippedAttempts + (skipped ? 1 : 0),
     totalSolveTimeMs: nextTotalSolve,
-    averageSolveTimeMs: Math.round(nextTotalSolve / nextTotalAttempts),
+    averageSolveTimeMs: isStudy ? previous.averageSolveTimeMs : Math.round(nextTotalSolve / Math.max(1, nextTotalAttempts)),
     currentStreak: 0,
     ease: Math.max(1.3, previous.ease - 0.2),
     intervalDays: 1,
     dueAt: now + 15 * 60 * 1000,
     lastAttemptAt: now,
-    lastElapsedMs: elapsedMs,
+    lastElapsedMs: isStudy ? previous.lastElapsedMs : elapsedMs,
     lastOutcome: 'failed',
     correctAttempts: previous.correctAttempts,
     bestStreak: previous.bestStreak,

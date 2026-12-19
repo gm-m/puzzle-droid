@@ -57,6 +57,7 @@ export interface WoodpeckerPuzzleStats {
   correctAttempts: number;
   wrongAttempts: number;
   skippedAttempts: number;
+  studyAttempts?: number;
   totalSolveTimeMs: number;
   averageSolveTimeMs: number;
   currentStreak: number;
@@ -96,6 +97,7 @@ export interface WoodpeckerCycleSnapshot {
   correctAttempts: number;
   wrongAttempts: number;
   skippedAttempts: number;
+  studyAttempts?: number;
   totalSolveTimeMs: number;
   averageSolveTimeMs: number;
   accuracyPercent: number;
@@ -121,6 +123,7 @@ export interface WoodpeckerAttemptLog {
   targetDays: number;
   theme: TacticalTheme;
   skipped: boolean;
+  studyMode?: boolean;
 }
 
 export interface WoodpeckerPuzzlePerformance {
@@ -129,6 +132,7 @@ export interface WoodpeckerPuzzlePerformance {
   correctAttempts: number;
   wrongAttempts: number;
   skippedAttempts: number;
+  studyAttempts?: number;
   totalSolveTimeMs: number;
   averageSolveTimeMs: number;
   lastElapsedMs: number;
@@ -142,6 +146,7 @@ export interface WoodpeckerPgnAnalytics {
   correctAttempts: number;
   wrongAttempts: number;
   skippedAttempts: number;
+  studyAttempts?: number;
   totalSolveTimeMs: number;
   currentStreak: number;
   bestStreak: number;
@@ -174,6 +179,7 @@ export interface WoodpeckerDashboardData {
   accuracyPercent: number;
   currentStreak: number;
   averageSolveTimeSeconds: number;
+  studyAttempts?: number;
   deadlineRisk: 'basso' | 'medio' | 'alto';
   cycleTimeline: WoodpeckerCycleSnapshot[];
   failedPuzzles: FailedPuzzleSummary[];

@@ -40,7 +40,7 @@ import {
   variationsAlongLine,
   type AnalysisVariationChoice,
 } from '../../utils/analysis-tree';
-import type { PgnMoveNode } from '../../utils/pgn-tree-parser';
+import { parsePgnTree, type PgnMoveNode } from '../../utils/pgn-tree-parser';
 import { STARTING_FEN, pgnParser } from '../../utils/pgn-parser';
 import { validWoodpeckerCursor, type TacticalTheme, type WoodpeckerPuzzleStats, type WoodpeckerSession } from '../../models/woodpecker.models';
 
@@ -59,8 +59,26 @@ import { SparringStateService } from '../../services/sparring-state.service';
 import { updatePuzzleStatsOnSuccess, updatePuzzleStatsOnFailure } from '../../utils/woodpecker-srs';
 import { tacticalThemes } from '../../utils/tactical-themes';
 import { parsePgnComment, type BoardShape } from '../../utils/pgn-annotations';
-import { analyzeKingZone, analyzeVulnerablePieces } from '../../utils/board-coach';
-import type { StudyCommentStage } from '../study-guide-card/study-guide-card';
+import {
+  analyzeKingZone,
+  analyzePieceFocus,
+  analyzeVulnerablePieces,
+  buildProgressiveHint,
+  flipFenForNullMove,
+  type ProgressiveHint,
+} from '../../utils/board-coach';
+import {
+  buildVariationPreview,
+  collectStudyVariationChips,
+  findAuthorMistakeVariation,
+  formatNags,
+  tokenizeCommentReferences,
+  type CommentToken,
+  type StudyAuthorMistake,
+  type StudyVariationChip,
+  type StudyVariationPreview,
+} from '../../utils/study-helpers';
+import type { StudyCommentStage, StudyThreatStatus } from '../study-guide-card/study-guide-card';
 
 import { woodpeckerKey } from '../../utils/woodpecker-key';
 import { DailyReviewService } from '../../services/daily-review.service';
@@ -200,15 +218,99 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly isBlindfoldMode = signal(false);
   readonly arePuzzlePiecesHidden = signal(false);
   readonly blindfoldCountdown = signal(0);
+  readonly emptyLegalDests = new Map<Key, Key[]>();
   readonly isStudyMode = signal(false);
   readonly studyAwaitingContinue = signal(false);
   readonly studyPendingAutoMovePly = signal<number | null>(null);
   readonly studyShowVulnerable = signal(false);
   readonly studyShowKingZone = signal(false);
+  readonly studyShowPieceFocus = signal(false);
+  readonly studySelectedSquare = signal<Key | null>(null);
   readonly studyShowThemes = signal(true);
   readonly studyThemes = signal<string[]>([]);
+  readonly studyPgnTree = signal<PgnMoveNode | null>(null);
+  readonly studyAuthorMistake = signal<StudyAuthorMistake | null>(null);
+  readonly studyVariationPreview = signal<StudyVariationPreview | null>(null);
+  readonly studyHoverShapes = signal<BoardShape[]>([]);
+  readonly studyHintLevel = signal<0 | 1 | 2 | 3 | 4>(0);
+  readonly studyThreatStatus = signal<StudyThreatStatus>('idle');
+  readonly studyThreatSummary = signal('');
+  readonly studyThreatShapes = signal<BoardShape[]>([]);
+  private threatGeneration = 0;
+
+  readonly studyMainlineNodes = computed<PgnMoveNode[]>(() => {
+    const root = this.studyPgnTree();
+    if (!root) return [];
+    const line: PgnMoveNode[] = [root];
+    let node = root.children[0];
+    while (node) {
+      line.push(node);
+      node = node.children[0];
+    }
+    return line;
+  });
+  readonly studyCoachDisabledReason = computed(() => {
+    if (!this.isPuzzleMode() || !this.isStudyMode()) return '';
+    if (this.woodpeckerSession() !== null) {
+      return 'Coach visivo disattivato in modalità competitiva Woodpecker.';
+    }
+    if (this.arePuzzlePiecesHidden()) {
+      return 'Coach visivo disattivato finché i pezzi sono nascosti.';
+    }
+    return '';
+  });
+  readonly isStudyCoachAllowed = computed(
+    () => this.isPuzzleMode() && this.isStudyMode() && !this.arePuzzlePiecesHidden() && this.woodpeckerSession() === null,
+  );
+  readonly studyWoodpeckerStatsNote = computed(() =>
+    this.isPuzzleMode() && this.isStudyMode() && this.woodpeckerSession() !== null
+      ? 'Tempo e tentativi in modalità studio sono esclusi dalle medie di velocità Woodpecker.'
+      : '',
+  );
   readonly parsedPgnComment = computed(() => parsePgnComment(this.currentPgnComment()));
   readonly currentPgnCommentText = computed(() => this.parsedPgnComment().text);
+  readonly studyCurrentNagSymbol = computed(() => {
+    if (!this.isPuzzleMode() || !this.isStudyMode()) return '';
+    return formatNags(this.studyMainlineNodes()[this.moveCursor()]?.nags);
+  });
+  readonly studyCommentTokens = computed<CommentToken[]>(() => {
+    if (!this.isStudyMode()) return [];
+    const text = this.currentPgnCommentText();
+    if (!text) return [];
+    return tokenizeCommentReferences(text, this.currentFen());
+  });
+  readonly studyVariationChips = computed<StudyVariationChip[]>(() => {
+    if (!this.isPuzzleMode() || !this.isStudyMode()) return [];
+    return collectStudyVariationChips(this.studyMainlineNodes(), this.moveCursor());
+  });
+  readonly studyProgressiveHint = computed<ProgressiveHint | null>(() => {
+    const level = this.studyHintLevel();
+    if (level === 0 || !this.isStudyCoachAllowed() || !this.isPuzzleActive()) {
+      return null;
+    }
+    const cursor = this.moveCursor();
+    const expectedUci = this.moveHistory()[cursor] ?? '';
+    if (!expectedUci) return null;
+    const nextCommentRaw = this.studyMainlineNodes()[cursor + 1]?.comment;
+    return buildProgressiveHint({
+      fen: this.currentFen(),
+      expectedUci,
+      level,
+      themes: this.studyThemes(),
+      commentText: parsePgnComment(nextCommentRaw).text,
+    });
+  });
+  readonly boardDisplayFen = computed(() => {
+    const preview = this.studyVariationPreview();
+    return preview?.frames[preview.stepIndex]?.fen ?? this.currentFen();
+  });
+  readonly boardDisplayLastMove = computed<[Key, Key] | null>(() => {
+    const preview = this.studyVariationPreview();
+    if (preview) {
+      return preview.frames[preview.stepIndex]?.lastMove ?? null;
+    }
+    return this.boardLastMove();
+  });
   readonly studyCommentStage = computed<StudyCommentStage>(() => {
     if (!this.currentPgnCommentText()) return 'none';
     const cursor = this.moveCursor();
@@ -218,7 +320,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     return 'explanation';
   });
   readonly studyCoachAnalysis = computed<{ shapes: BoardShape[]; summary: string }>(() => {
-    if (!this.isPuzzleMode() || !this.isStudyMode() || this.arePuzzlePiecesHidden()) {
+    if (!this.isStudyCoachAllowed()) {
       return { shapes: [], summary: '' };
     }
     const fen = this.currentFen();
@@ -253,14 +355,40 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       }
     }
 
+    if (this.studyShowPieceFocus()) {
+      const selectedSq = this.studySelectedSquare();
+      if (selectedSq) {
+        const focus = analyzePieceFocus(fen, selectedSq);
+        if (focus) {
+          shapes.push(...focus.shapes);
+          parts.push(focus.summary);
+        }
+      } else {
+        parts.push('Tocca un pezzo sulla scacchiera per vederne attacchi e difese');
+      }
+    }
+
     return { shapes, summary: parts.join(' | ') };
   });
   readonly studyBoardShapes = computed<BoardShape[]>(() => {
+    const preview = this.studyVariationPreview();
+    if (preview) {
+      return preview.frames[preview.stepIndex]?.shapes ?? [];
+    }
     if (this.arePuzzlePiecesHidden()) {
       return [];
     }
     const commentShapes = this.showCurrentPgnComment() ? this.parsedPgnComment().shapes : [];
-    return [...commentShapes, ...this.studyCoachAnalysis().shapes];
+    const hintShapes = this.studyProgressiveHint()?.shapes ?? [];
+    const mistakeShapes = this.studyAuthorMistake()?.shapes ?? [];
+    return [
+      ...commentShapes,
+      ...this.studyCoachAnalysis().shapes,
+      ...mistakeShapes,
+      ...hintShapes,
+      ...this.studyThreatShapes(),
+      ...this.studyHoverShapes(),
+    ];
   });
 
   private readonly library = inject(LibraryService);
@@ -697,6 +825,24 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   onWindowKeyDown(event: KeyboardEvent): void {
     if (this.refutationStartedAt !== null || this.guessGame() || this.libraryGameDetails() !== null) {
       return;
+    }
+
+    if (this.studyVariationPreview() && isPlainKeyEvent(event)) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.closeStudyVariation();
+        return;
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        this.stepStudyVariation(-1);
+        return;
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        this.stepStudyVariation(1);
+        return;
+      }
     }
 
     if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -1147,6 +1293,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.isStudyMode.set(Boolean(selection.studyModeEnabled));
       this.studyAwaitingContinue.set(false);
       this.studyPendingAutoMovePly.set(null);
+      this.resetStudyTransientState();
       this.isBlindfoldMode.set(selection.blindfoldEnabled);
       this.arePuzzlePiecesHidden.set(false);
       this.blindfoldCountdown.set(0);
@@ -1173,6 +1320,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.studyAwaitingContinue.set(false);
       this.studyPendingAutoMovePly.set(null);
       this.studyThemes.set([]);
+      this.studyPgnTree.set(null);
+      this.resetStudyTransientState();
       this.isBlindfoldMode.set(false);
       this.arePuzzlePiecesHidden.set(false);
       this.blindfoldCountdown.set(0);
@@ -1197,6 +1346,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.studyThemes.set(
       selection.mode === 'puzzle' && currentGame ? tacticalThemes(currentGame, currentGame.initialFen, currentGame.uciMoves[0]) : [],
     );
+    if (selection.mode === 'puzzle') {
+      this.loadStudyTreeForSelection(selection);
+    }
     this.syncCurrentPgnComment();
     this.fenFeedback.set('Partita caricata dalla libreria.');
     this.pgnFeedback.set('');
@@ -1218,7 +1370,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   onBoardMove(move: BoardMove): void {
-    if (this.paused() || this.recap()) return;
+    if (this.paused() || this.recap() || this.studyVariationPreview()) return;
     this.mistake.set(null);
     if (this.isPuzzleActive()) {
       if (this.isPuzzleAutoPlaying() || this.studyAwaitingContinue()) {
@@ -1460,6 +1612,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.studyAwaitingContinue.set(false);
     this.studyPendingAutoMovePly.set(null);
     this.studyThemes.set([]);
+    this.studyPgnTree.set(null);
+    this.resetStudyTransientState();
     this.isBlindfoldMode.set(false);
     this.arePuzzlePiecesHidden.set(false);
     this.blindfoldRevealUsed = false;
@@ -1511,6 +1665,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.studyAwaitingContinue.set(false);
     this.studyPendingAutoMovePly.set(null);
     this.studyThemes.set([]);
+    this.studyPgnTree.set(null);
+    this.resetStudyTransientState();
     this.isBlindfoldMode.set(false);
     this.arePuzzlePiecesHidden.set(false);
     this.blindfoldRevealUsed = false;
@@ -1582,6 +1738,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.studyAwaitingContinue.set(false);
     this.studyPendingAutoMovePly.set(null);
     this.studyThemes.set([]);
+    this.studyPgnTree.set(null);
+    this.resetStudyTransientState();
     this.isBlindfoldMode.set(false);
     this.arePuzzlePiecesHidden.set(false);
     this.blindfoldRevealUsed = false;
@@ -1736,6 +1894,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAutoPlaying.set(false);
     this.studyAwaitingContinue.set(false);
     this.studyPendingAutoMovePly.set(null);
+    this.resetStudyTransientState();
     this.puzzleHintSquare.set(null);
     const location = this.getCurrentLibraryGameLocation();
     const expectedUci = this.moveHistory()[this.moveCursor()] ?? '';
@@ -1778,6 +1937,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.clearPuzzleAutoNextGameTimer();
     this.studyAwaitingContinue.set(false);
     this.studyPendingAutoMovePly.set(null);
+    this.resetStudyTransientState();
     this.puzzleHintSquare.set(null);
     this.markCurrentPuzzleAssistedFailure(expectedUci, 'Mossa saltata.');
 
@@ -1810,6 +1970,21 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const expectedMove = this.parseUciMove(expectedUci);
     if (!expectedUci || !expectedMove) {
       this.puzzleMessage.set('Non c’è un suggerimento disponibile in questa posizione.');
+      return;
+    }
+
+    if (this.isStudyMode() && this.isStudyCoachAllowed()) {
+      const currentLevel = this.studyHintLevel();
+      const nextLevel = Math.min(4, currentLevel + 1) as 1 | 2 | 3 | 4;
+      if (currentLevel === 0) {
+        this.markCurrentPuzzleAssistedFailure(expectedUci, 'Indizio progressivo attivato.');
+      }
+      this.studyHintLevel.set(nextLevel);
+      const hint = this.studyProgressiveHint();
+      this.puzzleHintSquare.set(hint?.hintSquare ?? null);
+      if (hint) {
+        this.puzzleMessage.set(`${hint.title}: ${hint.message}`);
+      }
       return;
     }
 
@@ -2081,16 +2256,24 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (this.currentLibrarySelection) {
       this.currentLibrarySelection = { ...this.currentLibrarySelection, studyModeEnabled: next };
       this.puzzleOptions.update(this.currentLibrarySelection.itemId, { studyMode: next });
+      if (next && !this.studyPgnTree()) {
+        this.loadStudyTreeForSelection(this.currentLibrarySelection);
+      }
     }
-    if (!next && this.studyAwaitingContinue()) {
-      this.continueStudyStep();
+    if (!next) {
+      this.resetStudyTransientState();
+      if (this.studyAwaitingContinue()) {
+        this.continueStudyStep();
+      }
     }
+    this.syncCurrentPgnComment();
   }
 
   continueStudyStep(): void {
     const pendingPly = this.studyPendingAutoMovePly();
     this.studyAwaitingContinue.set(false);
     this.studyPendingAutoMovePly.set(null);
+    this.resetStudyTransientState();
     if (pendingPly === null || !this.isPuzzleActive()) {
       return;
     }
@@ -2101,15 +2284,140 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   toggleStudyVulnerable(): void {
+    if (!this.isStudyCoachAllowed()) return;
     this.studyShowVulnerable.update((v) => !v);
   }
 
   toggleStudyKingZone(): void {
+    if (!this.isStudyCoachAllowed()) return;
     this.studyShowKingZone.update((v) => !v);
+  }
+
+  toggleStudyPieceFocus(): void {
+    if (!this.isStudyCoachAllowed()) return;
+    this.studyShowPieceFocus.update((v) => {
+      if (v) this.studySelectedSquare.set(null);
+      return !v;
+    });
+  }
+
+  onBoardSquareSelected(square: Key | null): void {
+    if (!this.isStudyCoachAllowed() || !this.studyShowPieceFocus()) {
+      return;
+    }
+    this.studySelectedSquare.set(square);
+  }
+
+  async toggleStudyThreat(): Promise<void> {
+    if (!this.isStudyCoachAllowed()) return;
+    if (this.studyThreatStatus() === 'active') {
+      this.clearStudyThreat();
+      return;
+    }
+
+    const fen = this.currentFen();
+    const cursor = this.moveCursor();
+    const nullFen = flipFenForNullMove(fen);
+    if (!nullFen) {
+      this.studyThreatStatus.set('unavailable');
+      this.studyThreatSummary.set('Minaccia non calcolabile: sei già sotto scacco o la partita è finita.');
+      this.studyThreatShapes.set([]);
+      return;
+    }
+
+    const token = ++this.threatGeneration;
+    this.studyThreatStatus.set('loading');
+    this.studyThreatSummary.set('Calcolo della minaccia avversaria…');
+    this.studyThreatShapes.set([]);
+
+    const line = await this.stockfish.evaluatePosition(nullFen, 10);
+    if (
+      token !== this.threatGeneration ||
+      this.currentFen() !== fen ||
+      this.moveCursor() !== cursor ||
+      !this.isStudyCoachAllowed()
+    ) {
+      return;
+    }
+
+    const threatUci = line?.pv?.[0] ?? '';
+    const parsed = this.parseUciMove(threatUci);
+    if (!line || !parsed) {
+      this.studyThreatStatus.set('unavailable');
+      this.studyThreatSummary.set('Motore non disponibile per calcolare la minaccia.');
+      this.studyThreatShapes.set([]);
+      return;
+    }
+
+    const san = this.toSanHistory(nullFen, [threatUci])[0] ?? threatUci;
+    const scoreText = this.formatScore(line.score);
+    this.studyThreatStatus.set('active');
+    this.studyThreatShapes.set([{ orig: parsed.from, dest: parsed.to, brush: 'red', lineWidth: 10 }]);
+    this.studyThreatSummary.set(`Minaccia se passi: ${san} (${scoreText})`);
+  }
+
+  onStudyReferenceHover(shapes: BoardShape[]): void {
+    this.studyHoverShapes.set(shapes);
+  }
+
+  openStudyVariation(nodeId: string): void {
+    const root = this.studyPgnTree();
+    if (!root) return;
+    const preview = buildVariationPreview(root, nodeId);
+    if (!preview) return;
+    this.studyHoverShapes.set([]);
+    this.studyVariationPreview.set(preview);
+  }
+
+  stepStudyVariation(delta: number): void {
+    this.studyVariationPreview.update((preview) => {
+      if (!preview) return null;
+      const nextStep = this.clamp(preview.stepIndex + delta, 0, Math.max(0, preview.frames.length - 1));
+      return nextStep === preview.stepIndex ? preview : { ...preview, stepIndex: nextStep };
+    });
+  }
+
+  closeStudyVariation(): void {
+    this.studyVariationPreview.set(null);
   }
 
   toggleStudyThemes(): void {
     this.studyShowThemes.update((v) => !v);
+  }
+
+  private clearStudyThreat(): void {
+    this.threatGeneration += 1;
+    this.studyThreatStatus.set('idle');
+    this.studyThreatSummary.set('');
+    this.studyThreatShapes.set([]);
+  }
+
+  private resetStudyTransientState(): void {
+    this.studyAuthorMistake.set(null);
+    this.studyVariationPreview.set(null);
+    this.studyHoverShapes.set([]);
+    this.studyHintLevel.set(0);
+    this.studySelectedSquare.set(null);
+    this.clearStudyThreat();
+  }
+
+  private loadStudyTreeForSelection(selection: LibraryGameSelection): void {
+    let raw = selection.rawPgn?.trim() ?? '';
+    if (!raw) {
+      const loc = this.getCurrentLibraryGameLocation();
+      if (loc) {
+        raw = pgnParser.splitPgnIntoGames(loc.item.pgn)[loc.gameIndex]?.trim() ?? '';
+      }
+    }
+    if (!raw) {
+      this.studyPgnTree.set(null);
+      return;
+    }
+    try {
+      this.studyPgnTree.set(parsePgnTree(raw));
+    } catch {
+      this.studyPgnTree.set(null);
+    }
   }
 
   showCurrentPgnComment(): boolean {
@@ -2281,6 +2589,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     this.boardLastMove.set([result.from as Key, result.to as Key]);
+    this.resetStudyTransientState();
     const newCursor = cursor + 1;
     this.moveCursor.set(newCursor);
     this.puzzleReplayLimit.update((currentLimit) => Math.max(currentLimit, newCursor));
@@ -2326,6 +2635,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     const playedUci = this.toUci(played.from as Key, played.to as Key, played.promotion);
+    const authorMistake = this.isStudyMode()
+      ? findAuthorMistakeVariation(this.studyMainlineNodes()[this.moveCursor()], playedUci)
+      : null;
+    if (authorMistake) {
+      this.studyAuthorMistake.set(authorMistake);
+    } else {
+      this.studyAuthorMistake.set(null);
+    }
     if (probe.isCheckmate()) {
       this.chess.move(played.san);
       this.boardLastMove.set([played.from as Key, played.to as Key]);
@@ -2341,7 +2658,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     if (!this.settings().puzzleEngineCheck) {
       this.mistake.set({ fen: this.chess.fen(), move: playedUci });
-    this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, 'Mossa sbagliata, riprova.');
+      const wrongMessage = authorMistake
+        ? `Mossa imprecisa (${authorMistake.san}${authorMistake.nagSymbol}): leggi la nota dell'autore e riprova.`
+        : 'Mossa sbagliata, riprova.';
+      this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, wrongMessage);
       this.syncGameState();
       return;
     }
@@ -2395,7 +2715,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     this.mistake.set({ fen: this.chess.fen(), move: playedUci });
-    this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, 'Mossa sbagliata, riprova.');
+    const authorMistake = this.studyAuthorMistake();
+    const wrongMessage = authorMistake
+      ? `Mossa imprecisa (${authorMistake.san}${authorMistake.nagSymbol}): leggi la nota dell'autore e riprova.`
+      : 'Mossa sbagliata, riprova.';
+    this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, wrongMessage);
     this.syncGameState();
   }
 
@@ -2753,7 +3077,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     const elapsedMs = this.consumePuzzleAttemptElapsedMs();
-    const updatedStats = updatePuzzleStatsOnSuccess(session, location.gameIndex, elapsedMs);
+    const isStudyAttempt = this.isStudyMode();
+    const updatedStats = updatePuzzleStatsOnSuccess(session, location.gameIndex, elapsedMs, { studyMode: isStudyAttempt });
     const failedQueue = session.failedQueue.filter((entry) => entry !== location.gameIndex);
     const puzzleStatsByIndex = {
       ...session.puzzleStatsByIndex,
@@ -2858,7 +3183,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
-    const updatedStats = updatePuzzleStatsOnFailure(session, location.gameIndex, elapsedMs, options?.skipped === true);
+    const updatedStats = updatePuzzleStatsOnFailure(session, location.gameIndex, elapsedMs, options?.skipped === true, {
+      studyMode: this.isStudyMode(),
+    });
     const failedQueue = Array.from(new Set([...session.failedQueue, location.gameIndex])).sort((a, b) => a - b);
     const solvedIndexes = session.solvedIndexes.filter((index) => index !== location.gameIndex);
     const updatedSession: WoodpeckerSession = {
@@ -2947,6 +3274,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       theme,
       session,
       skipped,
+      studyMode: this.isStudyMode(),
     });
   }
 
@@ -3682,6 +4010,16 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       const treeComment = this.activeTreeLine[cursor]?.comment?.trim();
       if (treeComment) {
         this.currentPgnComment.set(treeComment);
+        return;
+      }
+      if (this.isInVariation()) {
+        this.currentPgnComment.set('');
+        return;
+      }
+    } else if (this.isStudyMode()) {
+      const studyComment = this.studyMainlineNodes()[cursor]?.comment?.trim();
+      if (studyComment) {
+        this.currentPgnComment.set(studyComment);
         return;
       }
     }

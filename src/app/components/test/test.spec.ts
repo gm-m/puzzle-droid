@@ -27,6 +27,7 @@ describe('ChessWorkspaceComponent', () => {
   let routerNavigateByUrlSpy: Mock<Router['navigateByUrl']>;
   let setEngineListener: Mock<StockfishService['setListener']>;
   let evaluateMovesSpy: Mock<StockfishService['evaluateMoves']>;
+  let evaluatePositionSpy: Mock<StockfishService['evaluatePosition']>;
   let recordAttempt: Mock<WoodpeckerAnalyticsService['recordAttempt']>;
   let settingsValue: Record<string, unknown>;
 
@@ -36,13 +37,15 @@ describe('ChessWorkspaceComponent', () => {
 
     setEngineListener = vi.fn<StockfishService['setListener']>();
     evaluateMovesSpy = vi.fn<StockfishService['evaluateMoves']>().mockResolvedValue(null);
-    const stockfishMock: Pick<StockfishService, 'setListener' | 'init' | 'analyze' | 'stop' | 'destroy' | 'evaluateMoves'> = {
+    evaluatePositionSpy = vi.fn<StockfishService['evaluatePosition']>().mockResolvedValue(null);
+    const stockfishMock: Pick<StockfishService, 'setListener' | 'init' | 'analyze' | 'stop' | 'destroy' | 'evaluateMoves' | 'evaluatePosition'> = {
       setListener: setEngineListener,
       init: vi.fn().mockName('init'),
       analyze: vi.fn().mockName('analyze').mockReturnValue(true),
       stop: vi.fn().mockName('stop'),
       destroy: vi.fn().mockName('destroy'),
       evaluateMoves: evaluateMovesSpy,
+      evaluatePosition: evaluatePositionSpy,
     };
 
     settingsValue = {
@@ -561,6 +564,124 @@ describe('ChessWorkspaceComponent', () => {
       component.continueStudyStep();
       expect(component.studyAwaitingContinue()).toBe(false);
       expect(component.isPuzzleAutoPlaying()).toBe(true);
+    });
+
+    it('should handle PGN variations, author mistake notes, preview stepping, and comment reference highlights in study mode', () => {
+      const fen = '8/4k3/8/8/3KP3/8/8/8 w - - 0 1';
+      const rawPgn = [
+        '[Event "Study"]',
+        '[SetUp "1"]',
+        `[FEN "${fen}"]`,
+        '',
+        '{Osserva le case e5 e d5.}',
+        '1. Ke5! {Prende opposizione diretta su e7. [%cal Ge5e7]}',
+        '(1. Kd5? {Permette Kd7. [%csl Rd7]} 1... Kd7 2. e5 Ke7)',
+        '1... Kd7 2. Kf6 Ke8 3. Ke6 1-0',
+      ].join('\n');
+
+      component.onLibraryGameSelected({
+        ...buildSelection(fen, ['d4e5', 'e7d7', 'e5f6', 'd7e8', 'f6e6']),
+        studyModeEnabled: true,
+        rawPgn,
+      });
+
+      expect(component.studyCommentTokens().some((t) => t.kind === 'ref' && t.text === 'e5')).toBe(true);
+      component.onStudyReferenceHover([{ orig: 'e5', brush: 'yellow' }]);
+      expect(component.studyBoardShapes()).toContainEqual({ orig: 'e5', brush: 'yellow' });
+      component.onStudyReferenceHover([]);
+
+      component.onBoardMove({ from: 'd4', to: 'd5' });
+      expect(component.studyAuthorMistake()?.san).toBe('Kd5');
+      expect(component.studyAuthorMistake()?.nagSymbol).toBe('?');
+      expect(component.studyAuthorMistake()?.commentText).toContain('Kd7');
+      expect(component.puzzleMessage()).toContain('nota dell\'autore');
+
+      // Preview the trap variation on the board without mutating puzzle cursor/FEN
+      const trapNodeId = component.studyAuthorMistake()!.nodeId;
+      component.openStudyVariation(trapNodeId);
+      expect(component.studyVariationPreview()?.stepIndex).toBe(0);
+      expect(component.boardDisplayFen()).not.toBe(fen);
+      expect(component.currentFen()).toBe(fen);
+      expect(component.moveCursor()).toBe(0);
+
+      component.stepStudyVariation(1);
+      expect(component.studyVariationPreview()?.stepIndex).toBe(1);
+      component.closeStudyVariation();
+      expect(component.studyVariationPreview()).toBeNull();
+      expect(component.boardDisplayFen()).toBe(fen);
+
+      // Play the correct move to verify NAG badge and variation chips
+      component.onBoardMove({ from: 'd4', to: 'e5' });
+      expect(component.studyCurrentNagSymbol()).toBe('!');
+      expect(component.studyVariationChips().map((c) => c.label)).toEqual(['1. Kd5?']);
+    });
+
+    it('should provide progressive hints, null-move threat, and piece focus in study mode', async () => {
+      const fen = '3k4/8/3K4/8/8/8/8/R7 w - - 0 1';
+      component.onLibraryGameSelected({
+        ...buildSelection(fen, ['a1a8']),
+        studyModeEnabled: true,
+      });
+
+      // Progressive hints 1 -> 2 -> 3 -> 4
+      component.onPuzzleHint();
+      expect(component.studyProgressiveHint()?.level).toBe(1);
+      expect(component.puzzleHintSquare()).toBeNull();
+
+      component.onPuzzleHint();
+      expect(component.studyProgressiveHint()?.level).toBe(2);
+      expect(component.puzzleHintSquare()).toBeNull();
+
+      component.onPuzzleHint();
+      expect(component.studyProgressiveHint()?.level).toBe(3);
+      expect(component.puzzleHintSquare()).toBe('a1');
+
+      component.onPuzzleHint();
+      expect(component.studyProgressiveHint()?.level).toBe(4);
+      expect(component.studyBoardShapes()).toContainEqual({ orig: 'a1', dest: 'a8', brush: 'green', lineWidth: 10 });
+
+      // Piece focus
+      component.toggleStudyPieceFocus();
+      component.onBoardSquareSelected('d6');
+      expect(component.studyCoachAnalysis().summary).toContain('Re d6');
+
+      // Null-move threat
+      evaluatePositionSpy.mockResolvedValue({
+        multipv: 1,
+        depth: 10,
+        score: { type: 'cp', value: 0 },
+        pv: ['d8e8'],
+      });
+      await component.toggleStudyThreat();
+      expect(evaluatePositionSpy).toHaveBeenCalledWith('3k4/8/3K4/8/8/8/8/R7 b - - 0 1', 10);
+      expect(component.studyThreatStatus()).toBe('active');
+      expect(component.studyThreatShapes()).toEqual([{ orig: 'd8', dest: 'e8', brush: 'red', lineWidth: 10 }]);
+      expect(component.studyThreatSummary()).toContain('Ke8');
+    });
+
+    it('should disable visual coach and tag Woodpecker attempts when study mode is enabled on Woodpecker', () => {
+      const fen = '3k4/8/3K4/8/8/8/8/R7 w - - 0 1';
+      component.libraryItems.set([{
+        id: 'wp-study',
+        name: 'Woodpecker Study',
+        pgn: '',
+        mode: 'puzzle',
+        games: [{ id: 'wp-study-g1', initialFen: fen, uciMoves: ['a1a8'], positions: [] }],
+      }]);
+      component.onLibraryGameSelected({
+        ...buildSelection(fen, ['a1a8']),
+        itemId: 'wp-study',
+        gameId: 'wp-study-g1',
+        woodpeckerEnabled: true,
+        studyModeEnabled: true,
+      });
+
+      expect(component.isStudyCoachAllowed()).toBe(false);
+      expect(component.studyCoachDisabledReason()).toContain('Woodpecker');
+      expect(component.studyWoodpeckerStatsNote()).toContain('esclusi');
+
+      component.onBoardMove({ from: 'a1', to: 'a8' });
+      expect(recordAttempt).toHaveBeenCalledWith(expect.objectContaining({ correct: true, studyMode: true }));
     });
   });
 

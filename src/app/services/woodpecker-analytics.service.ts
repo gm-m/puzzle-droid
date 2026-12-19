@@ -38,6 +38,7 @@ export interface RecordAttemptInput {
   theme: TacticalTheme;
   session: WoodpeckerSession | null;
   skipped: boolean;
+  studyMode?: boolean;
 }
 
 @Injectable({
@@ -52,6 +53,7 @@ export class WoodpeckerAnalyticsService {
     const entry = this.ensureEntry(input.pgnId, input.pgnName);
     const elapsedMs = Math.max(0, Math.trunc(input.elapsedMs));
 
+    const isStudyAttempt = input.studyMode === true;
     const attempt: WoodpeckerAttemptLog = {
       at: now,
       pgnId: input.pgnId,
@@ -63,12 +65,17 @@ export class WoodpeckerAnalyticsService {
       targetDays: Math.max(1, Math.trunc(input.targetDays)),
       theme: input.theme,
       skipped: input.skipped === true,
+      ...(isStudyAttempt ? { studyMode: true } : {}),
     };
 
     entry.pgnName = input.pgnName;
     entry.totalAttempts += 1;
     entry.lastAttemptAt = now;
-    entry.totalSolveTimeMs += elapsedMs;
+    if (isStudyAttempt) {
+      entry.studyAttempts = (entry.studyAttempts ?? 0) + 1;
+    } else {
+      entry.totalSolveTimeMs += elapsedMs;
+    }
 
     if (attempt.correct) {
       entry.correctAttempts += 1;
@@ -87,19 +94,22 @@ export class WoodpeckerAnalyticsService {
 
     const puzzleKey = String(attempt.puzzleIndex);
     const puzzle = entry.puzzlePerformance[puzzleKey] ?? this.createPuzzlePerformance(attempt.puzzleIndex, attempt.theme);
+    const nextStudyAttempts = (puzzle.studyAttempts ?? 0) + (isStudyAttempt ? 1 : 0);
     const nextPuzzle: WoodpeckerPuzzlePerformance = {
       ...puzzle,
       theme: attempt.theme,
       lastAttemptAt: now,
-      lastElapsedMs: elapsedMs,
-      totalSolveTimeMs: puzzle.totalSolveTimeMs + elapsedMs,
+      lastElapsedMs: isStudyAttempt ? puzzle.lastElapsedMs : elapsedMs,
+      totalSolveTimeMs: isStudyAttempt ? puzzle.totalSolveTimeMs : puzzle.totalSolveTimeMs + elapsedMs,
       correctAttempts: puzzle.correctAttempts + (attempt.correct ? 1 : 0),
       wrongAttempts: puzzle.wrongAttempts + (attempt.correct || attempt.skipped ? 0 : 1),
       skippedAttempts: puzzle.skippedAttempts + (attempt.skipped ? 1 : 0),
+      ...(nextStudyAttempts > 0 ? { studyAttempts: nextStudyAttempts } : {}),
       averageSolveTimeMs: 0,
     };
     const puzzleAttempts = nextPuzzle.correctAttempts + nextPuzzle.wrongAttempts + nextPuzzle.skippedAttempts;
-    nextPuzzle.averageSolveTimeMs = puzzleAttempts > 0 ? Math.round(nextPuzzle.totalSolveTimeMs / puzzleAttempts) : 0;
+    const timedPuzzleAttempts = Math.max(0, puzzleAttempts - nextStudyAttempts);
+    nextPuzzle.averageSolveTimeMs = timedPuzzleAttempts > 0 ? Math.round(nextPuzzle.totalSolveTimeMs / timedPuzzleAttempts) : 0;
     entry.puzzlePerformance[puzzleKey] = nextPuzzle;
 
     const cycleKey = String(attempt.cycle);
@@ -126,7 +136,9 @@ export class WoodpeckerAnalyticsService {
     }
 
     const accuracyPercent = entry.totalAttempts > 0 ? Math.round((entry.correctAttempts / entry.totalAttempts) * 100) : 0;
-    const averageSolveTimeMs = entry.totalAttempts > 0 ? Math.round(entry.totalSolveTimeMs / entry.totalAttempts) : 0;
+    const studyAttempts = entry.studyAttempts ?? 0;
+    const timedAttempts = Math.max(0, entry.totalAttempts - studyAttempts);
+    const averageSolveTimeMs = timedAttempts > 0 ? Math.round(entry.totalSolveTimeMs / timedAttempts) : 0;
     const cycleTimeline = Object.values(entry.cycleSnapshots).sort((a, b) => a.cycle - b.cycle);
     const activeCycle = cycleTimeline.at(-1);
     const session = this.findSessionByPgnId(pgnId);
@@ -151,6 +163,7 @@ export class WoodpeckerAnalyticsService {
       accuracyPercent,
       currentStreak: entry.currentStreak,
       averageSolveTimeSeconds: Number((averageSolveTimeMs / 1000).toFixed(1)),
+      studyAttempts,
       deadlineRisk: activeCycle?.deadlineRisk ?? 'basso',
       cycleTimeline,
       failedPuzzles,
@@ -320,11 +333,14 @@ export class WoodpeckerAnalyticsService {
     session: WoodpeckerSession | null,
     now: number,
   ): WoodpeckerCycleSnapshot {
+    const isStudyAttempt = attempt.studyMode === true;
     const attempts = previous.attempts + 1;
+    const studyAttempts = (previous.studyAttempts ?? 0) + (isStudyAttempt ? 1 : 0);
+    const timedAttempts = Math.max(0, attempts - studyAttempts);
     const correctAttempts = previous.correctAttempts + (attempt.correct ? 1 : 0);
     const wrongAttempts = previous.wrongAttempts + (attempt.correct || attempt.skipped ? 0 : 1);
     const skippedAttempts = previous.skippedAttempts + (attempt.skipped ? 1 : 0);
-    const totalSolveTimeMs = previous.totalSolveTimeMs + attempt.elapsedMs;
+    const totalSolveTimeMs = isStudyAttempt ? previous.totalSolveTimeMs : previous.totalSolveTimeMs + attempt.elapsedMs;
     const solvedCount = session?.solvedIndexes.length ?? previous.solvedCount;
     const gameCount = session?.gameCount ?? previous.gameCount;
     const progressPercent = gameCount > 0 ? Math.round((solvedCount / gameCount) * 100) : previous.progressPercent;
@@ -349,8 +365,9 @@ export class WoodpeckerAnalyticsService {
       correctAttempts,
       wrongAttempts,
       skippedAttempts,
+      ...(studyAttempts > 0 ? { studyAttempts } : {}),
       totalSolveTimeMs,
-      averageSolveTimeMs: attempts > 0 ? Math.round(totalSolveTimeMs / attempts) : 0,
+      averageSolveTimeMs: timedAttempts > 0 ? Math.round(totalSolveTimeMs / timedAttempts) : 0,
       accuracyPercent,
       progressPercent,
       remainingDays,

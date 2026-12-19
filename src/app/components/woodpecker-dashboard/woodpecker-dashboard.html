@@ -53,6 +53,11 @@
           <div><dt>Tempo medio</dt><dd>{{ vm.averageSolveTimeSeconds }}s</dd></div>
           <div><dt>Serie</dt><dd>{{ vm.currentStreak }}</dd></div>
         </dl>
+        @if (vm.studyAttempts) {
+          <p class="empty-message compact">
+            {{ vm.studyAttempts }} tentativ{{ vm.studyAttempts === 1 ? 'o' : 'i' }} in modalità studio esclus{{ vm.studyAttempts === 1 ? 'o' : 'i' }} dalle medie di velocità.
+          </p>
+        }
       </section>
       @if (themes().length) {
         <section class="ui-card status-overview">

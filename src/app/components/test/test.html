@@ -174,13 +174,24 @@
           [showPgnComment]="showCurrentPgnComment()"
           [studyMode]="isStudyMode()"
           [studyCommentStage]="studyCommentStage()"
+          [studyCommentTokens]="studyCommentTokens()"
+          [studyNagSymbol]="studyCurrentNagSymbol()"
           [studyHasBoardAnnotations]="parsedPgnComment().shapes.length > 0"
           [studyThemes]="studyThemes()"
           [studyShowThemes]="studyShowThemes()"
           [studyAwaitingContinue]="studyAwaitingContinue()"
           [studyShowVulnerable]="studyShowVulnerable()"
           [studyShowKingZone]="studyShowKingZone()"
+          [studyShowPieceFocus]="studyShowPieceFocus()"
           [studyCoachSummary]="studyCoachAnalysis().summary"
+          [studyAuthorMistake]="studyAuthorMistake()"
+          [studyVariationChips]="studyVariationChips()"
+          [studyVariationPreview]="studyVariationPreview()"
+          [studyProgressiveHint]="studyProgressiveHint()"
+          [studyThreatStatus]="studyThreatStatus()"
+          [studyThreatSummary]="studyThreatSummary()"
+          [studyCoachDisabledReason]="studyCoachDisabledReason()"
+          [studyWoodpeckerStatsNote]="studyWoodpeckerStatsNote()"
           [showEngineArea]="true"
           [showMoveArea]="true"
           (analyze)="analyzePosition()"
@@ -218,7 +229,13 @@
           (studyContinueRequested)="continueStudyStep()"
           (studyToggleVulnerable)="toggleStudyVulnerable()"
           (studyToggleKingZone)="toggleStudyKingZone()"
+          (studyTogglePieceFocus)="toggleStudyPieceFocus()"
+          (studyToggleThreat)="toggleStudyThreat()"
           (studyToggleThemes)="toggleStudyThemes()"
+          (studyReferenceHover)="onStudyReferenceHover($event)"
+          (studyOpenVariation)="openStudyVariation($event)"
+          (studyStepVariation)="stepStudyVariation($event)"
+          (studyCloseVariation)="closeStudyVariation()"
         ></app-analysis-panel>
         <section class="board-section" [class.reserve-eval-space]="isPuzzleMode() && showEvalBar() && isEngineHidden()">
           <div class="board-stage">
@@ -226,9 +243,9 @@
             <app-chess-board
               #boardHostRef
               class="board-host"
-              [fen]="currentFen()"
+              [fen]="boardDisplayFen()"
               [turnColor]="turnColor()"
-              [legalDests]="legalDests()"
+              [legalDests]="studyVariationPreview() ? emptyLegalDests : legalDests()"
               [orientation]="boardOrientation()"
               [bestMoveArrow]="arePuzzlePiecesHidden() || !settings().multiPvArrows ? null : bestMoveArrow()"
               [multiPvArrows]="multiPvArrows()"
@@ -241,9 +258,10 @@
               [is3d]="settings().is3d"
               [highlightLastMove]="settings().highlightLastMove"
               [hidePieces]="arePuzzlePiecesHidden()"
-              [lastMove]="boardLastMove()"
+              [lastMove]="boardDisplayLastMove()"
               [autoPromoteToQueen]="settings().autoQueen && !isPuzzleMode()"
               (moved)="onBoardMove($event)"
+              (squareSelected)="onBoardSquareSelected($event)"
             ></app-chess-board>
           </div>
         </section>

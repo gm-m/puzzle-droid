@@ -74,6 +74,7 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
   @Input() autoPromoteToQueen = false;
 
   @Output() moved = new EventEmitter<BoardMove>();
+  @Output() squareSelected = new EventEmitter<Key | null>();
 
   @ViewChild('boardHost', { static: true })
   private readonly boardHost!: ElementRef<HTMLDivElement>;
@@ -236,6 +237,9 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
         events: {
           after: (from: Key, to: Key) => this.onBoardMove(from, to),
         },
+      },
+      events: {
+        select: (key: Key) => this.squareSelected.emit(key ?? null),
       },
     };
   }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeKingZone, analyzeVulnerablePieces } from './board-coach';
+import {
+  analyzeKingZone,
+  analyzePieceFocus,
+  analyzeVulnerablePieces,
+  buildProgressiveHint,
+  flipFenForNullMove,
+} from './board-coach';
 
 describe('board-coach', () => {
   it('detects undefended enemy targets and own pieces at risk', () => {
@@ -50,5 +56,53 @@ describe('board-coach', () => {
 
     expect(zone.escapeSquares).toEqual([]);
     expect(zone.controlledSquares.sort()).toEqual(['c7', 'c8', 'd7', 'e7', 'e8']);
+  });
+
+  it('flips turn for null-move threat check and rejects positions already in check', () => {
+    const quietFen = '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1';
+    expect(flipFenForNullMove(quietFen)).toBe('4k3/8/8/8/8/8/4R3/4K3 b - - 0 1');
+
+    const checkFen = '4k3/4R3/8/8/8/8/8/4K3 b - - 1 1';
+    expect(flipFenForNullMove(checkFen)).toBeNull();
+  });
+
+  it('analyzes attacks and defenses of a selected piece', () => {
+    // White rook on e4 attacks black knight on e7 and defends white bishop on b4
+    const fen = '4k3/4n3/8/8/1B2R3/8/8/4K3 w - - 0 1';
+    const focus = analyzePieceFocus(fen, 'e4');
+    expect(focus).not.toBeNull();
+    expect(focus?.pieceName).toBe('Torre');
+    expect(focus?.attacks).toEqual(['e7']);
+    expect(focus?.defends).toEqual(['b4']);
+    expect(focus?.summary).toContain('attacca e7');
+    expect(focus?.summary).toContain('difende b4');
+    expect(analyzePieceFocus(fen, 'a1')).toBeNull();
+  });
+
+  it('builds progressive hints across all four scaffolding levels', () => {
+    const fen = '3k4/8/3K4/8/8/8/8/R7 w - - 0 1';
+    const h1 = buildProgressiveHint({ fen, expectedUci: 'a1a8', level: 1, themes: ['Finale', 'Matto'] });
+    const h2 = buildProgressiveHint({ fen, expectedUci: 'a1a8', level: 2 });
+    const h3 = buildProgressiveHint({ fen, expectedUci: 'a1a8', level: 3 });
+    const h4 = buildProgressiveHint({
+      fen,
+      expectedUci: 'a1a8',
+      level: 4,
+      commentText: 'Chiude l\'ottava traversa.',
+    });
+
+    expect(h1?.hintSquare).toBeNull();
+    expect(h1?.shapes).toEqual([]);
+    expect(h1?.message).toContain('Finale');
+
+    expect(h2?.hintSquare).toBeNull();
+    expect(h2?.shapes).toEqual([{ orig: 'd8', brush: 'red' }]);
+
+    expect(h3?.hintSquare).toBe('a1');
+    expect(h3?.message).toContain('Torre');
+
+    expect(h4?.title).toBe('Mossa: Ra8#');
+    expect(h4?.message).toBe('Chiude l\'ottava traversa.');
+    expect(h4?.shapes).toEqual([{ orig: 'a1', dest: 'a8', brush: 'green', lineWidth: 10 }]);
   });
 });

@@ -15,6 +15,32 @@ export interface KingZoneAnalysis {
   shapes: BoardShape[];
 }
 
+export interface PieceFocusAnalysis {
+  square: Key;
+  pieceName: string;
+  attacks: Key[];
+  defends: Key[];
+  shapes: BoardShape[];
+  summary: string;
+}
+
+export interface ProgressiveHint {
+  level: 1 | 2 | 3 | 4;
+  title: string;
+  message: string;
+  hintSquare: Key | null;
+  shapes: BoardShape[];
+}
+
+const PIECE_NAMES_IT: Record<PieceSymbol, string> = {
+  p: 'Pedone',
+  n: 'Cavallo',
+  b: 'Alfiere',
+  r: 'Torre',
+  q: 'Donna',
+  k: 'Re',
+};
+
 const PIECE_VALUES: Record<PieceSymbol, number> = {
   p: 1,
   n: 3,
@@ -126,5 +152,228 @@ export function analyzeKingZone(fen: string, targetKingColor: 'white' | 'black')
     escapeSquares,
     controlledSquares,
     shapes,
+  };
+}
+
+export function flipFenForNullMove(fen: string): string | null {
+  const chess = new Chess();
+  try {
+    chess.load(fen);
+  } catch {
+    return null;
+  }
+
+  if (chess.isCheck() || chess.isGameOver()) {
+    return null;
+  }
+
+  const parts = chess.fen().trim().split(/\s+/);
+  if (parts.length < 4) {
+    return null;
+  }
+
+  parts[1] = parts[1] === 'w' ? 'b' : 'w';
+  parts[3] = '-';
+  const flippedFen = parts.join(' ');
+
+  const probe = new Chess();
+  try {
+    probe.load(flippedFen);
+  } catch {
+    return null;
+  }
+
+  return flippedFen;
+}
+
+export function analyzePieceFocus(fen: string, square: Key): PieceFocusAnalysis | null {
+  const chess = new Chess();
+  try {
+    chess.load(fen);
+  } catch {
+    return null;
+  }
+
+  const piece = chess.get(square as Square);
+  if (!piece) {
+    return null;
+  }
+
+  const attacks: Key[] = [];
+  const defends: Key[] = [];
+  const shapes: BoardShape[] = [{ orig: square, brush: 'yellow' }];
+
+  for (const row of chess.board()) {
+    for (const target of row) {
+      if (!target || target.square === square) continue;
+      if (target.type === 'k' && target.color === piece.color) continue;
+      const targetAttackers = chess.attackers(target.square, piece.color);
+      if (!targetAttackers.includes(square as Square)) continue;
+
+      const targetKey = target.square as Key;
+      if (target.color === piece.color) {
+        defends.push(targetKey);
+        shapes.push({ orig: square, dest: targetKey, brush: 'blue', lineWidth: 7 });
+      } else {
+        attacks.push(targetKey);
+        shapes.push({ orig: square, dest: targetKey, brush: 'red', lineWidth: 8 });
+      }
+    }
+  }
+
+  const pieceName = PIECE_NAMES_IT[piece.type];
+  const parts: string[] = [];
+  if (attacks.length > 0) parts.push(`attacca ${attacks.join(', ')}`);
+  if (defends.length > 0) parts.push(`difende ${defends.join(', ')}`);
+
+  return {
+    square,
+    pieceName,
+    attacks,
+    defends,
+    shapes,
+    summary: parts.length > 0
+      ? `${pieceName} ${square}: ${parts.join(' · ')}`
+      : `${pieceName} ${square}: nessun attacco o difesa diretta`,
+  };
+}
+
+export interface ProgressiveHintInput {
+  fen: string;
+  expectedUci: string;
+  level: 1 | 2 | 3 | 4;
+  themes?: string[];
+  commentText?: string;
+}
+
+export function buildProgressiveHint(input: ProgressiveHintInput): ProgressiveHint | null {
+  const { fen, expectedUci, level, themes = [], commentText = '' } = input;
+  if (expectedUci.length < 4) {
+    return null;
+  }
+
+  const from = expectedUci.slice(0, 2) as Key;
+  const to = expectedUci.slice(2, 4) as Key;
+  const promoChar = expectedUci.slice(4, 5).toLowerCase();
+  const promotion =
+    promoChar === 'q' || promoChar === 'r' || promoChar === 'b' || promoChar === 'n'
+      ? (promoChar as 'q' | 'r' | 'b' | 'n')
+      : undefined;
+
+  const chess = new Chess();
+  try {
+    chess.load(fen);
+  } catch {
+    return null;
+  }
+
+  const enemyColor: Color = chess.turn() === 'w' ? 'b' : 'w';
+  const enemyKingSq = chess.findPiece({ type: 'k', color: enemyColor })[0] as Key | undefined;
+
+  let played;
+  try {
+    played = chess.move({ from, to, promotion });
+  } catch {
+    return null;
+  }
+  if (!played) {
+    return null;
+  }
+
+  const pieceName = PIECE_NAMES_IT[played.piece];
+  const isMate = chess.isCheckmate();
+  const isCheck = chess.isCheck();
+  const capturedName = played.captured ? PIECE_NAMES_IT[played.captured] : null;
+  const isPromotion = Boolean(played.promotion);
+  const isCastle = played.san === 'O-O' || played.san === 'O-O-O';
+
+  if (level === 1) {
+    let message: string;
+    if (themes.length > 0) {
+      message = `Tema chiave: ${themes.join(' · ')}.`;
+    } else if (isMate) {
+      message = 'Cerca una rete di scacco matto.';
+    } else if (isCheck) {
+      message = 'Cerca una mossa forzante con scacco.';
+    } else if (capturedName) {
+      message = 'Cerca una cattura tattica o un guadagno di materiale.';
+    } else if (isPromotion) {
+      message = 'Sfrutta la spinta del pedone verso la promozione.';
+    } else if (isCastle) {
+      message = 'Metti al sicuro il Re e collega le Torri.';
+    } else {
+      message = 'Cerca una mossa silenziosa che migliora la coordinazione o limita il Re avversario.';
+    }
+    return {
+      level: 1,
+      title: 'Tema / Obiettivo',
+      message,
+      hintSquare: null,
+      shapes: [],
+    };
+  }
+
+  if (level === 2) {
+    if (capturedName) {
+      return {
+        level: 2,
+        title: 'Bersaglio chiave',
+        message: `Osserva il bersaglio: ${capturedName} su ${to}.`,
+        hintSquare: null,
+        shapes: [{ orig: to, brush: 'red' }],
+      };
+    }
+    if ((isCheck || isMate) && enemyKingSq) {
+      return {
+        level: 2,
+        title: 'Bersaglio chiave',
+        message: `Concentrati sul Re avversario su ${enemyKingSq} e sulle sue case di fuga.`,
+        hintSquare: null,
+        shapes: [{ orig: enemyKingSq, brush: 'red' }],
+      };
+    }
+    if (isPromotion) {
+      return {
+        level: 2,
+        title: 'Casa chiave',
+        message: `La casa di promozione decisiva è ${to}.`,
+        hintSquare: null,
+        shapes: [{ orig: to, brush: 'yellow' }],
+      };
+    }
+    return {
+      level: 2,
+      title: 'Casa chiave',
+      message: `Guarda la casa ${to}: controllarla o occuparla è decisivo.`,
+      hintSquare: null,
+      shapes: [{ orig: to, brush: 'blue' }],
+    };
+  }
+
+  if (level === 3) {
+    return {
+      level: 3,
+      title: 'Pezzo da muovere',
+      message: `Muovi: ${pieceName} in ${from}.`,
+      hintSquare: from,
+      shapes: [{ orig: from, brush: 'yellow' }],
+    };
+  }
+
+  const trimmedComment = commentText.trim();
+  const fallbackExplanation = isMate
+    ? `${played.san} dà scacco matto!`
+    : isCheck
+      ? `${played.san} dà scacco e guida l'attacco.`
+      : capturedName
+        ? `${played.san} cattura ${capturedName} in ${to}.`
+        : `${played.san} è la mossa chiave della linea.`;
+
+  return {
+    level: 4,
+    title: `Mossa: ${played.san}`,
+    message: trimmedComment || fallbackExplanation,
+    hintSquare: from,
+    shapes: [{ orig: from, dest: to, brush: 'green', lineWidth: 10 }],
   };
 }

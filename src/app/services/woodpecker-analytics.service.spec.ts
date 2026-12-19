@@ -95,4 +95,30 @@ describe('WoodpeckerAnalyticsService', () => {
     expect(service.getDashboardData('test-pgn')?.distinctWrongPuzzleCount).toBe(3);
     expect(service.getDashboardData('other-pgn')?.distinctWrongPuzzleCount).toBe(1);
   });
+
+  it('excludes study mode attempts from Woodpecker speed averages while tracking their count', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
+
+    const base = {
+      pgnId: 'study-pgn',
+      pgnName: 'Study.pgn',
+      puzzleIndex: 0,
+      correct: true,
+      skipped: false,
+      cycle: 1,
+      targetDays: 28,
+      theme: 'Manovra',
+      session: null,
+    } as const;
+
+    service.recordAttempt({ ...base, elapsedMs: 10_000, studyMode: false });
+    service.recordAttempt({ ...base, puzzleIndex: 1, elapsedMs: 120_000, studyMode: true });
+
+    const dashboard = service.getDashboardData('study-pgn');
+    expect(dashboard?.studyAttempts).toBe(1);
+    expect(dashboard?.averageSolveTimeSeconds).toBe(10);
+    expect(dashboard?.cycleTimeline[0].averageSolveTimeMs).toBe(10_000);
+    expect(dashboard?.cycleTimeline[0].studyAttempts).toBe(1);
+  });
 });

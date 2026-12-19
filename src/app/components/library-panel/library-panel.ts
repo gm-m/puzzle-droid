@@ -33,6 +33,7 @@ export interface LibraryGameSelection {
   initialFen: string;
   fullUciHistory: string[];
   positions: PgnLibraryPosition[];
+  rawPgn?: string;
   autoPlayFirstMove: boolean;
   autoAdvanceOnSuccess: boolean;
   autoRotateBoardOnTurn: boolean;
