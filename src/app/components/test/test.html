@@ -1,6 +1,7 @@
 <main id="main-content" class="layout-shell" tabindex="-1" [class.puzzle-session]="activeView() === 'analysis' && isPuzzleMode()">
   @if (activeView() === 'analysis' && isPuzzleMode()) {
     <header class="app-topbar puzzle-topbar"
+      data-tour="puzzle-turn"
       [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
       [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null">
       <div class="puzzle-heading">
@@ -52,6 +53,7 @@
           <button
             type="button"
             class="puzzle-study-toggle"
+            data-tour="puzzle-study"
             [class.active]="isStudyMode()"
             [attr.aria-pressed]="isStudyMode()"
             [attr.aria-label]="i18n.t('ws.studyToggleAria')"
@@ -236,9 +238,15 @@
           (studyOpenVariation)="openStudyVariation($event)"
           (studyStepVariation)="stepStudyVariation($event)"
           (studyCloseVariation)="closeStudyVariation()"
-        ></app-analysis-panel>
+        >
+          <app-onboarding-guide
+            workspace-onboarding
+            mode="section"
+            [section]="isPuzzleMode() ? 'puzzle' : 'analysis'"
+          ></app-onboarding-guide>
+        </app-analysis-panel>
         <section class="board-section" [class.reserve-eval-space]="isPuzzleMode() && showEvalBar() && isEngineHidden()">
-          <div class="board-stage">
+          <div class="board-stage" data-tour="puzzle-board">
             <app-eval-bar [score]="primaryScore()" [hidden]="!showEvalBar() || isEngineHidden()"></app-eval-bar>
             <app-chess-board
               #boardHostRef
@@ -301,6 +309,7 @@
         (positionBookmarkDeleted)="deletePositionBookmark($event)"
         (woodpeckerSessionDeleteRequested)="onLibraryWoodpeckerSessionDeleteRequested($event)"
         (woodpeckerTargetDaysChanged)="onLibraryWoodpeckerTargetDaysChanged($event)"
+        (onboardingAnalysisRequested)="setActiveView('analysis')"
       ></app-library-panel>
     }
 
@@ -383,6 +392,28 @@
         <p class="game-details-empty">{{ i18n.t('ws.detailsEmpty') }}</p>
       }
     </app-dialog>
+
+    @if (activeOnboardingHint(); as hint) {
+      <aside class="onboarding-contextual-hint" [class.above-toast]="toastMessage()" [attr.aria-label]="i18n.t(hint.titleKey)">
+        <span class="onboarding-hint-icon" aria-hidden="true">
+          <app-icon [name]="hint.icon"></app-icon>
+        </span>
+        <span class="onboarding-hint-copy">
+          <strong>{{ i18n.t(hint.titleKey) }}</strong>
+          <span>{{ i18n.t(hint.descKey) }}</span>
+        </span>
+        <span class="onboarding-hint-actions">
+          @if (hint.actionKey) {
+            <button type="button" class="onboarding-hint-action" (click)="onOnboardingHintAction(hint)">
+              {{ i18n.t(hint.actionKey) }}
+            </button>
+          }
+          <button type="button" class="onboarding-hint-close" [attr.aria-label]="i18n.t('onboarding.hint.dismiss')" (click)="dismissOnboardingHint(hint)">
+            <app-icon name="close"></app-icon>
+          </button>
+        </span>
+      </aside>
+    }
 
     @if (toastMessage()) {
       <app-toast [message]="toastMessage()" [tone]="toastTone()" (closed)="clearToast()"></app-toast>

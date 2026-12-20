@@ -166,6 +166,26 @@
     </section>
     <section class="settings-group">
       <h2 class="group-title">{{ i18n.t('settings.about.title') }}</h2>
+      <div class="ui-card group-card">
+        <button type="button" class="ui-row" (click)="onboarding.startPuzzleTour()">
+          <span class="ui-row-copy">
+            <span class="ui-row-title">{{ i18n.t('settings.about.tour.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.about.tour.sub') }}</span>
+          </span>
+          <span class="ui-row-trail" aria-hidden="true">
+            <app-icon name="chevron-right"></app-icon>
+          </span>
+        </button>
+        <button type="button" class="ui-row" (click)="onboarding.openGuide()">
+          <span class="ui-row-copy">
+            <span class="ui-row-title">{{ i18n.t('settings.about.guide.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.about.guide.sub') }}</span>
+          </span>
+          <span class="ui-row-trail" aria-hidden="true">
+            <app-icon name="chevron-right"></app-icon>
+          </span>
+        </button>
+      </div>
       <div class="ui-card about">
         <details><summary>{{ i18n.t('settings.about.privacy.summary') }}</summary>
           <p>{{ i18n.t('settings.about.privacy.p1') }}</p>

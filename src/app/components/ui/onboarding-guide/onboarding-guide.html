@@ -1,0 +1,310 @@
+@if (mode() === 'welcome' && onboarding.showWelcomeModal()) {
+  <div class="welcome-backdrop" (click)="finishWelcome()">
+    <section
+      #welcomeDialog
+      class="welcome-modal ui-card"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.t('onboarding.welcome.ariaLabel')"
+      tabindex="-1"
+      (keydown)="onWelcomeKeydown($event)"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="onboarding-head">
+        <p class="ui-kicker">{{ i18n.t('onboarding.welcome.kicker', { current: welcomeStep(), total: 2 }) }}</p>
+        <button
+          type="button"
+          class="onboarding-close"
+          [attr.aria-label]="i18n.t('onboarding.skipAria')"
+          (click)="finishWelcome()"
+        >
+          <app-icon name="close"></app-icon>
+        </button>
+      </header>
+
+      @if (welcomeStep() === 1) {
+        <div class="onboarding-intro">
+          <h2 id="onboarding-welcome-title" class="welcome-title">{{ i18n.t('onboarding.welcome.title') }}</h2>
+          <p class="onboarding-desc">{{ i18n.t('onboarding.welcome.desc') }}</p>
+        </div>
+
+        <ul class="welcome-highlights">
+          <li>
+            <span class="onboarding-icon" aria-hidden="true"><app-icon name="books"></app-icon></span>
+            <span>{{ i18n.t('onboarding.welcome.pill.library') }}</span>
+          </li>
+          <li>
+            <span class="onboarding-icon" aria-hidden="true"><app-icon name="hint"></app-icon></span>
+            <span>{{ i18n.t('onboarding.welcome.pill.puzzle') }}</span>
+          </li>
+          <li>
+            <span class="onboarding-icon" aria-hidden="true"><app-icon name="bolt"></app-icon></span>
+            <span>{{ i18n.t('onboarding.welcome.pill.analysis') }}</span>
+          </li>
+        </ul>
+
+        <div class="welcome-cta-stack">
+          <button type="button" class="ui-btn accent welcome-primary" (click)="startGuidedTour()">
+            <app-icon name="play"></app-icon>
+            {{ i18n.t('onboarding.welcome.startTour') }}
+          </button>
+          <p class="welcome-subnote">{{ i18n.t('onboarding.welcome.startTourSub') }}</p>
+          <button type="button" class="ui-btn subtle welcome-secondary" (click)="welcomeStep.set(2)">
+            {{ i18n.t('onboarding.welcome.choosePath') }}
+          </button>
+        </div>
+
+        <footer class="onboarding-foot onboarding-foot-start">
+          <span></span>
+          <button type="button" class="onboarding-text-btn" (click)="finishWelcome()">
+            {{ i18n.t('onboarding.welcome.skipToApp') }}
+          </button>
+        </footer>
+      } @else {
+        <div class="onboarding-intro">
+          <h2 id="onboarding-welcome-title" class="welcome-title">{{ i18n.t('onboarding.welcome.pathTitle') }}</h2>
+          <p class="onboarding-desc">{{ i18n.t('onboarding.welcome.pathDesc') }}</p>
+        </div>
+
+        <div class="onboarding-goal-list">
+          @for (item of goals; track item.id) {
+            <button type="button" class="onboarding-goal" (click)="chooseWelcomeGoal(item)">
+              <span class="onboarding-icon" aria-hidden="true">
+                <app-icon [name]="item.icon"></app-icon>
+              </span>
+              <span class="onboarding-copy">
+                <strong>{{ i18n.t(item.titleKey) }}</strong>
+                <small>{{ i18n.t(item.descKey) }}</small>
+              </span>
+              <app-icon class="onboarding-goal-chevron" name="chevron-right" aria-hidden="true"></app-icon>
+            </button>
+          }
+        </div>
+
+        <footer class="onboarding-foot">
+          <button type="button" class="onboarding-text-btn" (click)="welcomeStep.set(1)">
+            {{ i18n.t('onboarding.welcome.back') }}
+          </button>
+          <button type="button" class="ui-btn ink welcome-finish" (click)="finishWelcome()">
+            {{ i18n.t('onboarding.welcome.finish') }}
+          </button>
+        </footer>
+      }
+    </section>
+  </div>
+}
+
+@if (showSection()) {
+  @let guide = sectionGuide();
+  <section class="onboarding-card onboarding-section-card ui-card" [attr.aria-label]="i18n.t(guide.titleKey)">
+    <header class="onboarding-head">
+      <p class="ui-kicker">{{ i18n.t('onboarding.section.kicker') }}</p>
+      <button
+        type="button"
+        class="onboarding-close"
+        [attr.aria-label]="i18n.t('onboarding.section.dismissAria')"
+        (click)="dismissSection()"
+      >
+        <app-icon name="close"></app-icon>
+      </button>
+    </header>
+
+    <div class="section-guide-body">
+      <span class="onboarding-icon" aria-hidden="true">
+        <app-icon [name]="guide.icon"></app-icon>
+      </span>
+      <div class="onboarding-copy">
+        <h2 class="onboarding-title">{{ i18n.t(guide.titleKey) }}</h2>
+        <p class="onboarding-desc">{{ i18n.t(guide.descKey) }}</p>
+      </div>
+    </div>
+
+    @if (showLibraryChecklist()) {
+      <ol class="onboarding-checklist">
+        @for (item of checklistItems(); track item.milestone; let idx = $index) {
+          @let done = isComplete(item.milestone);
+          <li class="onboarding-checklist-item" [class.done]="done">
+            <span class="onboarding-checklist-status" aria-hidden="true">
+              @if (done) {
+                <app-icon name="check"></app-icon>
+              } @else {
+                {{ idx + 1 }}
+              }
+            </span>
+            <span class="sr-only">{{ i18n.t(done ? 'onboarding.checklist.statusDone' : 'onboarding.checklist.statusPending') }}</span>
+            <div class="onboarding-copy">
+              <strong>{{ i18n.t(item.titleKey) }}</strong>
+              <small>{{ i18n.t(item.descKey) }}</small>
+              @if (!done && item.milestone === firstIncompleteMilestone() && item.action && item.actionKey) {
+                <div class="onboarding-checklist-actions">
+                  <button type="button" class="ui-btn ink onboarding-inline-action" (click)="requestAction(item.action)">
+                    {{ i18n.t(item.actionKey) }}
+                  </button>
+                  @if (item.secondaryAction && item.secondaryActionKey) {
+                    <button type="button" class="onboarding-text-btn onboarding-secondary-action" (click)="requestAction(item.secondaryAction)">
+                      {{ i18n.t(item.secondaryActionKey) }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    }
+
+    <footer class="onboarding-foot">
+      @if (guide.showTourButton) {
+        <button type="button" class="ui-btn subtle onboarding-inline-action" (click)="startGuidedTour()">
+          <app-icon name="play"></app-icon>
+          {{ i18n.t('onboarding.section.puzzle.tourCta') }}
+        </button>
+      } @else {
+        <span></span>
+      }
+      <button type="button" class="onboarding-text-btn" (click)="dismissSection()">
+        {{ i18n.t('onboarding.section.gotIt') }}
+      </button>
+    </footer>
+  </section>
+}
+
+@if (mode() === 'inline' && onboarding.showInlineGuide()) {
+  @let goal = selectedGoal();
+  <section class="onboarding-card ui-card" [attr.aria-label]="i18n.t('onboarding.ariaLabel')">
+    <header class="onboarding-head">
+      <p class="ui-kicker">{{ i18n.t('onboarding.inlineKicker') }}</p>
+      <button
+        type="button"
+        class="onboarding-close"
+        [attr.aria-label]="i18n.t('onboarding.skipAria')"
+        (click)="skip()"
+      >
+        <app-icon name="close"></app-icon>
+      </button>
+    </header>
+
+    @if (!goal) {
+      <div class="onboarding-intro">
+        <h2 class="onboarding-title">{{ i18n.t('onboarding.intro.title') }}</h2>
+        <p class="onboarding-desc">{{ i18n.t('onboarding.intro.desc') }}</p>
+      </div>
+
+      <div class="onboarding-goal-list">
+        @for (item of goals; track item.id) {
+          <button type="button" class="onboarding-goal" (click)="chooseGoal(item)">
+            <span class="onboarding-icon" aria-hidden="true">
+              <app-icon [name]="item.icon"></app-icon>
+            </span>
+            <span class="onboarding-copy">
+              <strong>{{ i18n.t(item.titleKey) }}</strong>
+              <small>{{ i18n.t(item.descKey) }}</small>
+            </span>
+            <app-icon class="onboarding-goal-chevron" name="chevron-right" aria-hidden="true"></app-icon>
+          </button>
+        }
+      </div>
+
+      <footer class="onboarding-foot onboarding-foot-start">
+        <span></span>
+        <button type="button" class="onboarding-text-btn" (click)="skip()">
+          {{ i18n.t('onboarding.skip') }}
+        </button>
+      </footer>
+    } @else {
+      <div class="onboarding-intro">
+        <h2 class="onboarding-title">{{ i18n.t('onboarding.checklist.title') }}</h2>
+        <p class="onboarding-desc">{{ i18n.t('onboarding.checklist.desc') }}</p>
+      </div>
+
+      <ol class="onboarding-checklist">
+        @for (item of checklistItems(); track item.milestone; let idx = $index) {
+          @let done = isComplete(item.milestone);
+          <li class="onboarding-checklist-item" [class.done]="done">
+            <span class="onboarding-checklist-status" aria-hidden="true">
+              @if (done) {
+                <app-icon name="check"></app-icon>
+              } @else {
+                {{ idx + 1 }}
+              }
+            </span>
+            <span class="sr-only">{{ i18n.t(done ? 'onboarding.checklist.statusDone' : 'onboarding.checklist.statusPending') }}</span>
+            <div class="onboarding-copy">
+              <strong>{{ i18n.t(item.titleKey) }}</strong>
+              <small>{{ i18n.t(item.descKey) }}</small>
+              @if (!done && item.milestone === firstIncompleteMilestone() && item.action && item.actionKey) {
+                <div class="onboarding-checklist-actions">
+                  <button type="button" class="ui-btn ink onboarding-inline-action" (click)="requestAction(item.action)">
+                    {{ i18n.t(item.actionKey) }}
+                  </button>
+                  @if (item.secondaryAction && item.secondaryActionKey) {
+                    <button type="button" class="onboarding-text-btn onboarding-secondary-action" (click)="requestAction(item.secondaryAction)">
+                      {{ i18n.t(item.secondaryActionKey) }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+
+      <footer class="onboarding-foot">
+        <span class="onboarding-progress">
+          {{ i18n.t('onboarding.checklist.progress', { completed: completedChecklistCount(), total: checklistItems().length }) }}
+        </span>
+        <div class="onboarding-actions">
+          <button type="button" class="onboarding-text-btn" (click)="changeGoal()">
+            {{ i18n.t('onboarding.checklist.change') }}
+          </button>
+          <button type="button" class="onboarding-text-btn" (click)="skip()">
+            {{ i18n.t('onboarding.skip') }}
+          </button>
+        </div>
+      </footer>
+    }
+  </section>
+}
+
+@if (mode() === 'sheet') {
+  <app-bottom-sheet
+    [open]="onboarding.sheetOpen()"
+    [title]="i18n.t('onboarding.sheetTitle')"
+    [showCloseButton]="true"
+    (closed)="onboarding.closeSheet()"
+  >
+    <p class="onboarding-sheet-intro">{{ i18n.t('onboarding.sheetIntro') }}</p>
+    <div class="onboarding-sheet-quick-actions">
+      <button type="button" class="ui-btn accent" (click)="startGuidedTour()">
+        <app-icon name="play"></app-icon>
+        {{ i18n.t('onboarding.sheet.tourCta') }}
+      </button>
+      <div class="onboarding-sheet-secondary-row">
+        <button type="button" class="ui-btn subtle" (click)="replayWelcome()">
+          {{ i18n.t('onboarding.sheet.welcomeCta') }}
+        </button>
+        <button type="button" class="ui-btn subtle" (click)="restoreSectionGuides()">
+          {{ i18n.t('onboarding.sheet.resetTips') }}
+        </button>
+      </div>
+    </div>
+    <ol class="onboarding-sheet-list">
+      @for (item of steps; track item.id) {
+        <li class="onboarding-sheet-item">
+          <span class="onboarding-icon" aria-hidden="true">
+            <app-icon [name]="item.icon"></app-icon>
+          </span>
+          <div class="onboarding-copy">
+            <h3 class="onboarding-title">{{ i18n.t(item.titleKey) }}</h3>
+            <p class="onboarding-desc">{{ i18n.t(item.descKey) }}</p>
+          </div>
+        </li>
+      }
+    </ol>
+    <div sheet-footer class="onboarding-sheet-footer">
+      <button type="button" class="ui-btn ink onboarding-sheet-done" (click)="onboarding.closeSheet()">
+        {{ i18n.t('common.close') }}
+      </button>
+    </div>
+  </app-bottom-sheet>
+}

@@ -55,39 +55,86 @@
 }
 
 .upload-results {
-  position: relative;
   display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  box-shadow: var(--shadow-xs);
+  animation: upload-notice-in var(--motion-normal) var(--ease-standard);
+}
+
+.upload-results-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
 
   ul {
     margin: 0;
     padding: 0;
     list-style: none;
     display: grid;
-    gap: 6px;
+    gap: 8px;
   }
 
   li {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    border-radius: 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    border-radius: 12px;
     padding: 8px 10px;
     font-size: 13px;
-    background: var(--surface-2n);
-
-    strong {
-      font-weight: 600;
-    }
+    background: color-mix(in srgb, var(--surface-2n) 55%, var(--surface));
 
     &.upload-success {
-      color: var(--good);
+      .upload-result-icon {
+        background: var(--good-soft);
+        color: var(--good);
+      }
+
+      .upload-result-copy span {
+        color: var(--good);
+      }
     }
 
     &.upload-error {
-      color: var(--bad);
+      .upload-result-icon {
+        background: var(--bad-soft);
+        color: var(--bad);
+      }
+
+      .upload-result-copy span {
+        color: var(--bad);
+      }
     }
+  }
+}
+
+.upload-result-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  font-size: 15px;
+}
+
+.upload-result-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+
+  strong {
+    font-weight: 600;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    font-weight: 500;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -97,11 +144,8 @@
 }
 
 .upload-results-dismiss {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   border: 0;
@@ -109,6 +153,21 @@
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    background: var(--surface-2n);
+    color: var(--ink);
+  }
+}
+
+@keyframes upload-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .training-launcher {

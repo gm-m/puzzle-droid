@@ -1,0 +1,85 @@
+@if (onboarding.tourActive()) {
+  @let step = currentStep();
+  @let rect = targetRect();
+  <div class="tour-layer" (click)="skip()">
+    @if (rect) {
+      <div
+        class="tour-spotlight"
+        aria-hidden="true"
+        [style.top.px]="rect.top"
+        [style.left.px]="rect.left"
+        [style.width.px]="rect.width"
+        [style.height.px]="rect.height"
+      ></div>
+    } @else {
+      <div class="tour-dim" aria-hidden="true"></div>
+    }
+
+    <section
+      #tourCard
+      class="tour-card ui-card"
+      [class.docked]="cardPlacement() === 'docked'"
+      [style.top.px]="cardTop()"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.t('onboarding.tour.ariaLabel')"
+      tabindex="-1"
+      (keydown)="onKeydown($event)"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="tour-head">
+        <p class="ui-kicker">
+          {{ i18n.t('onboarding.tour.kicker', { current: stepIndex() + 1, total: steps.length }) }}
+        </p>
+        <button
+          type="button"
+          class="tour-close"
+          [attr.aria-label]="i18n.t('onboarding.tour.closeAria')"
+          (click)="skip()"
+        >
+          <app-icon name="close"></app-icon>
+        </button>
+      </header>
+
+      <div class="tour-body">
+        <span class="tour-icon" aria-hidden="true">
+          <app-icon [name]="step.icon"></app-icon>
+        </span>
+        <div class="tour-copy">
+          <h2 id="guided-tour-title" class="tour-title">{{ i18n.t(step.titleKey) }}</h2>
+          <p class="tour-desc">{{ i18n.t(step.descKey) }}</p>
+          <p class="tour-action-note">{{ i18n.t(step.actionKey) }}</p>
+        </div>
+      </div>
+
+      <div class="tour-dots" role="group" [attr.aria-label]="i18n.t('onboarding.tour.ariaLabel')">
+        @for (item of steps; track item.id; let idx = $index) {
+          <button
+            type="button"
+            class="tour-dot"
+            [class.active]="idx === stepIndex()"
+            [attr.aria-current]="idx === stepIndex() ? 'step' : null"
+            [attr.aria-label]="i18n.t('onboarding.stepAria', { current: idx + 1, total: steps.length })"
+            (click)="goToStep(idx)"
+          ></button>
+        }
+      </div>
+
+      <footer class="tour-foot">
+        <button type="button" class="tour-text-btn" (click)="skip()">
+          {{ i18n.t('onboarding.tour.skip') }}
+        </button>
+        <div class="tour-nav">
+          @if (!isFirstStep()) {
+            <button type="button" class="ui-btn subtle tour-nav-btn" (click)="previous()">
+              {{ i18n.t('onboarding.tour.prev') }}
+            </button>
+          }
+          <button type="button" class="ui-btn accent tour-nav-btn" (click)="next()">
+            {{ i18n.t(isLastStep() ? 'onboarding.tour.done' : 'onboarding.tour.next') }}
+          </button>
+        </div>
+      </footer>
+    </section>
+  </div>
+}

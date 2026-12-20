@@ -10,11 +10,13 @@ import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
 import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 import { LoadingIndicatorComponent } from '../ui/loading-indicator/loading-indicator';
+import { OnboardingGuideComponent, type OnboardingAction } from '../ui/onboarding-guide/onboarding-guide';
 import { StatusBadgeComponent, type StatusBadgeTone } from '../ui/status-badge/status-badge';
 import { SettingsService } from '../../services/settings.service';
 import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { LibraryPuzzleOptionsService, type PuzzleItemOptions } from '../../services/library-puzzle-options.service';
 import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progress.service';
+import { OnboardingService } from '../../services/onboarding.service';
 import { HapticsService } from '../../services/haptics.service';
 import { MetadataFilterFieldsComponent } from './metadata-filter-fields';
 import { buildMetadataFields, matchesMetadata, NO_METADATA_FILTERS, toggleMetadataFilter, type MetadataField, type MetadataFilters } from '../../utils/metadata-filters';
@@ -119,7 +121,7 @@ const DEFAULT_WOODPECKER_TARGET_DAYS = 28;
 
 @Component({
   selector: 'app-library-panel',
-  imports: [CommonModule, AppIconComponent, AppDialogComponent, AppBottomSheetComponent, EmptyStateComponent, LoadingIndicatorComponent, StatusBadgeComponent, MetadataFilterFieldsComponent],
+  imports: [CommonModule, AppIconComponent, AppDialogComponent, AppBottomSheetComponent, EmptyStateComponent, LoadingIndicatorComponent, OnboardingGuideComponent, StatusBadgeComponent, MetadataFilterFieldsComponent],
   templateUrl: './library-panel.html',
   styleUrl: './library-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -131,6 +133,7 @@ export class LibraryPanelComponent {
   @Output() dailyRequested = new EventEmitter<void>();
   @Output() readonly rushRequested = new EventEmitter<void>();
   @Output() readonly boardEditorRequested = new EventEmitter<void>();
+  @Output() readonly onboardingAnalysisRequested = new EventEmitter<void>();
   @Output() bookmarkReview = new EventEmitter<string>();
   @Input() openedItemId: string | null = null;
   @Input() positionBookmarks: PositionBookmark[] = [];
@@ -188,6 +191,7 @@ export class LibraryPanelComponent {
   readonly isCompactLayout = signal(false);
   private readonly options = inject(LibraryPuzzleOptionsService);
   private readonly normalProgress = inject(NormalPuzzleProgressService);
+  private readonly onboarding = inject(OnboardingService);
   private readonly gameFilterByItem = new Map<string, string>();
   private readonly metadataFiltersByItem = new Map<string, MetadataFilters>();
   private readonly metadataFieldsByGames = new WeakMap<PgnLibraryGame[], MetadataField[]>();
@@ -393,9 +397,35 @@ export class LibraryPanelComponent {
   }
 
   startIntro(sample: PgnLibraryItem) {
+    this.onboarding.completeMilestone('starter-launched');
     this.updatePuzzleOptions(sample.id, { woodpecker:false, autoFirstMove:false, autoAdvance:true, autoRotate:true, batchEnabled:false, blindfold:false });
     if (sample.mode !== 'puzzle') this.setItemMode(sample, 'puzzle');
     this.onGameClick({...sample,mode:'puzzle'}, sample.games[0], 0);
+  }
+
+  onOnboardingAction(action: OnboardingAction, fileInput?: HTMLInputElement): void {
+    if (action === 'start-sample') {
+      const sample = this.starter();
+      if (!sample) return;
+      this.startIntro(sample);
+      return;
+    }
+    if (action === 'import-file') {
+      fileInput?.click();
+      return;
+    }
+    if (action === 'import-paste') {
+      this.openPastePgn();
+      return;
+    }
+    if (action === 'open-latest-collection') {
+      const latest = this.items[0];
+      if (latest) this.onOpenItem(latest.id);
+      return;
+    }
+    if (action === 'open-analysis') {
+      this.onboardingAnalysisRequested.emit();
+    }
   }
 
   heroItem(): PgnLibraryItem | null {

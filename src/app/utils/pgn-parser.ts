@@ -12,10 +12,8 @@ export function famousTacticsItemId(assetName: string): string {
   return `famous-tactics-${assetName}`;
 }
 
+/** Language-neutral fallback name derived from the asset filename; known assets use i18n keys instead. */
 export function formatAssetPgnName(assetName: string): string {
-  if (assetName === 'puzzle-misti.pgn') return 'Puzzle misti';
-  if (assetName === 'finali-vol-1.pgn') return 'Finali essenziali · Vol. 1';
-  if (assetName === 'partite-integrali.pgn') return 'Partite originali · Studio';
   return assetName
     .replace(/\.pgn$/i, '')
     .split(/[-_\s]+/)

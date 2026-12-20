@@ -12,6 +12,7 @@ import { MetadataFilterFieldsComponent } from '../library-panel/metadata-filter-
 import { buildMetadataFields, matchesMetadata, NO_METADATA_FILTERS, toggleMetadataFilter, type MetadataFilters } from '../../utils/metadata-filters';
 import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 import { LoadingIndicatorComponent } from '../ui/loading-indicator/loading-indicator';
+import { OnboardingGuideComponent } from '../ui/onboarding-guide/onboarding-guide';
 import {
   RUSH_MODES,
   RUSH_MODE_ORDER,
@@ -50,7 +51,7 @@ const LOW_TIME_MS = 15_000;
 
 @Component({
   selector: 'app-puzzle-rush',
-  imports: [AppDialogComponent, RouterLink, ChessBoardComponent, AppIconComponent, AppBottomSheetComponent, MetadataFilterFieldsComponent, EmptyStateComponent, LoadingIndicatorComponent, PuzzleRushReviewComponent],
+  imports: [AppDialogComponent, RouterLink, ChessBoardComponent, AppIconComponent, AppBottomSheetComponent, MetadataFilterFieldsComponent, EmptyStateComponent, LoadingIndicatorComponent, PuzzleRushReviewComponent, OnboardingGuideComponent],
   templateUrl: './puzzle-rush.html',
   styleUrl: './puzzle-rush.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

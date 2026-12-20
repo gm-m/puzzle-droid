@@ -1,16 +1,25 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { LibraryMode, PgnLibraryItem, PositionBookmark } from '../models/library.models';
 import { FAMOUS_TACTICS_ASSETS, famousTacticsItemId, formatAssetPgnName, pgnParser } from '../utils/pgn-parser';
 import { validatePgnInBackground } from '../utils/pgn-import-validator';
 import { woodpeckerKey } from '../utils/woodpecker-key';
 import type { WoodpeckerSession } from '../models/woodpecker.models';
+import { I18nService, type TranslationKey } from '../i18n/i18n.service';
 import { LibraryStorageService, type PersistedLibraryItem } from './library-storage.service';
 
 const BOOKMARK_KEY = 'puzzle-droid-position-bookmarks-v1';
 
+const BUILTIN_ASSET_NAME_KEYS: Record<string, TranslationKey> = {
+  'puzzle-misti.pgn': 'builtin.puzzleMisti.name',
+  'finali-vol-1.pgn': 'builtin.finaliVol1.name',
+  'tattiche-vol-1.pgn': 'builtin.tatticheVol1.name',
+  'partite-integrali.pgn': 'builtin.partiteIntegrali.name',
+};
+
 @Injectable({ providedIn: 'root' })
 export class LibraryService {
   private readonly storage = inject(LibraryStorageService);
+  private readonly i18n = inject(I18nService);
   readonly items = signal<PgnLibraryItem[]>([]);
   readonly famous = signal<PgnLibraryItem[]>([]);
   readonly all = computed(() => [...this.items(), ...this.famous()]);
@@ -21,12 +30,46 @@ export class LibraryService {
   private bookmarkWrite: Promise<void> = Promise.resolve();
   private libraryWrite: Promise<unknown> = Promise.resolve();
 
+  constructor() {
+    // Built-in collections are not persisted: retranslate their names when the language changes.
+    effect(() => {
+      this.i18n.lang();
+      untracked(() => {
+        const list = this.famous();
+        if (!list.length) {
+          return;
+        }
+        let changed = false;
+        const next = list.map((item) => {
+          const asset = FAMOUS_TACTICS_ASSETS.find((entry) => famousTacticsItemId(entry) === item.id);
+          if (!asset) {
+            return item;
+          }
+          const name = this.builtinAssetName(asset);
+          if (item.name === name) {
+            return item;
+          }
+          changed = true;
+          return { ...item, name };
+        });
+        if (changed) {
+          this.famous.set(next);
+        }
+      });
+    });
+  }
+
+  private builtinAssetName(asset: string): string {
+    const key = BUILTIN_ASSET_NAME_KEYS[asset];
+    return key ? this.i18n.t(key) : formatAssetPgnName(asset);
+  }
+
   load(): Promise<void> {
     return this.loadPromise ??= Promise.all([
       this.storage.loadAll().then(rows => this.items.set(rows.filter(row => row?.pgn?.trim()).map(row => this.parse(row)))),
       Promise.all(FAMOUS_TACTICS_ASSETS.map(async asset => {
         const response = await fetch('assets/pgn/' + asset).catch(() => null);
-        return response?.ok ? this.parse({ id: famousTacticsItemId(asset), name: formatAssetPgnName(asset),
+        return response?.ok ? this.parse({ id: famousTacticsItemId(asset), name: this.builtinAssetName(asset),
           pgn: await response.text(), mode: asset === 'partite-integrali.pgn' ? 'view' : 'puzzle' }) : null;
       })).then(rows => this.famous.set(rows.filter(row => row !== null))),
       this.bookmarksReady ??= this.loadBookmarks(),

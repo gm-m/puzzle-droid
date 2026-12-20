@@ -25,6 +25,7 @@
         <h1 class="ui-display">{{ i18n.t('rush.title') }}</h1>
         <p class="rush-sub">{{ i18n.t('rush.sub') }}</p>
       </header>
+      <app-onboarding-guide mode="section" section="rush"></app-onboarding-guide>
 
       @if (isLoading()) {
         <app-loading-indicator [label]="i18n.t('rush.loading')" [visibleLabel]="true"></app-loading-indicator>

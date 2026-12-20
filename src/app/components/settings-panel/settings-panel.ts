@@ -5,20 +5,23 @@ import type { Key } from 'chessground/types';
 import { SettingsService } from '../../services/settings.service';
 import { AppLanguage, AppSettings } from '../../models/settings.models';
 import { I18nService } from '../../i18n/i18n.service';
+import { OnboardingService } from '../../services/onboarding.service';
 import { WoodpeckerAnalyticsService } from '../../services/woodpecker-analytics.service';
 import { ChessBoardComponent } from '../chess-board/chess-board';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
+import { AppIconComponent } from '../ui/app-icon/app-icon';
 
 @Component({
   selector: 'app-settings-panel',
   standalone: true,
-  imports: [AppDialogComponent, ChessBoardComponent],
+  imports: [AppDialogComponent, AppIconComponent, ChessBoardComponent],
   templateUrl: './settings-panel.html',
   styleUrl: './settings-panel.scss'
 })
 export class SettingsPanelComponent {
   private readonly settingsService = inject(SettingsService);
   protected readonly i18n = inject(I18nService);
+  protected readonly onboarding = inject(OnboardingService);
   private readonly woodpeckerAnalytics = inject(WoodpeckerAnalyticsService);
 
   readonly previewFen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';

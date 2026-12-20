@@ -1,6 +1,8 @@
 import { Component, HostBinding, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AppTabBarComponent } from './components/ui/app-tab-bar/app-tab-bar';
+import { GuidedTourComponent } from './components/ui/guided-tour/guided-tour';
+import { OnboardingGuideComponent } from './components/ui/onboarding-guide/onboarding-guide';
 import { I18nService } from './i18n/i18n.service';
 import { NativeShellService } from './services/native-shell.service';
 import { NavigationService } from './services/navigation.service';
@@ -9,7 +11,7 @@ import { ShellLayoutService } from './services/shell-layout.service';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, AppTabBarComponent],
+  imports: [RouterOutlet, AppTabBarComponent, OnboardingGuideComponent, GuidedTourComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })

@@ -74,7 +74,7 @@ describe('PgnParser', () => {
     expect(FAMOUS_TACTICS_ASSETS).toContain('puzzle-misti.pgn');
     expect(FAMOUS_TACTICS_ASSETS).toContain('finali-vol-1.pgn');
     expect(FAMOUS_TACTICS_ASSETS).not.toContain('test.pgn');
-    expect(formatAssetPgnName('puzzle-misti.pgn')).toBe('Puzzle misti');
-    expect(formatAssetPgnName('finali-vol-1.pgn')).toBe('Finali essenziali · Vol. 1');
+    expect(formatAssetPgnName('puzzle-misti.pgn')).toBe('Puzzle Misti');
+    expect(formatAssetPgnName('finali-vol-1.pgn')).toBe('Finali Vol 1');
   });
 });

@@ -13,6 +13,7 @@ import { WoodpeckerAnalyticsService } from '../../services/woodpecker-analytics.
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { StatusBadgeComponent, type StatusBadgeTone } from '../ui/status-badge/status-badge';
 import { EmptyStateComponent } from '../ui/empty-state/empty-state';
+import { OnboardingGuideComponent } from '../ui/onboarding-guide/onboarding-guide';
 import { Subscription } from 'rxjs';
 
 import { LibraryService } from '../../services/library.service';
@@ -22,7 +23,7 @@ import { tacticalThemes } from '../../utils/tactical-themes';
 @Component({
   selector: 'app-woodpecker-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, AppIconComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [CommonModule, RouterLink, AppIconComponent, StatusBadgeComponent, EmptyStateComponent, OnboardingGuideComponent],
   templateUrl: './woodpecker-dashboard.html',
   styleUrl: './woodpecker-dashboard.scss',
 })

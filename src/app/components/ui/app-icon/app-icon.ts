@@ -37,6 +37,7 @@ export type AppIconName =
   | 'moon'
   | 'edit'
   | 'check'
+  | 'alert'
   | 'stopwatch'
   | 'bolt';
 

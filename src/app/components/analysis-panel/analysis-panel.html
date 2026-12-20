@@ -177,7 +177,7 @@
             <div class="puzzle-status-toolbar">
               <!-- <p class="section-tag">Modalità Puzzle</p> -->
               <p class="puzzle-status-message" role="status" aria-live="polite" [title]="puzzleMessage || ''">{{ puzzleMessage || i18n.t('analysis.puzzle.defaultMsg') }}</p>
-              <div class="puzzle-status-actions" [class.with-batch]="showBatchDrillInfo">
+              <div class="puzzle-status-actions" data-tour="puzzle-assist" [class.with-batch]="showBatchDrillInfo">
                 @if (puzzleCompleted) {
                   <button type="button" class="puzzle-followup-chip" [attr.aria-label]="i18n.t('analysis.puzzle.analyzeAria')" (click)="analyzePuzzle.emit()">
                     {{ i18n.t('analysis.puzzle.analyzeWith') }} <span>{{ i18n.t('analysis.puzzle.withStockfish') }}</span>
@@ -419,7 +419,7 @@
         </section>
       }
       @if (showMoveArea) {
-        <div class="history-nav-shell">
+        <div class="history-nav-shell" data-tour="puzzle-nav">
           <div class="history-nav">
             <!-- <div class="history-nav-context" *ngIf="moves.length > 0">
             <span class="history-nav-kicker">Navigazione</span>
@@ -527,6 +527,7 @@
           <button type="button" [disabled]="!canGoNextGame" (click)="nextGame.emit()">{{ i18n.t('analysis.nextGame') }}</button>
         </div>
       }
+      <ng-content select="[workspace-onboarding]"></ng-content>
     </section>
   }
 

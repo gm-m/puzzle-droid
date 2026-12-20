@@ -22,10 +22,10 @@ import {
 } from '../library-panel/library-panel';
 import { SettingsPanelComponent } from '../settings-panel/settings-panel';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
-import { AppIconComponent } from '../ui/app-icon/app-icon';
+import { AppIconComponent, type AppIconName } from '../ui/app-icon/app-icon';
 import { AppToastComponent } from '../ui/app-toast/app-toast';
 import { SettingsService } from '../../services/settings.service';
-import { I18nService } from '../../i18n/i18n.service';
+import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progress.service';
 import { LibraryPuzzleOptionsService } from '../../services/library-puzzle-options.service';
 import type { EngineLine, EngineScore, StockfishEvent } from '../../models/engine.models';
@@ -52,6 +52,8 @@ import { ShellLayoutService } from '../../services/shell-layout.service';
 import { HapticsService } from '../../services/haptics.service';
 import { SoundService } from '../../services/sound.service';
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
+import { OnboardingService, type OnboardingHintId } from '../../services/onboarding.service';
+import { OnboardingGuideComponent } from '../ui/onboarding-guide/onboarding-guide';
 
 import type { Mistake } from '../../services/refutation.service';
 
@@ -93,10 +95,43 @@ interface LibraryGameListEntry {
 }
 
 type AppView = 'analysis' | 'library' | 'settings';
+type OnboardingHintAction = 'open-rush';
+
+interface WorkspaceOnboardingHint {
+  id: OnboardingHintId;
+  icon: AppIconName;
+  titleKey: TranslationKey;
+  descKey: TranslationKey;
+  actionKey?: TranslationKey;
+  action?: OnboardingHintAction;
+}
+
+const WORKSPACE_ONBOARDING_HINTS: Record<OnboardingHintId, WorkspaceOnboardingHint> = {
+  'import-next': {
+    id: 'import-next',
+    icon: 'books',
+    titleKey: 'onboarding.hint.importNext.title',
+    descKey: 'onboarding.hint.importNext.desc',
+  },
+  'first-puzzle-next': {
+    id: 'first-puzzle-next',
+    icon: 'bolt',
+    titleKey: 'onboarding.hint.firstPuzzle.title',
+    descKey: 'onboarding.hint.firstPuzzle.desc',
+    actionKey: 'onboarding.hint.firstPuzzle.action',
+    action: 'open-rush',
+  },
+  'analysis-bookmarks': {
+    id: 'analysis-bookmarks',
+    icon: 'bookmark',
+    titleKey: 'onboarding.hint.analysis.title',
+    descKey: 'onboarding.hint.analysis.desc',
+  },
+};
 
 @Component({
   selector: 'app-chess-workspace',
-  imports: [GuessTheMoveComponent, ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppDialogComponent, AppIconComponent, AppToastComponent],
+  imports: [GuessTheMoveComponent, ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppDialogComponent, AppIconComponent, AppToastComponent, OnboardingGuideComponent],
   templateUrl: './test.html',
   styleUrl: './test.scss',
 })
@@ -394,6 +429,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   });
 
   private readonly library = inject(LibraryService);
+  private readonly onboarding = inject(OnboardingService);
   readonly libraryItems = this.library.items;
   readonly famousTacticsItems = this.library.famous;
   readonly isLibraryLoading = this.library.isLoading;
@@ -415,6 +451,37 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly batchCycle = signal<number>(1);
   readonly batchHasMistake = signal<boolean>(false);
 
+  readonly activeOnboardingHint = computed<WorkspaceOnboardingHint | null>(() => {
+    if (this.isWorkspaceOverlayOpen() || this.onboarding.tourActive() || this.onboarding.showWelcomeModal()) {
+      return null;
+    }
+
+    if (this.activeView() === 'library') {
+      if (
+        this.libraryOpenedItemId() &&
+        this.onboarding.hasMilestone('pgn-imported') &&
+        this.onboarding.hasMilestone('collection-opened') &&
+        this.onboarding.canShowHint('import-next')
+      ) {
+        return WORKSPACE_ONBOARDING_HINTS['import-next'];
+      }
+      if (this.onboarding.hasMilestone('first-puzzle-solved') && this.onboarding.canShowHint('first-puzzle-next')) {
+        return WORKSPACE_ONBOARDING_HINTS['first-puzzle-next'];
+      }
+    }
+
+    if (
+      this.activeView() === 'analysis' &&
+      !this.isPuzzleMode() &&
+      this.onboarding.hasMilestone('analysis-visited') &&
+      this.onboarding.canShowHint('analysis-bookmarks')
+    ) {
+      return WORKSPACE_ONBOARDING_HINTS['analysis-bookmarks'];
+    }
+
+    return null;
+  });
+
 
   private readonly chess = new Chess();
   private historyInitialFen = ChessWorkspaceComponent.STARTING_FEN;
@@ -429,6 +496,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   private puzzleAttemptStartedAt: number | null = null;
   private refutationStartedAt: number | null = null;
   private clockBeforeRefutation: number | null = null;
+  private tourPausedAt: number | null = null;
+  private clockBeforeTour: number | null = null;
   pauseForRefutation(open: boolean) {
     if (open) {
       this.refutationStartedAt = Date.now();
@@ -439,6 +508,20 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       if (this.clockBeforeRefutation !== null) this.puzzleClockStartedAt.set(this.clockBeforeRefutation + elapsed);
       if (this.puzzleAttemptStartedAt !== null) this.puzzleAttemptStartedAt += elapsed;
       this.refutationStartedAt = null;
+    }
+  }
+  private pauseForTour(active: boolean) {
+    if (active) {
+      if (this.tourPausedAt !== null || !this.isPuzzleMode()) return;
+      this.tourPausedAt = Date.now();
+      this.clockBeforeTour = this.puzzleClockStartedAt();
+      this.stopPuzzleClock();
+    } else if (this.tourPausedAt !== null) {
+      const elapsed = Date.now() - this.tourPausedAt;
+      if (this.clockBeforeTour !== null) this.puzzleClockStartedAt.set(this.clockBeforeTour + elapsed);
+      if (this.puzzleAttemptStartedAt !== null) this.puzzleAttemptStartedAt += elapsed;
+      this.tourPausedAt = null;
+      this.clockBeforeTour = null;
     }
   }
   private readonly puzzleClockStartedAt = signal<number | null>(null);
@@ -500,6 +583,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       const timer = setInterval(() => this.updatePuzzleClock(startedAt), 1000);
       onCleanup(() => clearInterval(timer));
     });
+
+    effect(() => {
+      this.pauseForTour(this.onboarding.tourActive());
+    });
   }
 
   ngOnInit(): void {
@@ -528,6 +615,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         params.get('resumeWoodpecker'),
         params.get('pgnId'),
         params.get('puzzleIndex'),
+      );
+      this.tryHandleOnboardingQuery(
+        params.get('onboardingTour'),
+        params.get('onboardingStarter'),
       );
     });
     if (history.state?.trainingPgn) this.applyPgn(history.state.trainingPgn);
@@ -559,6 +650,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.boardResizeObserver = null;
     }
     this.clearToast();
+    this.onboarding.cancelTour();
     this.shell.tabBarVisible.set(true);
     this.stockfish.destroy();
   }
@@ -623,7 +715,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.toastTimer = setTimeout(() => {
       this.toastMessage.set('');
       this.toastTimer = null;
-    }, 2600);
+    }, tone === 'error' ? 4800 : 3600);
   }
 
   clearToast(): void {
@@ -633,6 +725,17 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     this.toastMessage.set('');
+  }
+
+  dismissOnboardingHint(hint: WorkspaceOnboardingHint): void {
+    this.onboarding.markHintSeen(hint.id);
+  }
+
+  onOnboardingHintAction(hint: WorkspaceOnboardingHint): void {
+    this.onboarding.markHintSeen(hint.id);
+    if (hint.action === 'open-rush') {
+      this.openRush();
+    }
   }
 
   private tryResumeWoodpeckerFromQuery(
@@ -679,6 +782,51 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  private tryHandleOnboardingQuery(onboardingTour: string | null, onboardingStarter: string | null): void {
+    const startTour = onboardingTour === '1';
+    const startSample = onboardingStarter === '1';
+    if ((!startTour && !startSample) || !this.isLibraryReady) {
+      return;
+    }
+
+    const sample =
+      this.famousTacticsItems().find((item) => item.id.endsWith('finali-vol-1.pgn') && item.games.length > 0) ??
+      this.famousTacticsItems().find((item) => item.mode === 'puzzle' && item.games.length > 0);
+
+    if (sample && (!this.isPuzzleMode() || startSample)) {
+      this.onboarding.completeMilestone('starter-launched');
+      this.puzzleOptions.update(sample.id, {
+        woodpecker: false,
+        autoFirstMove: false,
+        autoAdvance: true,
+        autoRotate: true,
+        batchEnabled: false,
+        blindfold: false,
+      });
+      this.selectLibraryGame({ ...sample, mode: 'puzzle' }, sample.games[0], 0, {
+        mode: 'puzzle',
+        woodpeckerEnabled: false,
+        autoAdvanceOnSuccess: true,
+        autoRotateBoardOnTurn: true,
+      });
+      this.puzzleReturnUrl = '/library';
+    }
+
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        onboardingTour: null,
+        onboardingStarter: null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+
+    if (startTour && !this.onboarding.tourActive()) {
+      this.onboarding.activatePuzzleTour();
+    }
   }
 
   topBarEngineStatus(): string {
@@ -993,6 +1141,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       }
       this.libraryUploadResults.set(results);
       const imported = results.filter(r => r.status === 'success').length;
+      if (imported > 0) {
+        this.onboarding.completeMilestone('pgn-imported');
+      }
       this.showToast(this.i18n.t('ws.import.summary', { imported, total: results.length }), imported === results.length ? 'success' : 'error');
     } finally {
       this.isLibraryUploadInProgress.set(false);
@@ -1058,6 +1209,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
+    if (this.libraryItems().some((item) => item.id === itemId)) {
+      this.onboarding.completeMilestone('collection-opened');
+    }
     this.libraryOpenedItemId.set(itemId);
 
     void this.router.navigate(['/library'], {
@@ -1505,6 +1659,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isLibraryUploadInProgress.set(true);
     try {
       const item = await this.library.importPgn(payload.name, payload.pgn, payload.mode);
+      this.onboarding.completeMilestone('pgn-imported');
       this.libraryUploadResults.set([
         { fileName: item.name, status: 'success', message: this.i18n.t(item.games.length === 1 ? 'ws.import.importedOne' : 'ws.import.importedMany', { count: item.games.length }) + this.skippedGames(item.skipped) },
       ]);
@@ -2894,6 +3049,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private handlePuzzleSolved(solvedUci?: string, theme: TacticalTheme = 'Manovra'): void {
+    this.onboarding.completeMilestone('first-puzzle-solved');
     this.stopPuzzleClock();
     this.haptics.success();
     this.sound.play('success');
@@ -3531,6 +3687,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const params = this.route.snapshot.queryParamMap;
     this.syncOpenedLibraryItemFromQuery(params.get('libraryItem'));
     this.tryResumeWoodpeckerFromQuery(params.get('resumeWoodpecker'), params.get('pgnId'), params.get('puzzleIndex'));
+    this.tryHandleOnboardingQuery(params.get('onboardingTour'), params.get('onboardingStarter'));
   }
 
   private allLibraryItems(): PgnLibraryItem[] {
@@ -3797,6 +3954,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const leavingPuzzle = this.activeView() === 'analysis' && view !== 'analysis' && this.isPuzzleMode();
     this.activeView.set(view);
     if (leavingPuzzle) {
+      this.onboarding.cancelTour();
       this.resumePractice();
       this.recap.set('');
       this.resetBoard();
@@ -3807,6 +3965,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     if (view === 'analysis') {
+      const params = this.route.snapshot.queryParamMap;
+      if (!this.isPuzzleMode() && params.get('onboardingTour') !== '1' && params.get('onboardingStarter') !== '1') {
+        this.onboarding.completeMilestone('analysis-visited');
+      }
       if (entering) {
         this.stockfish.init();
         this.analyzePosition();

@@ -28,7 +28,7 @@
         <label class="ui-btn ink upload-btn" [class.loading]="isUploadInProgress" aria-describedby="pgn-upload-help">
           <app-icon name="plus"></app-icon>
           {{ isUploadInProgress ? i18n.t('library.upload.busy') : i18n.t('library.upload.label') }}
-          <input type="file" accept=".pgn" multiple [disabled]="isUploadInProgress" (change)="onFilesInput($event)" />
+          <input #pgnFileInput type="file" accept=".pgn" multiple [disabled]="isUploadInProgress" (change)="onFilesInput($event)" />
         </label>
       </div>
     </header>
@@ -39,21 +39,28 @@
           [label]="i18n.t('library.upload.reading')" [visibleLabel]="true"></app-loading-indicator>
         }
         @if (uploadResults.length > 0) {
-          <ul>
-            @for (result of uploadResults; track result) {
-              <li [class.upload-success]="result.status === 'success'"
-                [class.upload-error]="result.status === 'error'">
-                <strong>{{ result.fileName }}</strong>
-                <span>{{ result.message }}</span>
-              </li>
+          <div class="upload-results-body">
+            <ul>
+              @for (result of uploadResults; track result) {
+                <li [class.upload-success]="result.status === 'success'"
+                  [class.upload-error]="result.status === 'error'">
+                  <span class="upload-result-icon" aria-hidden="true">
+                    <app-icon [name]="result.status === 'success' ? 'check' : 'alert'"></app-icon>
+                  </span>
+                  <span class="upload-result-copy">
+                    <strong>{{ result.fileName }}</strong>
+                    <span>{{ result.message }}</span>
+                  </span>
+                </li>
+              }
+            </ul>
+            @if (!isUploadInProgress) {
+              <button type="button" class="upload-results-dismiss"
+                [attr.aria-label]="i18n.t('library.upload.dismiss')" (click)="uploadResultsDismissed.emit()">
+                <app-icon name="close"></app-icon>
+              </button>
             }
-          </ul>
-        }
-        @if (!isUploadInProgress && uploadResults.length > 0) {
-          <button type="button" class="upload-results-dismiss"
-            [attr.aria-label]="i18n.t('library.upload.dismiss')" (click)="uploadResultsDismissed.emit()">
-            <app-icon name="close"></app-icon>
-          </button>
+          </div>
         }
       </section>
     }
@@ -79,6 +86,7 @@
       </div>
     </div>
     @if (activeTab === 'pgn') {
+      <app-onboarding-guide mode="section" section="library" (actionRequested)="onOnboardingAction($event, pgnFileInput)"></app-onboarding-guide>
       @if (heroItem(); as hero) {
         <article class="hero-card">
           <button type="button" class="hero-resume" (click)="onResumeItem(hero)">
@@ -309,6 +317,7 @@
             <h2 class="ui-display">{{ collectionTitle(item.name) }}</h2>
             <p>{{ item.games.length === 1 ? i18n.t('library.detail.gameOne') : i18n.t('library.detail.gameMany', { count: item.games.length }) }}</p>
           </div>
+          <app-onboarding-guide mode="section" section="library-detail"></app-onboarding-guide>
           <div class="ui-seg mode-seg" role="group" [attr.aria-label]="i18n.t('library.detail.modeAria')">
             <button type="button" [class.active]="item.mode === 'puzzle'"
             [attr.aria-pressed]="item.mode === 'puzzle'" (click)="setItemMode(item, 'puzzle')">{{ i18n.t('library.detail.modePuzzle') }}</button>

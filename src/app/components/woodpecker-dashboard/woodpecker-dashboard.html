@@ -20,6 +20,7 @@
         <span class="risk-pill" [ngClass]="riskClass(vm.deadlineRisk)">{{ i18n.t('wp.risk', { risk: riskLabel(vm.deadlineRisk) }) }}</span>
       </div>
     </header>
+    <app-onboarding-guide mode="section" section="woodpecker"></app-onboarding-guide>
     <div class="segmented-control dashboard-tabs" role="tablist" [attr.aria-label]="i18n.t('wp.statsAria')" #tabList>
       @for (tab of tabs; track tab.id; let index = $index) {
         <button type="button" role="tab"
@@ -304,6 +305,7 @@
     <p class="ui-kicker">WOODPECKER</p>
     <h1 class="ui-display">{{ i18n.t('wp.statsTitle') }}</h1>
   </div>
+  <app-onboarding-guide mode="section" section="woodpecker"></app-onboarding-guide>
   <section class="empty-box">
     <span class="empty-glyph" aria-hidden="true">♞</span>
     <app-empty-state
