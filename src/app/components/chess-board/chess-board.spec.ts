@@ -133,4 +133,71 @@ describe('ChessBoardComponent', () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(selected).toEqual(['e1']);
   });
+
+  it('defers Chessground initialization until the board host has non-zero bounds when ResizeObserver is available', () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    let resizeCallback: (() => void) | undefined;
+    const disconnect = vi.fn();
+    const observe = vi.fn();
+
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resizeCallback = () => callback([], this as unknown as ResizeObserver);
+      }
+      observe = observe;
+      disconnect = disconnect;
+      unobserve = vi.fn();
+    }
+
+    const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
+    vi.stubGlobal('ResizeObserver', MockResizeObserver);
+    try {
+      const deferredFixture = TestBed.createComponent(ChessBoardComponent);
+      const host = deferredFixture.nativeElement.querySelector('.board') as HTMLDivElement;
+      let size = 0;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        if (this === host || this.tagName === 'CG-BOARD') {
+          return {
+            x: 0,
+            y: 0,
+            top: 0,
+            left: 0,
+            right: size,
+            bottom: size,
+            width: size,
+            height: size,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        return originalGetBoundingClientRect.call(this);
+      });
+
+      deferredFixture.componentRef.setInput('fen', '8/4P3/8/8/8/8/k7/4K3 w - - 0 1');
+      deferredFixture.componentRef.setInput('bestMoveArrow', { from: 'e1', to: 'd1' });
+      deferredFixture.componentRef.setInput('arrowColor', 'red');
+      deferredFixture.detectChanges();
+
+      expect(observe).toHaveBeenCalledWith(host);
+      expect(host.querySelector('.cg-shapes')).toBeNull();
+
+      // Still zero-sized: stays deferred.
+      resizeCallback?.();
+      expect(host.querySelector('.cg-shapes')).toBeNull();
+      expect(disconnect).not.toHaveBeenCalled();
+
+      // Once laid out, initializes with valid numeric arrow coordinates.
+      size = 400;
+      resizeCallback?.();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      const line = host.querySelector('.cg-shapes line');
+      expect(line).not.toBeNull();
+      for (const attr of ['x1', 'y1', 'x2', 'y2']) {
+        expect(Number.isFinite(Number(line?.getAttribute(attr)))).toBe(true);
+      }
+      deferredFixture.destroy();
+    } finally {
+      vi.restoreAllMocks();
+      vi.stubGlobal('ResizeObserver', originalResizeObserver);
+    }
+  });
 });

@@ -83,8 +83,10 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
   readonly pendingPromotion = signal<PendingPromotion | null>(null);
 
   private boardApi?: Api;
+  private resizeObserver?: ResizeObserver;
 
   ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
     this.boardApi?.destroy();
   }
 
@@ -103,6 +105,30 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
   }
 
   ngAfterViewInit(): void {
+    if (!this.hasBoardSize() && typeof ResizeObserver !== 'undefined') {
+      // Wait for real layout dimensions (e.g. projected content inside dialogs) so Chessground
+      // does not compute NaN arrow coordinates against a 0x0 element.
+      this.resizeObserver = new ResizeObserver(() => {
+        if (!this.hasBoardSize()) {
+          return;
+        }
+        this.resizeObserver?.disconnect();
+        this.resizeObserver = undefined;
+        this.initBoard();
+      });
+      this.resizeObserver.observe(this.boardHost.nativeElement);
+      return;
+    }
+
+    this.initBoard();
+  }
+
+  private hasBoardSize(): boolean {
+    const rect = this.boardHost.nativeElement.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+
+  private initBoard(): void {
     this.boardApi = Chessground(this.boardHost.nativeElement, {
       ...this.boardConfig(),
       addPieceZIndex: this.is3d,

@@ -117,6 +117,11 @@ test('explains an incorrect puzzle move and restores its exact position', async 
   await play(board,'d2','d4');
   await page.getByRole('button',{name:'Perché è sbagliata?'}).click();
   const dialog = page.getByRole('dialog',{name:'Confutazione'});
+  const arrowLine = dialog.locator('.cg-shapes line').first();
+  await arrowLine.waitFor({ state: 'attached' });
+  for (const attr of ['x1', 'y1', 'x2', 'y2']) {
+    expect(Number.isFinite(Number(await arrowLine.getAttribute(attr)))).toBe(true);
+  }
   await dialog.getByRole('button',{name:'Mossa successiva'}).click();
   await dialog.press('Escape');
   await dialog.waitFor({state:'hidden'});
