@@ -6,7 +6,8 @@
 [Result "1-0"]
 [Themes "Finale, Matto"]
 
-1. Ra8# {Con i due Re in opposizione sul bordo, la Torre chiude l'ottava traversa e dà scacco matto.} 1-0
+{I due Re sono in opposizione sul bordo: il Re bianco controlla c7, d7 ed e7. Trova la mossa di matto. [%csl Bc7,Bd7,Be7]}
+1. Ra8#! {Con i due Re in opposizione sul bordo, la Torre chiude l'ottava traversa e dà scacco matto. [%cal Ga1a8,Ga8h8]} 1-0
 
 [Event "Finali essenziali · Vol. 1"]
 [White "Matto della scala (Due Torri)"]
@@ -16,7 +17,8 @@
 [Result "1-0"]
 [Themes "Finale, Matto"]
 
-1. Rb8# {La Torre in a7 taglia la settima traversa; la seconda Torre completa la scala sull'ottava.} 1-0
+{La Torre in a7 taglia già la settima traversa. Usa la seconda Torre per chiudere l'ottava. [%cal Ga7h7]}
+1. Rb8#! {La Torre in a7 taglia la settima traversa; la seconda Torre completa la scala sull'ottava. [%cal Gb2b8,Gb8h8]} 1-0
 
 [Event "Finali essenziali · Vol. 1"]
 [White "Donna e Re: evita lo stallo"]
@@ -26,7 +28,10 @@
 [Result "1-0"]
 [Themes "Finale, Matto"]
 
-1. Qb7# {Attenzione a non giocare Qb6 (stallo). Qb7# è protetta dal Re ed è scacco matto immediato.} 1-0
+{Il Re nero è nell'angolo su a8. Trova il matto senza cadere nello stallo.}
+1. Qb7#! {Qb7# è protetta dal Re bianco su c6 ed è scacco matto immediato. [%cal Gc6b7,Gb2b7]}
+(1. Qb6? {Stallo! Il Re nero su a8 non è sotto scacco ma non ha case legali: la partita finisce patta. [%csl Ra7,Rb7,Rb8]})
+1-0
 
 [Event "Finali essenziali · Vol. 1"]
 [White "Torre e Re sull'angolo"]
@@ -36,7 +41,8 @@
 [Result "1-0"]
 [Themes "Finale, Matto"]
 
-1. Rh8# {Con il Re nero bloccato nell'angolo e coperto dal Re bianco, la Torre chiude la partita lungo l'ottava traversa.} 1-0
+{Il Re bianco intrappola il Re nero contro il bordo. Porta la Torre sull'ottava traversa. [%csl Ra7,Rb7,Rb8]}
+1. Rh8#! {Con il Re nero bloccato nell'angolo e coperto dal Re bianco, la Torre chiude la partita lungo l'ottava traversa. [%cal Gh1h8,Gh8a8]} 1-0
 
 [Event "Finali essenziali · Vol. 1"]
 [White "L'opposizione diretta"]
@@ -46,7 +52,11 @@
 [Result "1-0"]
 [Themes "Finale, Pedoni, Opposizione"]
 
-1. Ke5 {Unica mossa vincente: prende l'opposizione diretta. 1. Kd5? e 1. e5? permettono al Nero di pareggiare.} 1... Kd7 2. Kf6 Ke8 3. Ke6 {Il Re bianco raggiunge la sesta traversa davanti al pedone: vittoria tecnica assicurata.} 1-0
+{Nei finali di pedoni l'opposizione è decisiva: porta il tuo Re davanti al pedone conquistando l'opposizione. [%csl Ye5,Yd5]}
+1. Ke5! {Unica mossa vincente: prende l'opposizione diretta su e7. [%cal Ge5e7]}
+(1. Kd5? {Permette al Nero di prendere l'opposizione con Kd7 e difendere la patta. [%csl Rd7]} 1... Kd7 2. e5 Ke7)
+(1. e5? {Spinge troppo presto: il Re nero controlla e6 davanti al pedone. [%csl Re6]} 1... Ke6 2. Ke4 Ke7)
+1... Kd7 2. Kf6 {Conquistata l'opposizione, il Re bianco aggira quello nero ed entra in sesta traversa.} 2... Ke8 3. Ke6! {Il Re bianco raggiunge la sesta traversa davanti al pedone: vittoria tecnica assicurata. [%csl Ge6,Ge4]} 1-0
 
 [Event "Finali essenziali · Vol. 1"]
 [White "La regola del quadrato"]
@@ -56,7 +66,10 @@
 [Result "1-0"]
 [Themes "Finale, Pedoni"]
 
-1. a6 {Spingendo il pedone il quadrato si restringe (a6-c6-c8-a8) e il Re nero resta fuori in tempo.} 1... Kd7 2. a7 Kc7 3. a8=Q {Il pedone promuove senza essere raggiunto.} 1-0
+{Il Re nero cerca di fermare il pedone passato. Verifica se la spinta immediata riduce abbastanza il quadrato del pedone.}
+1. a6! {Spingendo il pedone il quadrato si restringe (a6-c6-c8-a8) e il Re nero resta fuori in tempo. [%cal Ya6c6,Yc6c8,Yc8a8,Ya8a6]}
+(1. Ke2? {Troppo lento: il Nero entra nel quadrato e raggiunge il pedone. [%cal Ge7d6,Gd6c6]} 1... Kd6 2. Kd3 Kc6)
+1... Kd7 2. a7 Kc7 3. a8=Q {Il pedone promuove senza essere raggiunto.} 1-0
 
 [Event "Finali essenziali · Vol. 1"]
 [White "La sfondata pedonale (3 vs 3)"]
@@ -66,7 +79,12 @@
 [Result "1-0"]
 [Themes "Finale, Pedoni, Sfondata"]
 
-1. g6 {Il sacrificio centrale apre la strada a uno dei due pedoni laterali.} 1... fxg6 2. h6 {Secondo sacrificio! (Se 1... hxg6 2. f6! ottiene lo stesso effetto.)} 2... gxh6 3. f6 {Il pedone f è inarrestabile: il Re nero è troppo lontano.} 1-0
+{I due Re sono lontani: trova la classica rottura di pedoni che crea un pedone passato inarrestabile. [%csl Yg6,Yf6,Yh6]}
+1. g6! {Il sacrificio centrale apre la strada a uno dei due pedoni laterali. [%cal Gg5g6]}
+(1. h6? {Sbagliato: dopo gxh6 non si crea alcuna minaccia decisiva.} 1... gxh6)
+1... fxg6
+(1... hxg6 2. f6! {Stesso tema: il pedone h diventa inarrestabile dopo gxf6.} 2... gxf6 3. h6)
+2. h6! {Secondo sacrificio per forzare la promozione. [%cal Gh5h6]} 2... gxh6 3. f6 {Il pedone f è inarrestabile: il Re nero su b2 è fuori dal quadrato. [%cal Gf6f8]} 1-0
 
 [Event "Finali essenziali · Vol. 1"]
 [White "Difesa di stallo (Re contro pedone)"]
@@ -76,7 +94,10 @@
 [Result "1/2-1/2"]
 [Themes "Finale, Pedoni, Stallo"]
 
-1. Ke2 {1. Kf1? perderebbe dopo 1... Kf3. Con 1. Ke2 il Bianco controlla le case critiche davanti al pedone.} 1... Kd4 2. Ke1 Kd3 3. Kd1 e2+ 4. Ke1 {Ora 4... Ke3 è stallo: patta teorica.} 1/2-1/2
+{Il Bianco difende in inferiorità. Cerca la ritirata precisa che garantisce l'opposizione frontale. [%csl Ye2,Yf1]}
+1. Ke2! {Con Ke2 il Bianco occupa la casa critica davanti al pedone e impedisce al Re nero di infiltrarsi. [%csl Ge2]}
+(1. Kf1? {Errore grave! Il Nero guadagna la casa f3 e conquista l'opposizione. [%csl Rf3]} 1... Kf3 2. Ke1 e2 3. Kd2 Kf2)
+1... Kd4 2. Ke1! {Mantenere la linea davanti al pedone evita ogni trappola.} 2... Kd3 3. Kd1 e2+ 4. Ke1 {Ora Ke3 è stallo: patta teorica. [%csl Be3]} 1/2-1/2
 
 [Event "Finali essenziali · Vol. 1"]
 [White "Donna vs pedone di Alfiere (stallo)"]
@@ -86,7 +107,10 @@
 [Result "1/2-1/2"]
 [Themes "Finale, Stallo"]
 
-1... Ka1 {Con il pedone di Alfiere (c o f) sulla settima e il Re avversario lontano, il rifugio nell'angolo forza la patta.} 2. Qc3+ Kb1 3. Qb3+ Ka1 {Se ora il Bianco cattura in c2 è stallo.} 1/2-1/2
+{Contro la Donna, il pedone di Alfiere (colonne c o f) sulla settima traversa regala una celebre risorsa di stallo.}
+1... Ka1! {Con il pedone di Alfiere sulla settima e il Re avversario lontano, rifugiarsi nell'angolo forza la patta.}
+(1... Kc1? {Si allontana dallo stallo e permette al Re bianco di avvicinarsi dopo Ke5.})
+2. Qc3+ Kb1 3. Qb3+ Ka1 {Se ora il Bianco cattura in c2 è stallo. [%csl Ra2,Rb1,Rb2]} 1/2-1/2
 
 [Event "Finali essenziali · Vol. 1"]
 [White "Posizione di Philidor"]
@@ -96,7 +120,10 @@
 [Result "1/2-1/2"]
 [Themes "Finale, Torri"]
 
-1... Ra6 {Difesa di Philidor: la Torre resta sulla sesta traversa impedendo al Re bianco di avanzare davanti al pedone.} 2. Kf5 Rb6 3. e6 {Solo quando il pedone avanza in sesta si scende in prima traversa.} 3... Rb1 {Dall'ultima traversa la Torre darà scacchi continui alle spalle del Re bianco.} 1/2-1/2
+{Difesa teorica fondamentale nei finali di Torre: impedisci al Re bianco di avanzare davanti al proprio pedone. [%cal Ya6h6]}
+1... Ra6! {Difesa di Philidor: la Torre resta sulla sesta traversa impedendo al Re bianco di salire in quinta o sesta davanti al pedone. [%cal Ga6h6]}
+(1... Ra4+? {Aiuta il Re bianco ad avanzare centralizzandosi.} 2. Kf5)
+2. Kf5 Rb6 3. e6 {Solo quando il pedone avanza in sesta la Torre scende in prima traversa.} 3... Rb1! {Dall'ultima traversa la Torre darà scacchi continui alle spalle del Re bianco. [%cal Gb1e1]} 1/2-1/2
 
 [Event "Finali essenziali · Vol. 1"]
 [White "Posizione di Lucena"]
@@ -106,7 +133,8 @@
 [Result "1-0"]
 [Themes "Finale, Torri"]
 
-1. Rd1+ {Allontana il Re nero di una colonna prima di costruire il ponte.} 1... Ke7 2. Rd4 {La Torre si prepara a raggiungere la quarta traversa per fare scudo agli scacchi.} 2... Rb2 3. Kc7 Rc2+ 4. Kb6 Rb2+ 5. Kc6 Rc2+ 6. Kb5 Rb2+ 7. Rb4 {Il ponte è completo: il pedone b7 promuove.} 1-0
+{Il metodo vincente con Re davanti al pedone in settima: prima allontana il Re nero, poi «costruisci il ponte» con la Torre. [%csl Gb7]}
+1. Rd1+! {Allontana il Re nero di una colonna prima di manovrare con la Torre. [%cal Gd1d8]} 1... Ke7 2. Rd4! {La Torre prepara il ponte sulla quarta traversa per fare scudo agli scacchi laterali e frontali. [%csl Bd4,Bb4]} 2... Rb2 3. Kc7 Rc2+ 4. Kb6 Rb2+ 5. Kc6 Rc2+ 6. Kb5 Rb2+ 7. Rb4! {Il ponte è completo: la Torre scherma lo scacco e il pedone b7 promuove. [%cal Gb4b2,Gb7b8]} 1-0
 
 [Event "Finali essenziali · Vol. 1"]
 [White "Posizione di Saavedra (1895)"]
@@ -116,7 +144,10 @@
 [Result "1-0"]
 [Themes "Finale, Sottopromozione"]
 
-1. c7 Rd6+ 2. Kb5 Rd5+ 3. Kb4 Rd4+ 4. Kb3 Rd3+ 5. Kc2 {Attacca la Torre evitando gli scacchi infiniti.} 5... Rd4 6. c8=R {Promuovere a Donna permetterebbe 6... Rc4+! 7. Qxc4 stallo. Scegliendo la Torre il Bianco vince.} 6... Ra4 7. Kb3 {Doppia minaccia: Kxa4 e Rc1#.} 1-0
+{Celebre studio: accompagna il pedone alla promozione evitando lo stallo finale con una sottopromozione geniale.}
+1. c7 Rd6+ 2. Kb5 Rd5+ 3. Kb4 Rd4+ 4. Kb3 Rd3+ 5. Kc2! {Attacca la Torre e neutralizza gli scacchi infiniti. [%cal Gc2d3]} 5... Rd4 6. c8=R! {Scegliere la Torre evita lo stallo e minaccia matto con Ra8+! [%csl Gc8]}
+(6. c8=Q? {Trappola di stallo! Dopo Rc4+ il Nero sacrifica la Torre e se il Bianco cattura è stallo. [%cal Gd4c4,Gc8c4]} 6... Rc4+! 7. Qxc4)
+6... Ra4 7. Kb3! {Doppia minaccia: Kxa4 e Rc1#. [%cal Gb3a4,Gc8c1]} 1-0
 
 [Event "Finali essenziali · Vol. 1"]
 [White "Studio di Réti (1921)"]
@@ -126,4 +157,7 @@
 [Result "1/2-1/2"]
 [Themes "Finale, Pedoni"]
 
-1. Kg7 {Mossa diagonale paradossale: il Re si avvicina sia al pedone h5 sia al proprio pedone c6.} 1... h4 2. Kf6 Kb6 3. Ke5 Kxc6 4. Kf4 {Il Re bianco entra nel quadrato del pedone h e salva la patta.} 1/2-1/2
+{Il Bianco sembra perduto: il pedone h5 corre via e il Re nero catturerà c6. Esiste una traiettoria diagonale magica?}
+1. Kg7! {Mossa diagonale paradossale: il Re si avvicina sia al pedone h5 sia al proprio pedone c6. [%cal Gg7f6,Gf6e5,Bf4h4]}
+(1. c7? {Il pedone cade subito e il Re resta troppo lontano dal pedone h5.} 1... Kb7 2. Kg7 h4)
+1... h4 2. Kf6 Kb6 3. Ke5! Kxc6 4. Kf4 {Il Re bianco entra nel quadrato del pedone h e salva la patta. [%cal Bf4h4]} 1/2-1/2
