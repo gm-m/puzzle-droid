@@ -21,7 +21,7 @@ async function play(board: Locator, from: string, to: string) {
 test('keeps the mobile board still after solving and returns to the included files after resuming', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   const collections = page.getByRole('button', { name: 'Raccolte incluse' });
-  const file = page.locator('.file-open').filter({ hasText: 'Prime 5 tattiche' });
+  const file = page.locator('.file-open').filter({ hasText: 'Finali essenziali · Vol. 1' });
   const close = page.getByRole('button', { name: 'Chiudi sessione puzzle' });
   const navigation = page.getByRole('navigation', { name: 'Navigazione principale' });
   await collections.click();
@@ -35,7 +35,7 @@ test('keeps the mobile board still after solving and returns to the included fil
   await board.waitFor();
   await page.evaluate(() => document.fonts.ready);
   const initial = await board.boundingBox();
-  await play(board, 'h6', 'b6');
+  await play(board, 'a1', 'a8');
   await page.getByRole('button', { name: 'Analizza con Stockfish' }).waitFor();
   await page.getByRole('button', { name: 'Gioca contro Stockfish' }).waitFor();
   expect(await board.boundingBox()).toEqual(initial);

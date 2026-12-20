@@ -87,6 +87,7 @@ export const TRANSLATIONS_IT = {
   'settings.about.privacy.summary': 'Privacy e dati locali',
   'settings.about.privacy.p1': 'Partite, nomi nei PGN, note, progressi e preferenze sono conservati sul dispositivo finché non li elimini. L’analisi avviene in locale. L’app non richiede un account e non invia questi dati a un nostro server.',
   'settings.about.privacy.p2': 'I file esportati contengono i tuoi dati in chiaro. Puoi scegliere una destinazione anche cloud. Elimina separatamente le copie esportate. Le impostazioni di Android possono consentire il backup di sistema.',
+  'settings.about.privacy.link': 'Informativa completa sulla privacy',
   'settings.about.licenses.summary': 'Licenze e codice sorgente',
   'settings.about.licenses.p1': 'Puzzle Droid e Chessground 9.2.1 · GPLv3 o successiva. Stockfish.js 17.1 lite single · GPLv3. Nessuna garanzia.',
   'settings.about.licenses.link': 'Licenze, autori e sorgenti',

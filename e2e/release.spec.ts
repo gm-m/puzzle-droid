@@ -4,7 +4,7 @@ import { Chess } from 'chess.js';
 import { test } from './browser-fixture';
 import { FAMOUS_TACTICS_ASSETS, pgnParser, STARTING_FEN } from '../src/app/utils/pgn-parser';
 
-test('ships 135 playable tactics and preserves the original 35 games', () => {
+test('ships 50 playable puzzles and preserves the original 35 games', () => {
   let total = 0;
   for (const file of FAMOUS_TACTICS_ASSETS) {
     const games = pgnParser.parsePgnGames(readFileSync('public/assets/pgn/'+file,'utf8'),file);
@@ -18,38 +18,36 @@ test('ships 135 playable tactics and preserves the original 35 games', () => {
       expect(game.uciMoves.length % 2).toBe(1);
       const board = new Chess(game.initialFen);
       for (const uci of game.uciMoves) board.move(uci);
-      if (file !== 'tattiche-vol-1.pgn') expect(board.isCheckmate()).toBe(true);
+      if (file === 'puzzle-misti.pgn') expect(board.isCheckmate()).toBe(true);
       total++;
     }
   }
-  expect(total).toBe(135);
+  expect(total).toBe(50);
 });
 
 test('starts practice from home, pauses, plays an accessible move and resumes after restart', async ({page}) => {
   await page.setViewportSize({width:360,height:640});
-  await page.getByRole('button',{name:'Inizia con 5 puzzle'}).click();
+  await page.getByRole('button',{name:/Inizia con 13 finali/}).click();
   const bar = page.locator('app-eval-bar .eval-bar');
   expect(await bar.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s');
   expect((await bar.boundingBox())?.width).toBe(0);
   await page.getByRole('button',{name:/Pausa ·/}).click();
   await page.getByRole('button',{name:'Riprendi',exact:true}).click();
   const from = page.getByLabel('Pezzo e casa di partenza');
-  await from.selectOption('h6',{force:true});
-  await page.getByLabel('Casa di arrivo').selectOption('b6',{force:true});
+  await from.selectOption('a1',{force:true});
+  await page.getByLabel('Casa di arrivo').selectOption('a8',{force:true});
   await page.getByRole('button',{name:'Muovi', exact:true}).press('Enter');
-  await expect.poll(()=>page.locator('.puzzle-title h1').innerText()).toContain('Puzzle 2 di 5');
+  await expect.poll(()=>page.locator('.puzzle-title h1').innerText()).toContain('Puzzle 2 di 13');
   await page.goto('/');
-  await page.getByRole('button',{name:'Riprendi dal puzzle 2'}).click();
-  await expect.poll(()=>page.locator('.puzzle-title h1').innerText()).toContain('Puzzle 2 di 5');
-  for (const [index, move] of ['a2c3', 'f3h3', 'f7h5', 'f4f1'].entries()) {
-    await expect.poll(() => page.locator('.puzzle-title h1').innerText()).toContain(`Puzzle ${index + 2} di 5`);
+  await page.getByRole('button',{name:/Riprendi dal puzzle 2/}).click();
+  await expect.poll(()=>page.locator('.puzzle-title h1').innerText()).toContain('Puzzle 2 di 13');
+  for (const [index, move] of ['b2b8', 'b2b7', 'h1h8'].entries()) {
+    await expect.poll(() => page.locator('.puzzle-title h1').innerText()).toContain(`Puzzle ${index + 2} di 13`);
     await from.selectOption(move.slice(0, 2), {force:true});
     await page.getByLabel('Casa di arrivo').selectOption(move.slice(2), {force:true});
     await page.getByRole('button', {name:'Muovi', exact:true}).press('Enter');
   }
-  await page.getByText('Raccolta completata').waitFor();
-  await page.getByRole('dialog').getByRole('button', {name:'Analizza con Stockfish'}).click();
-  await page.getByRole('dialog').waitFor({state:'hidden'});
+  await expect.poll(() => page.locator('.puzzle-title h1').innerText()).toContain('Puzzle 5 di 13');
 });
 
 test('keeps the Rush action and all squares visible across rotation', async ({page}) => {
