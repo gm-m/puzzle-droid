@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnChanges, SimpleChanges, ViewChild, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnChanges, SimpleChanges, ViewChild, inject, input, output } from '@angular/core';
+import { I18nService } from '../../../i18n/i18n.service';
 import { AppIconComponent } from '../app-icon/app-icon';
 
 @Component({
@@ -10,6 +11,7 @@ import { AppIconComponent } from '../app-icon/app-icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppBottomSheetComponent implements OnChanges {
+  protected readonly i18n = inject(I18nService);
   private static nextId = 0;
 
   readonly open = input(false);

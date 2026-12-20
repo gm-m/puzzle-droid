@@ -14,21 +14,21 @@
   ></app-chess-board>
 </div>
 
-<section class="review-actions ui-card" aria-label="Revisione del puzzle">
+<section class="review-actions ui-card" [attr.aria-label]="i18n.t('rush.review.areaAria')">
   @if (solutionVisible()) {
     @if (result.review.playedSan) {
       <dl class="move-comparison">
-        <div><dt>La tua mossa nel Rush</dt><dd class="played">{{ result.review.playedSan }}</dd></div>
-        <div><dt>Mossa corretta</dt><dd>{{ result.expectedSan }}</dd></div>
+        <div><dt>{{ i18n.t('rush.review.yourMove') }}</dt><dd class="played">{{ result.review.playedSan }}</dd></div>
+        <div><dt>{{ i18n.t('rush.review.correctMove') }}</dt><dd>{{ result.expectedSan }}</dd></div>
       </dl>
     }
-    <div class="solution-controls" role="group" aria-label="Mosse della soluzione">
-      <button class="ui-icon-btn" type="button" aria-label="Mossa precedente" [disabled]="cursor() === 0"
+    <div class="solution-controls" role="group" [attr.aria-label]="i18n.t('rush.review.solutionAria')">
+      <button class="ui-icon-btn" type="button" [attr.aria-label]="i18n.t('analysis.nav.prev')" [disabled]="cursor() === 0"
         (click)="goToPly(cursor() - 1)"><app-icon name="previous"></app-icon></button>
       <span aria-live="polite">
-        {{ cursor() === 0 ? 'Posizione iniziale' : cursor() + '/' + lastPly + ' · ' + position().san }}
+        {{ cursor() === 0 ? i18n.t('rush.review.startPos') : cursor() + '/' + lastPly + ' · ' + position().san }}
       </span>
-      <button class="ui-icon-btn" type="button" aria-label="Mossa successiva" [disabled]="cursor() === lastPly"
+      <button class="ui-icon-btn" type="button" [attr.aria-label]="i18n.t('analysis.nav.next')" [disabled]="cursor() === lastPly"
         (click)="goToPly(cursor() + 1)"><app-icon name="next"></app-icon></button>
     </div>
   } @else {
@@ -38,14 +38,14 @@
   @if (mistake(); as error) { <app-refutation-strip [mistake]="error"/> }
   <div class="review-buttons">
     @if (solutionVisible()) {
-      <button class="ui-btn subtle" type="button" (click)="restart()">Riprova</button>
+      <button class="ui-btn subtle" type="button" (click)="restart()">{{ i18n.t('rush.review.retry') }}</button>
     } @else {
-      <button class="ui-btn subtle" type="button" (click)="restart()">Ricomincia</button>
-      <button class="ui-btn subtle" type="button" [disabled]="lastPly < 1" (click)="showSolution()">Mostra soluzione</button>
+      <button class="ui-btn subtle" type="button" (click)="restart()">{{ i18n.t('rush.review.restart') }}</button>
+      <button class="ui-btn subtle" type="button" [disabled]="lastPly < 1" (click)="showSolution()">{{ i18n.t('rush.review.showSolution') }}</button>
     }
     <button class="ui-btn ink" type="button" (click)="openAnalysis()">
       <app-icon name="chart"></app-icon>
-      Analizza
+      {{ i18n.t('rush.review.analyze') }}
     </button>
   </div>
 </section>

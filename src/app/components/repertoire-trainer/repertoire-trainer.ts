@@ -4,6 +4,7 @@ import { LibraryService } from '../../services/library.service';
 import { NavigationService } from '../../services/navigation.service';
 import { RepertoireService, type Chapter, type DrillMode } from '../../services/repertoire.service';
 import { SoundService } from '../../services/sound.service';
+import { I18nService } from '../../i18n/i18n.service';
 import { arrow } from '../../utils/training-chess';
 import type { PgnMoveNode } from '../../utils/pgn-tree-parser';
 import type { BoardMove } from '../chess-board/chess-board';
@@ -34,11 +35,11 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
   template: `
     <main id="main-content">
       <header class="tp-head">
-        <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="nav.back('/library')">
+        <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('common.back')" [title]="i18n.t('common.back')" (click)="nav.back('/library')">
           <app-icon name="arrow-left"></app-icon>
         </button>
         <div class="tp-head-copy">
-          <span class="ui-kicker">REPERTORIO APERTURE</span>
+          <span class="ui-kicker">{{ i18n.t('rep.kicker') }}</span>
           <h1 class="ui-display">{{ title() }}</h1>
           @if (node() && chapter()) {
             <p class="tp-head-sub">{{ chapter()!.title }}</p>
@@ -46,7 +47,7 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
         </div>
         @if (node()) {
           <div class="tp-head-trail">
-            <span class="tp-pill" [class.accent]="guided()">{{ guided() ? 'Guidata' : mode === 'learn' ? 'Impara' : 'Ripasso' }}</span>
+            <span class="tp-pill" [class.accent]="guided()">{{ guided() ? i18n.t('rep.guided') : mode === 'learn' ? i18n.t('rep.learn') : i18n.t('rep.review') }}</span>
           </div>
         }
       </header>
@@ -68,10 +69,10 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
               <div class="tp-board-meta">
                 <span class="tp-turn">
                   <span class="tp-turn-dot" [class.black]="color() === 'b'" aria-hidden="true"></span>
-                  Repertorio {{ color() === 'w' ? 'Bianco' : 'Nero' }}
+                  {{ i18n.t('rep.sideLabel', { color: color() === 'w' ? i18n.t('common.white') : i18n.t('common.black') }) }}
                 </span>
                 @if (path().length) {
-                  <span class="tp-pill">{{ path().length }} mosse</span>
+                  <span class="tp-pill">{{ i18n.t('rep.movesCount', { count: path().length }) }}</span>
                 }
               </div>
             </section>
@@ -79,7 +80,7 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 
           <div class="tp-side-col">
             @if (message()) {
-              <p class="tp-banner" [class.good]="completed()" [class.bad]="message().includes('fuori repertorio')" [class.warn]="guided()" role="status">
+              <p class="tp-banner" [class.good]="completed()" [class.bad]="isOutOfBook()" [class.warn]="guided()" role="status">
                 {{ message() }}
               </p>
             }
@@ -94,12 +95,12 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 
             @if (guided() && n.children[0]?.comment) {
               <div class="tp-comment">
-                <span class="ui-kicker">NOTA TEORICA</span>
+                <span class="ui-kicker">{{ i18n.t('rep.theoryNote') }}</span>
                 <p>{{ n.children[0]!.comment }}</p>
               </div>
             } @else if (comment()) {
               <div class="tp-comment">
-                <span class="ui-kicker">NOTA TEORICA</span>
+                <span class="ui-kicker">{{ i18n.t('rep.theoryNote') }}</span>
                 <p>{{ comment() }}</p>
               </div>
             }
@@ -109,15 +110,15 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
                 @if (!completed()) {
                   <button type="button" class="ui-btn ghost" (click)="hint.set(true)">
                     <app-icon name="hint"></app-icon>
-                    Suggerimento
+                    {{ i18n.t('analysis.puzzle.hint') }}
                   </button>
                 } @else {
                   <button type="button" class="ui-btn accent" (click)="start(mode)">
-                    Prossima posizione
+                    {{ i18n.t('rep.nextPos') }}
                     <app-icon name="chevron-right"></app-icon>
                   </button>
                 }
-                <button type="button" class="ui-btn subtle" [disabled]="busy()" (click)="node.set(null)">Capitoli</button>
+                <button type="button" class="ui-btn subtle" [disabled]="busy()" (click)="node.set(null)">{{ i18n.t('rep.chapters') }}</button>
               </div>
             </section>
           </div>
@@ -128,25 +129,25 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
         }
 
         <div class="tp-field">
-          <span class="tp-field-label">Colore del repertorio</span>
-          <div class="ui-seg" role="group" aria-label="Colore del repertorio">
-            <button type="button" [class.active]="color() === 'w'" (click)="color.set('w')">Bianco</button>
-            <button type="button" [class.active]="color() === 'b'" (click)="color.set('b')">Nero</button>
+          <span class="tp-field-label">{{ i18n.t('rep.colorLabel') }}</span>
+          <div class="ui-seg" role="group" [attr.aria-label]="i18n.t('rep.colorLabel')">
+            <button type="button" [class.active]="color() === 'w'" (click)="color.set('w')">{{ i18n.t('common.white') }}</button>
+            <button type="button" [class.active]="color() === 'b'" (click)="color.set('b')">{{ i18n.t('common.black') }}</button>
           </div>
         </div>
 
         <div class="tp-kpi-grid">
           <div class="tp-kpi">
-            <span class="tp-kpi-label">Copertura</span>
+            <span class="tp-kpi-label">{{ i18n.t('rep.coverage') }}</span>
             <span class="tp-kpi-value">{{ coverage().seen }} / {{ coverage().total }}</span>
-            <span class="sr-only">Copertura {{ coverage().seen }} / {{ coverage().total }}</span>
+            <span class="sr-only">{{ i18n.t('rep.coverage') }} {{ coverage().seen }} / {{ coverage().total }}</span>
           </div>
           <div class="tp-kpi">
-            <span class="tp-kpi-label">Accuratezza</span>
+            <span class="tp-kpi-label">{{ i18n.t('review.accuracy') }}</span>
             <span class="tp-kpi-value">{{ coverage().accuracy }}%</span>
           </div>
           <div class="tp-kpi">
-            <span class="tp-kpi-label">In scadenza</span>
+            <span class="tp-kpi-label">{{ i18n.t('rep.due') }}</span>
             <span class="tp-kpi-value">{{ coverage().due }}</span>
           </div>
         </div>
@@ -154,22 +155,22 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
         <div class="tp-actions tp-actions-grow">
           <button type="button" class="ui-btn accent" (click)="start('learn')">
             <app-icon name="play"></app-icon>
-            Impara nuove linee
+            {{ i18n.t('rep.learnNew') }}
           </button>
           <button type="button" class="ui-btn ink" (click)="start('review')">
             <app-icon name="bolt"></app-icon>
-            Ripassa scadenze
+            {{ i18n.t('rep.reviewDue') }}
           </button>
         </div>
 
-        <span class="ui-kicker">CAPITOLI ({{ chapters().length }})</span>
+        <span class="ui-kicker">{{ i18n.t('rep.chaptersHeading', { count: chapters().length }) }}</span>
         <div class="rep-chapters">
           @for (c of chapters(); track c) {
             @let m = metrics(c.positions);
             <button type="button" class="rep-chapter" [attr.aria-pressed]="chapter() === c" (click)="chapter.set(c)">
               <span class="rep-chapter-head">
                 <strong>{{ c.title }}</strong>
-                <span class="rep-chapter-meta">{{ m.seen }}/{{ m.total }} · {{ m.due }} scad.</span>
+                <span class="rep-chapter-meta">{{ m.seen }}/{{ m.total }} · {{ i18n.t('rep.dueShort', { count: m.due }) }}</span>
               </span>
               <span class="tp-progress-track" aria-hidden="true">
                 <span class="tp-progress-fill" style="display:block" [style.width.%]="m.total ? (m.seen / m.total) * 100 : 0"></span>
@@ -178,19 +179,20 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
           }
         </div>
       } @else if (message()) {
-        <app-empty-state [title]="message()" description="Importa un file PGN con varianti per studiare il tuo repertorio." />
+        <app-empty-state [title]="message()" [description]="i18n.t('rep.emptyDesc')" />
       }
     </main>
   `,
 })
 export class RepertoireTrainerComponent implements OnInit {
+  protected readonly i18n = inject(I18nService);
   readonly arrow = arrow;
   readonly nav = inject(NavigationService);
   private sound = inject(SoundService);
   private library = inject(LibraryService);
   private service = inject(RepertoireService);
   private route = inject(ActivatedRoute);
-  readonly title = signal('Repertorio aperture');
+  readonly title = signal(this.i18n.t('rep.title'));
   readonly chapters = signal<Chapter[]>([]);
   readonly chapter = signal<Chapter | null>(null);
   readonly color = signal<'w' | 'b'>('w');
@@ -201,7 +203,10 @@ export class RepertoireTrainerComponent implements OnInit {
   readonly completed = signal(false);
   readonly path = signal<string[]>([]);
   readonly comment = signal('');
-  readonly message = signal('Caricamento…');
+  readonly message = signal(this.i18n.t('common.loading'));
+  isOutOfBook(): boolean {
+    return this.message() === this.i18n.t('rep.outOfBook');
+  }
   readonly coverage = computed(() => this.metrics(this.chapters().flatMap((c) => c.positions)));
   mode: DrillMode = 'learn';
   private demonstrated?: PgnMoveNode;
@@ -210,14 +215,14 @@ export class RepertoireTrainerComponent implements OnInit {
     try {
       await this.library.load();
       const item = this.library.all().find((i) => i.id === this.route.snapshot.paramMap.get('itemId'));
-      if (!item) throw Error('Collezione non trovata.');
+      if (!item) throw Error(this.i18n.t('rep.notFound'));
       this.title.set(item.name);
       const chapters = await this.service.load(item);
       this.chapters.set(chapters);
       this.chapter.set(chapters[0]);
       this.message.set('');
     } catch (e) {
-      this.message.set(e instanceof Error ? e.message : 'Impossibile leggere il repertorio.');
+      this.message.set(e instanceof Error ? e.message : this.i18n.t('rep.loadError'));
     }
   }
 
@@ -243,7 +248,7 @@ export class RepertoireTrainerComponent implements OnInit {
     this.path.set([]);
     if (!node) {
       this.node.set(null);
-      this.message.set('Nessuna posizione disponibile in questo capitolo.');
+      this.message.set(this.i18n.t('rep.noPositions'));
       return;
     }
     this.ask(node);
@@ -255,7 +260,7 @@ export class RepertoireTrainerComponent implements OnInit {
     this.completed.set(false);
     this.demonstrated = undefined;
     this.guided.set(this.mode === 'learn' && !this.service.stats(node));
-    this.message.set(this.guided() ? 'Segui la freccia.' : 'Gioca una mossa del repertorio.');
+    this.message.set(this.guided() ? this.i18n.t('rep.followArrow') : this.i18n.t('rep.playMove'));
   }
 
   async play(move: BoardMove) {
@@ -268,7 +273,7 @@ export class RepertoireTrainerComponent implements OnInit {
         await this.service.record(node, false);
         this.sound.play('error');
         this.hint.set(false);
-        this.message.set('Mossa fuori repertorio. Riprova.');
+        this.message.set(this.i18n.t('rep.outOfBook'));
         return;
       }
       if (this.guided()) {
@@ -277,7 +282,7 @@ export class RepertoireTrainerComponent implements OnInit {
         this.hint.set(false);
         this.sound.playMove({ san: child.san });
         this.comment.set(child.comment ?? '');
-        this.message.set('Ripeti la mossa senza aiuti.');
+        this.message.set(this.i18n.t('rep.repeatMove'));
         return;
       }
       await this.service.record(node, true);
@@ -295,9 +300,9 @@ export class RepertoireTrainerComponent implements OnInit {
       this.node.set(reply ?? child);
       this.completed.set(true);
       this.sound.play('success');
-      this.message.set(this.demonstrated && child !== this.demonstrated ? 'Alternativa valida.' : 'Linea completata.');
+      this.message.set(this.demonstrated && child !== this.demonstrated ? this.i18n.t('rep.validAlt') : this.i18n.t('rep.lineCompleted'));
     } catch {
-      this.message.set('Impossibile salvare il progresso.');
+      this.message.set(this.i18n.t('rep.saveError'));
     } finally {
       this.busy.set(false);
     }

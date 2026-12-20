@@ -7,6 +7,7 @@ import type { RushPuzzleResult } from '../../models/puzzle-rush.models';
 import { isPlainKeyEvent } from '../../utils/keyboard';
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
 import { SettingsService } from '../../services/settings.service';
+import { I18nService } from '../../i18n/i18n.service';
 import { ChessBoardComponent, type BoardMove } from '../chess-board/chess-board';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { PuzzleRushRun } from './puzzle-rush-run';
@@ -41,6 +42,7 @@ export class PuzzleRushReviewComponent implements OnChanges {
   @Input({ required: true }) result!: RushPuzzleResult;
 
   private readonly router = inject(Router);
+  protected readonly i18n = inject(I18nService);
   private readonly review = inject(PuzzleRushReviewService);
   readonly board = viewChild(ChessBoardComponent);
   readonly settings = inject(SettingsService).settings;
@@ -84,7 +86,11 @@ export class PuzzleRushReviewComponent implements OnChanges {
     this.solutionVisible.set(false);
     this.cursor.set(0);
     this.retry = retry;
-    this.message.set(this.retry ? `Muove il ${this.orientation === 'white' ? 'Bianco' : 'Nero'}.` : 'Posizione pronta per l’analisi.');
+    this.message.set(
+      this.retry
+        ? this.i18n.t('board.turnAria', { color: this.orientation === 'white' ? this.i18n.t('common.white') : this.i18n.t('common.black') })
+        : this.i18n.t('rush.review.ready')
+    );
     this.position.set(this.frames[0]);
     this.updateLegalMoves();
   }
@@ -115,9 +121,9 @@ export class PuzzleRushReviewComponent implements OnChanges {
       const missed = retry.results.at(-1)?.review;
       this.retry = outcome.kind === 'failed' && missed ? this.makeRetry(missed.fen, missed.moves) : null;
       this.message.set(
-        outcome.kind === 'solved' ? 'Puzzle risolto!' :
-          outcome.kind === 'failed' ? 'Mossa errata. Puoi riprovare o vedere la soluzione.' :
-            'La continuazione disponibile termina qui.',
+        outcome.kind === 'solved' ? this.i18n.t('rush.review.solved') :
+          outcome.kind === 'failed' ? this.i18n.t('rush.review.failed') :
+            this.i18n.t('rush.review.ended'),
       );
     }
     this.updateLegalMoves();

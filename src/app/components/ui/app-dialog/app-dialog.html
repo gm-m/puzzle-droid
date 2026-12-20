@@ -4,7 +4,7 @@
       tabindex="-1" (keydown)="onKeydown($event)" (click)="$event.stopPropagation()">
       <header>
         <h2 [id]="titleId">{{ title }}</h2>
-        <button autofocus type="button" aria-label="Chiudi finestra" (click)="requestClose()">
+        <button autofocus type="button" [attr.aria-label]="i18n.t('common.closeDialog')" (click)="requestClose()">
           <app-icon name="close"></app-icon>
         </button>
       </header>

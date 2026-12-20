@@ -1,6 +1,6 @@
 <aside class="toast" [class]="'toast ' + tone()" role="status" aria-live="polite" aria-atomic="true">
   <span>{{ message() }}</span>
-  <button type="button" aria-label="Chiudi notifica" (click)="closed.emit()">
+  <button type="button" [attr.aria-label]="i18n.t('common.closeNotification')" (click)="closed.emit()">
     <app-icon name="close"></app-icon>
   </button>
 </aside>

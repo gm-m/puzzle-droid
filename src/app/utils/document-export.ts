@@ -4,10 +4,14 @@ const documents = registerPlugin<{
   save(options: { name: string; text: string }): Promise<{ saved: boolean }>;
 }>('DocumentExport');
 
-export async function exportDocument(name: string, text: string) {
+export async function exportDocument(
+  name: string,
+  text: string,
+  labels?: { saved: string; cancelled: string; download: string },
+) {
   if (Capacitor.getPlatform() === 'android') {
     const { saved } = await documents.save({name, text});
-    return saved ? 'File salvato.' : 'Salvataggio annullato.';
+    return saved ? (labels?.saved ?? 'File salvato.') : (labels?.cancelled ?? 'Salvataggio annullato.');
   }
 
   const type = name.endsWith('.json') ? 'application/json' : 'application/x-chess-pgn';
@@ -17,7 +21,7 @@ export async function exportDocument(name: string, text: string) {
     anchor.download = name;
     anchor.href = url;
     anchor.click();
-    return 'Download avviato. Verifica il file nei download.';
+    return labels?.download ?? 'Download avviato. Verifica il file nei download.';
   } finally {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }

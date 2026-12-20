@@ -4,14 +4,14 @@
     <header class="library-head" [attr.aria-busy]="isUploadInProgress">
       <div class="library-title">
         <p class="ui-kicker">{{ libSummary() }}</p>
-        <h1 class="ui-display">Libreria</h1>
+        <h1 class="ui-display">{{ i18n.t('library.title') }}</h1>
       </div>
       <div class="library-head-actions">
         <button
           type="button"
           class="ui-icon-btn"
-          [attr.aria-label]="settings().darkMode ? 'Passa al tema chiaro' : 'Passa al tema scuro'"
-          [title]="settings().darkMode ? 'Tema chiaro' : 'Tema scuro'"
+          [attr.aria-label]="settings().darkMode ? i18n.t('library.theme.toLight') : i18n.t('library.theme.toDark')"
+          [title]="settings().darkMode ? i18n.t('library.theme.light') : i18n.t('library.theme.dark')"
           (click)="toggleTheme()"
           >
           <app-icon [name]="settings().darkMode ? 'sun' : 'moon'"></app-icon>
@@ -19,15 +19,15 @@
         <button
           type="button"
           class="ui-icon-btn"
-          aria-label="Incolla PGN da testo"
-          title="Incolla PGN"
+          [attr.aria-label]="i18n.t('library.pastePgn.aria')"
+          [title]="i18n.t('library.pastePgn.title')"
           (click)="openPastePgn()"
           >
           <app-icon name="edit"></app-icon>
         </button>
         <label class="ui-btn ink upload-btn" [class.loading]="isUploadInProgress" aria-describedby="pgn-upload-help">
           <app-icon name="plus"></app-icon>
-          {{ isUploadInProgress ? 'Importa…' : 'Carica' }}
+          {{ isUploadInProgress ? i18n.t('library.upload.busy') : i18n.t('library.upload.label') }}
           <input type="file" accept=".pgn" multiple [disabled]="isUploadInProgress" (change)="onFilesInput($event)" />
         </label>
       </div>
@@ -36,7 +36,7 @@
       <section class="upload-results ui-card" aria-live="polite" aria-atomic="true">
         @if (isUploadInProgress) {
           <app-loading-indicator class="upload-progress"
-          label="Lettura e verifica dei file in corso" [visibleLabel]="true"></app-loading-indicator>
+          [label]="i18n.t('library.upload.reading')" [visibleLabel]="true"></app-loading-indicator>
         }
         @if (uploadResults.length > 0) {
           <ul>
@@ -51,29 +51,29 @@
         }
         @if (!isUploadInProgress && uploadResults.length > 0) {
           <button type="button" class="upload-results-dismiss"
-            aria-label="Chiudi risultati importazione" (click)="uploadResultsDismissed.emit()">
+            [attr.aria-label]="i18n.t('library.upload.dismiss')" (click)="uploadResultsDismissed.emit()">
             <app-icon name="close"></app-icon>
           </button>
         }
       </section>
     }
     <div class="library-navigation">
-      <div class="library-tabs" role="group" aria-label="Vista libreria">
+      <div class="library-tabs" role="group" [attr.aria-label]="i18n.t('library.tabs.aria')">
         <button type="button" class="ui-pill library-tab" [class.active]="activeTab === 'pgn'"
-        [attr.aria-pressed]="activeTab === 'pgn'" (click)="setActiveTab('pgn')">PGN</button>
+        [attr.aria-pressed]="activeTab === 'pgn'" (click)="setActiveTab('pgn')">{{ i18n.t('library.tabs.pgn') }}</button>
         <button type="button" class="ui-pill library-tab" [class.active]="activeTab === 'famous-tactics'"
-        [attr.aria-pressed]="activeTab === 'famous-tactics'" (click)="setActiveTab('famous-tactics')">Raccolte incluse</button>
+        [attr.aria-pressed]="activeTab === 'famous-tactics'" (click)="setActiveTab('famous-tactics')">{{ i18n.t('library.tabs.famous') }}</button>
         <button type="button" class="ui-pill library-tab" [class.active]="activeTab === 'bookmarks'"
-        [attr.aria-pressed]="activeTab === 'bookmarks'" (click)="setActiveTab('bookmarks')">Segnalibri</button>
+        [attr.aria-pressed]="activeTab === 'bookmarks'" (click)="setActiveTab('bookmarks')">{{ i18n.t('library.tabs.bookmarks') }}</button>
       </div>
       <div class="training-actions">
         <button type="button" class="ui-pill training-trigger" aria-haspopup="dialog" (click)="openSheet('training')">
-          <app-icon name="bolt"/> Allenamento <app-icon name="chevron-down"/>
+          <app-icon name="bolt"/> {{ i18n.t('library.training') }} <app-icon name="chevron-down"/>
         </button>
         @if (dueCount > 0) {
           <button type="button" class="ui-pill daily-review" (click)="dailyRequested.emit()"
-            [attr.aria-label]="'Ripasso del giorno · ' + (dueCount === 1 ? '1 posizione in scadenza' : dueCount + ' posizioni in scadenza')">
-            Ripasso <span class="daily-due-pill">{{ dueCount }}</span>
+            [attr.aria-label]="dueCount === 1 ? i18n.t('library.review.ariaOne') : i18n.t('library.review.ariaMany', { count: dueCount })">
+            {{ i18n.t('library.review') }} <span class="daily-due-pill">{{ dueCount }}</span>
           </button>
         }
       </div>
@@ -85,15 +85,15 @@
             <app-icon name="play"/>
             <span class="hero-copy">
               <small [title]="collectionTitle(hero.name)">
-                @if (isPuzzleWoodpecker(hero.id)) { Ciclo {{ heroCycle(hero) }} · }
+                @if (isPuzzleWoodpecker(hero.id)) { {{ i18n.t('library.hero.cycle', { cycle: heroCycle(hero) }) }} }
                 {{ collectionTitle(hero.name) }}
               </small>
-              <strong>Riprendi dal puzzle {{ (resumePuzzleIndexForItem(hero) ?? 0) + 1 }} di {{ hero.games.length }}</strong>
+              <strong>{{ i18n.t('library.hero.resume', { current: (resumePuzzleIndexForItem(hero) ?? 0) + 1, total: hero.games.length }) }}</strong>
               <span class="hero-bar"><i [style.width.%]="sessionProgressPercent(hero)"></i></span>
             </span>
           </button>
           @if (isPuzzleWoodpecker(hero.id)) {
-            <button type="button" class="hero-dashboard" aria-label="Statistiche Woodpecker" (click)="onOpenDashboard(hero.id)">
+            <button type="button" class="hero-dashboard" [attr.aria-label]="i18n.t('library.hero.woodpeckerStats')" (click)="onOpenDashboard(hero.id)">
               <app-icon name="chart"/>
             </button>
           }
@@ -103,8 +103,8 @@
           <button type="button" class="hero-resume" (click)="startIntro(sample)">
             <app-icon name="play"/>
             <span class="hero-copy">
-              <small>{{ sample.name }} · {{ sample.games.length }} posizioni</small>
-              <strong>{{ solvedCount(sample) === sample.games.length ? 'Ripeti la raccolta' : 'Inizia con ' + sample.games.length + ' finali' }}</strong>
+              <small>{{ sample.name }} · {{ i18n.t('library.hero.positions', { count: sample.games.length }) }}</small>
+              <strong>{{ solvedCount(sample) === sample.games.length ? i18n.t('library.hero.repeat') : i18n.t('library.hero.startEndgames', { count: sample.games.length }) }}</strong>
             </span>
           </button>
         </article>
@@ -117,32 +117,32 @@
     <section class="bookmark-view">
       <button type="button" class="ui-btn ink bookmark-create-button" (click)="isBookmarkCreateOpen = true">
         <app-icon name="plus"></app-icon>
-        Nuovo segnalibro
+        {{ i18n.t('library.bookmarks.new') }}
       </button>
-      <app-dialog class="bookmark-create-dialog" [open]="isBookmarkCreateOpen" title="Nuovo segnalibro"
+      <app-dialog class="bookmark-create-dialog" [open]="isBookmarkCreateOpen" [title]="i18n.t('library.bookmarks.new')"
         (closed)="closeBookmarkCreate()">
         @if (isBookmarkCreateOpen) {
           <form class="bookmark-form"
             (submit)="$event.preventDefault(); createBookmark(newBookmarkTitle, newBookmarkFen, newBookmarkNote)">
             <label>
-              Titolo
+              {{ i18n.t('library.bookmarks.fieldTitle') }}
               <input #newBookmarkTitle type="text" maxlength="80" required />
             </label>
             <label>
-              FEN della posizione
+              {{ i18n.t('library.bookmarks.fieldFen') }}
               <input #newBookmarkFen type="text" [value]="currentFen" required
                 autocomplete="off" autocapitalize="off" spellcheck="false" />
             </label>
             <label>
-              Nota breve (facoltativa)
+              {{ i18n.t('library.bookmarks.fieldNote') }}
               <textarea #newBookmarkNote rows="3" maxlength="220"></textarea>
             </label>
             @if (bookmarkCreateError) {
               <p class="bookmark-form-error" role="alert">{{ bookmarkCreateError }}</p>
             }
             <div class="dialog-actions">
-              <button type="button" class="ui-btn subtle" (click)="closeBookmarkCreate()">Annulla</button>
-              <button type="submit" class="ui-btn ink">Salva segnalibro</button>
+              <button type="button" class="ui-btn subtle" (click)="closeBookmarkCreate()">{{ i18n.t('common.cancel') }}</button>
+              <button type="submit" class="ui-btn ink">{{ i18n.t('library.bookmarks.save') }}</button>
             </div>
           </form>
         }
@@ -151,15 +151,15 @@
         <div class="collection-toolbar">
           <label class="ui-search">
             <app-icon name="search"></app-icon>
-            <input type="search" [value]="bookmarkSearch" placeholder="Titolo, nota o FEN"
-              aria-label="Cerca segnalibri" (input)="onBookmarkSearchInput($event)" />
+            <input type="search" [value]="bookmarkSearch" [placeholder]="i18n.t('library.bookmarks.searchPlaceholder')"
+              [attr.aria-label]="i18n.t('library.bookmarks.searchAria')" (input)="onBookmarkSearchInput($event)" />
             </label>
             <label class="bookmark-sort">
-              <span class="sr-only">Ordina segnalibri</span>
+              <span class="sr-only">{{ i18n.t('library.bookmarks.sortAria') }}</span>
               <select [value]="bookmarkSort" (change)="onBookmarkSortChange($event)">
-                <option value="newest">Più recenti</option>
-                <option value="oldest">Più vecchi</option>
-                <option value="title">Titolo A–Z</option>
+                <option value="newest">{{ i18n.t('library.bookmarks.sortNewest') }}</option>
+                <option value="oldest">{{ i18n.t('library.bookmarks.sortOldest') }}</option>
+                <option value="title">{{ i18n.t('library.bookmarks.sortTitle') }}</option>
               </select>
             </label>
           </div>
@@ -181,29 +181,29 @@
                       <span class="bookmark-fen">{{ bookmark.fen }}</span>
                     </button>
                     <div class="bookmark-actions">
-                      <button type="button" class="bookmark-action edit" (click)="bookmarkReview.emit(bookmark.id)">{{ bookmark.dueAt == null ? 'Da ripassare' : 'Rimuovi dal ripasso' }}</button>
-                      <button type="button" class="bookmark-action edit" (click)="playPosition.emit({fen: bookmark.fen})">Gioca da qui</button>
+                      <button type="button" class="bookmark-action edit" (click)="bookmarkReview.emit(bookmark.id)">{{ bookmark.dueAt == null ? i18n.t('library.bookmarks.addToReview') : i18n.t('library.bookmarks.removeFromReview') }}</button>
+                      <button type="button" class="bookmark-action edit" (click)="playPosition.emit({fen: bookmark.fen})">{{ i18n.t('library.bookmarks.playFromHere') }}</button>
                       <button type="button" class="bookmark-action edit" (click)="startBookmarkEdit(bookmark.id)">
-                        <app-icon name="edit"></app-icon> Modifica
+                        <app-icon name="edit"></app-icon> {{ i18n.t('library.bookmarks.edit') }}
                       </button>
                       <button type="button" class="bookmark-action delete" (click)="deleteBookmark(bookmark.id)">
-                        <app-icon name="trash"></app-icon> Elimina
+                        <app-icon name="trash"></app-icon> {{ i18n.t('common.delete') }}
                       </button>
                     </div>
                   } @else {
-                    <form class="bookmark-edit" aria-label="Modifica segnalibro"
+                    <form class="bookmark-edit" [attr.aria-label]="i18n.t('library.bookmarks.editAria')"
                       (submit)="$event.preventDefault(); saveBookmarkEdit(bookmark.id, bookmarkTitleInput, bookmarkNoteInput)">
                       <label>
-                        Titolo
+                        {{ i18n.t('library.bookmarks.fieldTitle') }}
                         <input #bookmarkTitleInput autofocus type="text" [value]="bookmark.title" maxlength="80" />
                       </label>
                       <label>
-                        Nota breve
+                        {{ i18n.t('library.bookmarks.fieldNoteEdit') }}
                         <textarea #bookmarkNoteInput rows="3" maxlength="220">{{ bookmark.note }}</textarea>
                       </label>
                       <div class="bookmark-actions">
-                        <button type="button" class="ui-btn subtle" (click)="cancelBookmarkEdit()">Annulla</button>
-                        <button type="submit" class="ui-btn ink">Salva</button>
+                        <button type="button" class="ui-btn subtle" (click)="cancelBookmarkEdit()">{{ i18n.t('common.cancel') }}</button>
+                        <button type="submit" class="ui-btn ink">{{ i18n.t('common.save') }}</button>
                       </div>
                     </form>
                   }
@@ -214,8 +214,8 @@
             <div class="empty-box">
               <span class="empty-glyph" aria-hidden="true">★</span>
               <app-empty-state
-                [title]="positionBookmarks.length === 0 ? 'Nessun segnalibro' : 'Nessun segnalibro trovato'"
-                [description]="positionBookmarks.length === 0 ? 'Crea un segnalibro per ritrovare qui una posizione.' : 'Prova a modificare il testo di ricerca o l’ordinamento.'"
+                [title]="positionBookmarks.length === 0 ? i18n.t('library.bookmarks.emptyTitle') : i18n.t('library.bookmarks.noResultsTitle')"
+                [description]="positionBookmarks.length === 0 ? i18n.t('library.bookmarks.emptyDesc') : i18n.t('library.bookmarks.noResultsDesc')"
               ></app-empty-state>
             </div>
           }
@@ -229,8 +229,8 @@
         <div class="collection-toolbar">
           <label class="ui-search">
             <app-icon name="search"></app-icon>
-            <input type="search" [value]="collectionSearch" placeholder="Cerca raccolte"
-              aria-label="Cerca raccolte" (input)="onCollectionSearchInput($event)" />
+            <input type="search" [value]="collectionSearch" [placeholder]="i18n.t('library.search.placeholder')"
+              [attr.aria-label]="i18n.t('library.search.aria')" (input)="onCollectionSearchInput($event)" />
           </label>
           <button type="button" class="sort-btn" (click)="openSheet('sort')">
             <app-icon name="sort"></app-icon>
@@ -241,7 +241,7 @@
         <!-- File list -->
         @if (visibleItems().length > 0 || isLoading) {
           <section class="file-list">
-            <p class="ui-kicker file-list-kicker">FILE · {{ displayedItems().length }}</p>
+            <p class="ui-kicker file-list-kicker">{{ i18n.t('library.files.kicker', { count: displayedItems().length }) }}</p>
             @for (item of displayedItems(); track trackByItem($index, item)) {
               @let title = collectionTitle(item.name);
               <div class="file-row ui-card">
@@ -253,31 +253,31 @@
                     @if (item.mode === 'puzzle' && (resumePuzzleIndexForItem(item) !== null || solvedCount(item) > 0)) {
                       <span class="file-progress">
                         <span class="file-progress-track"><i [style.width.%]="sessionProgressPercent(item)"></i></span>
-                        <em>{{ solvedCount(item) }}/{{ item.games.length }} risolti</em>
+                        <em>{{ i18n.t('library.files.solved', { solved: solvedCount(item), total: item.games.length }) }}</em>
                       </span>
                     }
                   </span>
                 </button>
-                <button type="button" class="file-more" aria-label="Azioni su {{ title }}" (click)="openSheet('file', item)">
+                <button type="button" class="file-more" [attr.aria-label]="i18n.t('library.files.moreAria', { title })" (click)="openSheet('file', item)">
                   <app-icon name="more"></app-icon>
                 </button>
               </div>
             }
             @if (displayedItems().length === 0) {
-              <p class="game-filter-empty">Nessuna raccolta corrisponde alla ricerca.</p>
+              <p class="game-filter-empty">{{ i18n.t('library.files.emptySearch') }}</p>
             }
-            <p class="file-hint" id="pgn-upload-help">File .pgn, anche multipli. Ogni file viene verificato prima dell'importazione.</p>
+            <p class="file-hint" id="pgn-upload-help">{{ i18n.t('library.files.hint') }}</p>
           </section>
         } @else {
           <div class="empty-box">
             <span class="empty-glyph" aria-hidden="true">{{ activeTab === 'famous-tactics' ? '♛' : '♞' }}</span>
             @if (isLoading) {
               <app-loading-indicator class="library-loading"
-              label="Caricamento della libreria" [visibleLabel]="true"></app-loading-indicator>
+              [label]="i18n.t('library.loading')" [visibleLabel]="true"></app-loading-indicator>
             } @else {
               <app-empty-state
-                [title]="activeTab === 'famous-tactics' ? 'Tattiche celebri' : 'Nessun PGN caricato'"
-                [description]="activeTab === 'famous-tactics' ? 'Raccolte curate da partite storiche, pronte da allenare.' : 'Carica un PGN personale o scegli una delle raccolte incluse.'"
+                [title]="activeTab === 'famous-tactics' ? i18n.t('library.empty.famousTitle') : i18n.t('library.empty.pgnTitle')"
+                [description]="activeTab === 'famous-tactics' ? i18n.t('library.empty.famousDesc') : i18n.t('library.empty.pgnDesc')"
               ></app-empty-state>
             }
           </div>
@@ -290,16 +290,16 @@
           <header class="detail-head">
             <button type="button" class="back-pill" (click)="onCloseOpenedItem()">
               <app-icon name="chevron-left"></app-icon>
-              Libreria
+              {{ i18n.t('library.title') }}
             </button>
             <div class="detail-head-actions">
-              <button type="button" class="ui-icon-btn" aria-label="Statistiche Woodpecker" title="Statistiche Woodpecker"
+              <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('library.hero.woodpeckerStats')" [title]="i18n.t('library.hero.woodpeckerStats')"
                 (click)="onOpenDashboard(item.id)">
                 <app-icon name="chart"></app-icon>
               </button>
               @if (canRemoveItem()) {
                 <button type="button" class="ui-icon-btn danger"
-                  aria-label="Rimuovi PGN dalla libreria" title="Rimuovi PGN" (click)="onRemoveItem(item)">
+                  [attr.aria-label]="i18n.t('library.detail.removeAria')" [title]="i18n.t('library.detail.removeTitle')" (click)="onRemoveItem(item)">
                   <app-icon name="trash"></app-icon>
                 </button>
               }
@@ -307,35 +307,35 @@
           </header>
           <div class="detail-title">
             <h2 class="ui-display">{{ collectionTitle(item.name) }}</h2>
-            <p>{{ item.games.length }} {{ item.games.length === 1 ? 'partita' : 'partite' }}</p>
+            <p>{{ item.games.length === 1 ? i18n.t('library.detail.gameOne') : i18n.t('library.detail.gameMany', { count: item.games.length }) }}</p>
           </div>
-          <div class="ui-seg mode-seg" role="group" aria-label="Modalità">
+          <div class="ui-seg mode-seg" role="group" [attr.aria-label]="i18n.t('library.detail.modeAria')">
             <button type="button" [class.active]="item.mode === 'puzzle'"
-            [attr.aria-pressed]="item.mode === 'puzzle'" (click)="setItemMode(item, 'puzzle')">Puzzle</button>
+            [attr.aria-pressed]="item.mode === 'puzzle'" (click)="setItemMode(item, 'puzzle')">{{ i18n.t('library.detail.modePuzzle') }}</button>
             <button type="button" [class.active]="item.mode === 'view'"
-            [attr.aria-pressed]="item.mode === 'view'" (click)="setItemMode(item, 'view')">Visualizzazione</button>
+            [attr.aria-pressed]="item.mode === 'view'" (click)="setItemMode(item, 'view')">{{ i18n.t('library.detail.modeView') }}</button>
           </div>
           @if (item.mode === 'puzzle') {
-            <div class="ui-seg" role="group" aria-label="Percorso puzzle">
+            <div class="ui-seg" role="group" [attr.aria-label]="i18n.t('library.detail.trackAria')">
               <button type="button" [class.active]="!isPuzzleWoodpecker(item.id)"
-                [attr.aria-pressed]="!isPuzzleWoodpecker(item.id)" (click)="selectPuzzleTrack(item.id, false)">Normale</button>
+                [attr.aria-pressed]="!isPuzzleWoodpecker(item.id)" (click)="selectPuzzleTrack(item.id, false)">{{ i18n.t('library.detail.trackNormal') }}</button>
               <button type="button" [class.active]="isPuzzleWoodpecker(item.id)"
-                [attr.aria-pressed]="isPuzzleWoodpecker(item.id)" (click)="selectPuzzleTrack(item.id, true)">Woodpecker</button>
+                [attr.aria-pressed]="isPuzzleWoodpecker(item.id)" (click)="selectPuzzleTrack(item.id, true)">{{ i18n.t('library.detail.trackWoodpecker') }}</button>
             </div>
             <p class="ui-kicker" aria-live="polite">{{ detailSessionLabel(item) }}</p>
           }
           <section class="detail-settings ui-card">
-            <button type="button" class="ui-row" aria-label="Studia repertorio aperture" (click)="repertoireRequested.emit(item.id)">
+            <button type="button" class="ui-row" [attr.aria-label]="i18n.t('library.detail.repertoireTitle')" (click)="repertoireRequested.emit(item.id)">
               <span class="ui-row-copy">
-                <span class="ui-row-title">Studia repertorio aperture</span>
-                <span class="ui-row-sub">Allena le varianti del PGN con ripetizione spaziata</span>
+                <span class="ui-row-title">{{ i18n.t('library.detail.repertoireTitle') }}</span>
+                <span class="ui-row-sub">{{ i18n.t('library.detail.repertoireSub') }}</span>
               </span>
               <app-icon name="chevron-right" class="ui-row-trail"></app-icon>
             </button>
             @if (item.mode === 'puzzle') {
               <button type="button" class="ui-row" (click)="openSheet('options')">
                 <span class="ui-row-copy">
-                  <span class="ui-row-title">Opzioni puzzle</span>
+                  <span class="ui-row-title">{{ i18n.t('library.detail.puzzleOptions') }}</span>
                   <span class="ui-row-sub">{{ puzzleOptionsSummary(item.id) }}</span>
                 </span>
                 <span class="opt-count">{{ puzzleOptionsActiveCount(item.id) }}/5</span>
@@ -344,8 +344,8 @@
             } @else {
               <label class="ui-row">
                 <span class="ui-row-copy">
-                  <span class="ui-row-title">Ruota la scacchiera</span>
-                  <span class="ui-row-sub">In base al tratto</span>
+                  <span class="ui-row-title">{{ i18n.t('library.detail.autoRotateTitle') }}</span>
+                  <span class="ui-row-sub">{{ i18n.t('library.detail.autoRotateSub') }}</span>
                 </span>
                 <input type="checkbox" class="ui-switch" [checked]="isPuzzleAutoRotate(item.id)"
                   (change)="onPuzzleAutoRotateChange(item.id, $event)" />
@@ -354,7 +354,7 @@
               @if (item.mode === 'puzzle' && isPuzzleWoodpecker(item.id)) {
                 <div class="row-config">
                   <label class="config-field">
-                    Durata ciclo iniziale (giorni)
+                    {{ i18n.t('library.detail.cycleDays') }}
                     <input type="number" min="1" max="365" [value]="woodpeckerInitialTargetDays(item)"
                       (input)="onWoodpeckerTargetDaysInput(item.id, $event)" />
                     </label>
@@ -362,15 +362,15 @@
                       <button type="button" class="config-danger"
                         (click)="onDeleteWoodpeckerSession(item)">
                         <app-icon name="trash"></app-icon>
-                        Elimina sessione Woodpecker
+                        {{ i18n.t('library.detail.deleteWoodpecker') }}
                       </button>
                     }
                   </div>
                 }
                 <label class="ui-row" [class.disabled]="item.mode !== 'puzzle'">
                   <span class="ui-row-copy">
-                    <span class="ui-row-title">Gruppo di esercizi</span>
-                    <span class="ui-row-sub">Allenamento su un intervallo limitato</span>
+                    <span class="ui-row-title">{{ i18n.t('library.detail.batchTitle') }}</span>
+                    <span class="ui-row-sub">{{ i18n.t('library.detail.batchSub') }}</span>
                   </span>
                   <input type="checkbox" class="ui-switch" [checked]="isPuzzleBatchEnabled(item.id)"
                     [disabled]="item.mode !== 'puzzle'" (change)="onPuzzleBatchEnabledChange(item.id, $event)" />
@@ -380,12 +380,12 @@
                       @if (puzzleBatchRange(item); as range) {
                         <div class="config-range">
                           <label class="config-field">
-                            Da puzzle
+                            {{ i18n.t('library.detail.batchFrom') }}
                             <input type="number" min="1" [max]="item.games.length" inputmode="numeric" [value]="range.from"
                               (change)="onPuzzleBatchRangeFromChange(item, $event)" />
                             </label>
                             <label class="config-field">
-                              A puzzle
+                              {{ i18n.t('library.detail.batchTo') }}
                               <input type="number" [min]="range.from" [max]="item.games.length" inputmode="numeric" [value]="range.to"
                                 (change)="onPuzzleBatchRangeToChange(item, $event)" />
                               </label>
@@ -394,33 +394,33 @@
                           <label class="config-check">
                             <input type="checkbox" [checked]="isPuzzleBatchLoop(item.id)"
                               (change)="onPuzzleBatchLoopChange(item.id, $event)" />
-                              Ripeti a ciclo continuo questo set
+                              {{ i18n.t('library.detail.batchLoop') }}
                             </label>
                             <label class="config-check">
                               <input type="checkbox" [checked]="isPuzzleBatchShuffle(item.id)"
                                 (change)="onPuzzleBatchShuffleChange(item.id, $event)" />
-                                Rimescola l'ordine (Shuffle) se sbagli o torni indietro
+                                {{ i18n.t('library.detail.batchShuffle') }}
                               </label>
                             </div>
                           }
                         </section>
                         <section class="games">
                           <div class="games-head">
-                            <h3 class="ui-display">Partite</h3>
-                            <span class="games-count">{{ filteredGameEntries(item).length }} di {{ item.games.length }}</span>
+                            <h3 class="ui-display">{{ i18n.t('library.games.title') }}</h3>
+                            <span class="games-count">{{ i18n.t('library.games.count', { shown: filteredGameEntries(item).length, total: item.games.length }) }}</span>
                           </div>
                           <div class="games-toolbar">
                             <label class="ui-search">
                               <app-icon name="search"></app-icon>
                               <input type="search" [value]="itemGameFilter(item.id)"
-                                placeholder="Giocatore, evento, numero"
-                                aria-label="Cerca nelle partite"
+                                [placeholder]="i18n.t('library.games.searchPlaceholder')"
+                                [attr.aria-label]="i18n.t('library.games.searchAria')"
                                 (input)="onItemGameFilterInput(item.id, $event)"
                                 (change)="applyItemGameFilter(item.id, gameFilterInput.value)" #gameFilterInput />
                               </label>
                               @let filterCount = activeAdvancedFilterCount(item.id);
                               <button type="button" class="filter-btn" [class.active]="filterCount > 0"
-                                [attr.aria-label]="filterCount === 0 ? 'Filtri avanzati' : 'Filtri avanzati, ' + filterCount + (filterCount === 1 ? ' filtro attivo' : ' filtri attivi')"
+                                [attr.aria-label]="filterCount === 0 ? i18n.t('library.games.filtersAria') : filterCount === 1 ? i18n.t('library.games.filtersAriaOne') : i18n.t('library.games.filtersAriaMany', { count: filterCount })"
                                 (click)="openSheet('filters')">
                                 <app-icon name="filter"></app-icon>
                                 @if (filterCount > 0) {
@@ -443,9 +443,9 @@
                                           <app-status-badge [tone]="badge.tone">{{ badge.label }}</app-status-badge>
                                         }
                                         <button type="button" class="play-as"
-                                          [attr.aria-label]="'Colore con cui giocare la partita ' + (entry.index + 1) + ': ' + playAsLabel(entry.game.id)"
+                                          [attr.aria-label]="i18n.t('library.games.playAsAria', { index: entry.index + 1, color: playAsLabel(entry.game.id) })"
                                           (click)="cyclePuzzlePlayerColor(entry.game.id)">
-                                          <em>GIOCA CON</em>
+                                          <em>{{ i18n.t('library.games.playAs') }}</em>
                                           <b>{{ playAsLabel(entry.game.id) }}</b>
                                         </button>
                                       </div>
@@ -456,17 +456,17 @@
                                       @if (item.mode === 'view') {
                                         <button type="button" class="game-chip" (click)="onGameClick(item, entry.game, entry.index, true)">
                                           <app-icon name="hint"></app-icon>
-                                          Indovina la mossa
+                                          {{ i18n.t('library.games.guessMove') }}
                                         </button>
                                         <button type="button" class="game-chip" (click)="reviewRequested.emit({id:item.id,index:entry.index})">
                                           <app-icon name="chart"></app-icon>
-                                          Analizza partita
+                                          {{ i18n.t('library.games.reviewGame') }}
                                         </button>
                                       }
                                       @if (entry.game.headers?.['FEN']) {
                                         <button type="button" class="game-chip" (click)="playPosition.emit({fen: entry.game.initialFen, result: entry.game.result, title: gameRowTitle(entry)})">
                                           <app-icon name="bolt"></app-icon>
-                                          Palestra finali
+                                          {{ i18n.t('library.games.endgameTrainer') }}
                                         </button>
                                       }
                                     </div>
@@ -475,10 +475,10 @@
                               }
                               @if (filteredGameEntries(item).length === 0) {
                                 <div class="game-filter-empty">
-                                  Nessuna partita corrisponde ai filtri.
+                                  {{ i18n.t('library.games.emptyFiltered') }}
                                   @if (activeAdvancedFilterCount(item.id) > 0) {
                                     <button type="button" class="ui-btn subtle" (click)="clearAdvancedFilters(item.id)">
-                                      Azzera filtri avanzati
+                                      {{ i18n.t('library.games.clearFilters') }}
                                     </button>
                                   }
                                 </div>
@@ -486,7 +486,7 @@
                               @if (hiddenGameEntriesCount(item) > 0) {
                                 <button type="button" class="ui-btn subtle show-more"
                                   (click)="showMoreGameEntries(item.id)">
-                                  Mostra altre {{ hiddenGameEntriesCount(item) < 100 ? hiddenGameEntriesCount(item) : 100 }}
+                                  {{ i18n.t('library.games.showMore', { count: hiddenGameEntriesCount(item) < 100 ? hiddenGameEntriesCount(item) : 100 }) }}
                                 </button>
                               }
                             </div>
@@ -507,39 +507,39 @@
                       <app-bottom-sheet [open]="activeSheet() !== null" [title]="sheetTitle()"
                         [showCloseButton]="activeSheet() === 'training' || activeSheet() === 'repertoire'" (closed)="closeSheet()">
                         @if (activeSheet() === 'training') {
-                          <div class="training-launcher" role="group" aria-label="Accesso rapido allenamento">
+                          <div class="training-launcher" role="group" [attr.aria-label]="i18n.t('library.sheet.trainingAria')">
                             <button type="button" class="launcher-tile ui-card" (click)="onQuickPlayEngine()">
                               <span class="launcher-icon" aria-hidden="true"><app-icon name="board"></app-icon></span>
-                              <strong>Gioca contro Stockfish</strong>
-                              <small>Partita libera</small>
+                              <strong>{{ i18n.t('library.sheet.playStockfish') }}</strong>
+                              <small>{{ i18n.t('library.sheet.freeGame') }}</small>
                             </button>
                             <button type="button" class="launcher-tile ui-card" (click)="onQuickRush()">
                               <span class="launcher-icon" aria-hidden="true"><app-icon name="bolt"></app-icon></span>
-                              <strong>Puzzle Rush</strong>
-                              <small>Sfida a tempo</small>
+                              <strong>{{ i18n.t('library.sheet.rush') }}</strong>
+                              <small>{{ i18n.t('library.sheet.timedChallenge') }}</small>
                             </button>
                             <button type="button" class="launcher-tile ui-card" (click)="onQuickRepertoire()">
                               <span class="launcher-icon" aria-hidden="true"><app-icon name="books"></app-icon></span>
-                              <strong>Repertorio</strong>
-                              <small>Ripasso aperture</small>
+                              <strong>{{ i18n.t('library.sheet.repertoire') }}</strong>
+                              <small>{{ i18n.t('library.sheet.openingReview') }}</small>
                             </button>
                             <button type="button" class="launcher-tile ui-card" (click)="onQuickBoardEditor()">
                               <span class="launcher-icon" aria-hidden="true"><app-icon name="edit"></app-icon></span>
-                              <strong>Editor</strong>
-                              <small>Crea posizione</small>
+                              <strong>{{ i18n.t('library.sheet.editor') }}</strong>
+                              <small>{{ i18n.t('library.sheet.createPosition') }}</small>
                             </button>
                           </div>
                           @if (items.length && starter(); as sample) {
                             <button type="button" class="sheet-option" (click)="startIntro(sample)">
-                              {{ solvedCount(sample) === sample.games.length ? 'Ripeti i finali Vol. 1' : 'Inizia con Finali Vol. 1' }}
+                              {{ solvedCount(sample) === sample.games.length ? i18n.t('library.sheet.repeatEndgames') : i18n.t('library.sheet.startEndgames') }}
                               <app-icon name="play"/>
                             </button>
                           }
                           @if (weeklyTotal(); as count) {
                             <div class="week ui-card">
-                              <strong>Ultimi 7 giorni</strong>
-                              {{ count === 1 ? '1 soluzione' : count + ' soluzioni' }} ·
-                              {{ activeDays() === 1 ? '1 giorno' : activeDays() + ' giorni' }} di pratica
+                              <strong>{{ i18n.t('library.sheet.last7Days') }}</strong>
+                              {{ count === 1 ? i18n.t('library.sheet.solutionOne') : i18n.t('library.sheet.solutionMany', { count }) }} ·
+                              {{ activeDays() === 1 ? i18n.t('library.sheet.dayOne') : i18n.t('library.sheet.dayMany', { count: activeDays() }) }} {{ i18n.t('library.sheet.practice') }}
                             </div>
                           }
                         }
@@ -564,15 +564,15 @@
                               (chosen)="toggleMetadataValue(filterItem.id, $event.tag, $event.value)" />
                             @let matchCount = filteredGameEntries(filterItem).length;
                             @if (matchCount === 0) {
-                              <p class="sheet-hint" role="status">Nessuna partita corrisponde ai filtri.</p>
+                              <p class="sheet-hint" role="status">{{ i18n.t('library.games.emptyFiltered') }}</p>
                             }
                             @if (activeAdvancedFilterCount(filterItem.id) > 0) {
                               <button type="button" class="ui-btn subtle" (click)="clearAdvancedFilters(filterItem.id)">
-                                Azzera filtri avanzati
+                                {{ i18n.t('library.games.clearFilters') }}
                               </button>
                             }
                             <button type="button" class="ui-btn ink sheet-apply" (click)="closeSheet()">
-                              {{ matchCount === 0 ? 'Chiudi' : matchCount === 1 ? 'Mostra 1 partita' : 'Mostra ' + matchCount + ' partite' }}
+                              {{ matchCount === 0 ? i18n.t('common.close') : matchCount === 1 ? i18n.t('library.sheet.showOne') : i18n.t('library.sheet.showMany', { count: matchCount }) }}
                             </button>
                           }
                         }
@@ -582,56 +582,56 @@
                                 @if (openedItem(); as optItem) {
                                   <label class="ui-row sheet-switch-row">
                                     <span class="ui-row-copy">
-                                      <span class="ui-row-title">Modalità studio (Libro interattivo)</span>
-                                      <span class="ui-row-sub">Commenti PGN in primo piano, pause di lettura e aiuti visivi</span>
+                                      <span class="ui-row-title">{{ i18n.t('library.sheet.studyModeTitle') }}</span>
+                                      <span class="ui-row-sub">{{ i18n.t('library.sheet.studyModeSub') }}</span>
                                     </span>
                                     <input type="checkbox" class="ui-switch" [checked]="isPuzzleStudyMode(optItem.id)"
                                       (change)="onPuzzleStudyModeChange(optItem.id, $event)" />
                                   </label>
                                   <label class="ui-row sheet-switch-row">
                                     <span class="ui-row-copy">
-                                      <span class="ui-row-title">Auto-esegui la prima mossa</span>
-                                      <span class="ui-row-sub">All'apertura della partita</span>
+                                      <span class="ui-row-title">{{ i18n.t('library.sheet.autoFirstTitle') }}</span>
+                                      <span class="ui-row-sub">{{ i18n.t('library.sheet.autoFirstSub') }}</span>
                                     </span>
                                     <input type="checkbox" class="ui-switch" [checked]="isPuzzleAutoFirstMove(optItem.id)"
                                       (change)="onPuzzleAutoFirstMoveChange(optItem.id, $event)" />
                                     </label>
                                     <label class="ui-row sheet-switch-row">
                                       <span class="ui-row-copy">
-                                        <span class="ui-row-title">Puzzle successivo automatico</span>
-                                        <span class="ui-row-sub">Quando il puzzle è risolto</span>
+                                        <span class="ui-row-title">{{ i18n.t('library.sheet.autoAdvanceTitle') }}</span>
+                                        <span class="ui-row-sub">{{ i18n.t('library.sheet.autoAdvanceSub') }}</span>
                                       </span>
                                       <input type="checkbox" class="ui-switch" [checked]="isPuzzleAutoAdvance(optItem.id)"
                                         (change)="onPuzzleAutoAdvanceChange(optItem.id, $event)" />
                                       </label>
                                       <label class="ui-row sheet-switch-row">
                                         <span class="ui-row-copy">
-                                          <span class="ui-row-title">Ruota la scacchiera</span>
-                                          <span class="ui-row-sub">In base al tratto</span>
+                                          <span class="ui-row-title">{{ i18n.t('library.detail.autoRotateTitle') }}</span>
+                                          <span class="ui-row-sub">{{ i18n.t('library.detail.autoRotateSub') }}</span>
                                         </span>
                                         <input type="checkbox" class="ui-switch" [checked]="isPuzzleAutoRotate(optItem.id)"
                                           (change)="onPuzzleAutoRotateChange(optItem.id, $event)" />
                                         </label>
                                         <label class="ui-row sheet-switch-row">
                                           <span class="ui-row-copy">
-                                            <span class="ui-row-title">Memoria visiva</span>
-                                            <span class="ui-row-sub">Nasconde i pezzi dopo un istante</span>
+                                            <span class="ui-row-title">{{ i18n.t('library.sheet.blindfoldTitle') }}</span>
+                                            <span class="ui-row-sub">{{ i18n.t('library.sheet.blindfoldSub') }}</span>
                                           </span>
                                           <input type="checkbox" class="ui-switch" [checked]="isPuzzleBlindfold(optItem.id)"
                                             (change)="onPuzzleBlindfoldChange(optItem.id, $event)" />
                                           </label>
                                           @if (isPuzzleBlindfold(optItem.id)) {
                                             <div class="row-config">
-                                              <p class="sheet-hint">I pezzi verranno nascosti ma resteranno interattivi. Mostrarli segnerà il tentativo come assistito.</p>
+                                              <p class="sheet-hint">{{ i18n.t('library.sheet.blindfoldHint') }}</p>
                                               <label class="config-field">
-                                                Mostra la posizione per (secondi)
+                                                {{ i18n.t('library.sheet.blindfoldSeconds') }}
                                                 <input type="number" min="1" max="60" inputmode="numeric"
                                                   [value]="puzzleBlindfoldSeconds(optItem.id)" (input)="onPuzzleBlindfoldSecondsChange(optItem.id, $event)" />
                                                 </label>
                                                 <label class="config-check">
                                                   <input type="checkbox" [checked]="isPuzzleBlindfoldShowAfterAutoMove(optItem.id)"
                                                     (change)="onPuzzleBlindfoldShowAfterAutoMoveChange(optItem.id, $event)" />
-                                                    Mostra brevemente i pezzi dopo le mosse di risposta
+                                                    {{ i18n.t('library.sheet.blindfoldShowAfter') }}
                                                   </label>
                                                 </div>
                                               }
@@ -640,10 +640,10 @@
 
                                           <!-- Azioni file -->
                                           @if (activeSheet() === 'file') {
-                                            <button type="button" class="sheet-option" (click)="openSheetItem()">Apri PGN</button>
-                                            <button type="button" class="sheet-option" (click)="openSheetItemDashboard()">Statistiche Woodpecker</button>
+                                            <button type="button" class="sheet-option" (click)="openSheetItem()">{{ i18n.t('library.sheet.openPgn') }}</button>
+                                            <button type="button" class="sheet-option" (click)="openSheetItemDashboard()">{{ i18n.t('library.hero.woodpeckerStats') }}</button>
                                             @if (canRemoveItem()) {
-                                              <button type="button" class="sheet-option danger" (click)="removeSheetItem()">Elimina file</button>
+                                              <button type="button" class="sheet-option danger" (click)="removeSheetItem()">{{ i18n.t('library.sheet.deleteFile') }}</button>
                                             }
                                           }
 
@@ -658,64 +658,64 @@
                                                 </button>
                                               }
                                             } @else {
-                                              <p class="sheet-hint">Importa un file PGN con varianti per studiare il tuo repertorio di aperture.</p>
+                                              <p class="sheet-hint">{{ i18n.t('library.sheet.repertoireEmpty') }}</p>
                                             }
                                           }
                                         </app-bottom-sheet>
 
-                                        <app-dialog [open]="isPastePgnOpen" title="Incolla PGN" (closed)="closePastePgn()">
+                                        <app-dialog [open]="isPastePgnOpen" [title]="i18n.t('library.pastePgn.title')" (closed)="closePastePgn()">
                                           @if (isPastePgnOpen) {
                                             <form class="bookmark-form" (submit)="$event.preventDefault(); submitPastePgn(pastePgnName, pastePgnText)">
                                               <label>
-                                                Nome raccolta
-                                                <input #pastePgnName type="text" maxlength="80" placeholder="Es. Partite del torneo" />
+                                                {{ i18n.t('library.paste.name') }}
+                                                <input #pastePgnName type="text" maxlength="80" [placeholder]="i18n.t('library.paste.namePlaceholder')" />
                                               </label>
-                                              <div class="ui-seg" role="group" aria-label="Modalità raccolta">
-                                                <button type="button" [class.active]="pastePgnMode === 'view'" (click)="pastePgnMode = 'view'">Visualizzazione</button>
-                                                <button type="button" [class.active]="pastePgnMode === 'puzzle'" (click)="pastePgnMode = 'puzzle'">Puzzle</button>
+                                              <div class="ui-seg" role="group" [attr.aria-label]="i18n.t('library.paste.modeAria')">
+                                                <button type="button" [class.active]="pastePgnMode === 'view'" (click)="pastePgnMode = 'view'">{{ i18n.t('library.detail.modeView') }}</button>
+                                                <button type="button" [class.active]="pastePgnMode === 'puzzle'" (click)="pastePgnMode = 'puzzle'">{{ i18n.t('library.detail.modePuzzle') }}</button>
                                               </div>
                                               <label>
-                                                Testo PGN
+                                                {{ i18n.t('library.paste.text') }}
                                                 <textarea #pastePgnText autofocus rows="6" placeholder="1. e4 e5 2. Nf3 Nc6 ..." spellcheck="false" required></textarea>
                                               </label>
                                               @if (pastePgnError) {
                                                 <p class="bookmark-form-error" role="alert">{{ pastePgnError }}</p>
                                               }
                                               <div class="dialog-actions">
-                                                <button type="button" class="ui-btn subtle" (click)="closePastePgn()">Annulla</button>
-                                                <button type="submit" class="ui-btn ink">Importa PGN</button>
+                                                <button type="button" class="ui-btn subtle" (click)="closePastePgn()">{{ i18n.t('common.cancel') }}</button>
+                                                <button type="submit" class="ui-btn ink">{{ i18n.t('library.paste.submit') }}</button>
                                               </div>
                                             </form>
                                           }
                                         </app-dialog>
 
                                         <!-- ==================== Conferme ==================== -->
-                                        <app-dialog [open]="itemPendingRemoval !== null" title="Rimuovere il PGN?" (closed)="cancelItemRemoval()">
+                                        <app-dialog [open]="itemPendingRemoval !== null" [title]="i18n.t('library.dialog.remove.title')" (closed)="cancelItemRemoval()">
                                           <p class="dialog-description">
-                                            “{{ itemPendingRemoval?.name }}” verrà rimosso dalla libreria. Il file sul dispositivo non viene eliminato.
+                                            {{ i18n.t('library.dialog.remove.desc', { name: itemPendingRemoval?.name ?? '' }) }}
                                           </p>
                                           <div class="dialog-actions">
-                                            <button type="button" class="ui-btn subtle" autofocus (click)="cancelItemRemoval()">Annulla</button>
-                                            <button type="button" class="ui-btn danger-soft" (click)="confirmItemRemoval()">Rimuovi</button>
+                                            <button type="button" class="ui-btn subtle" autofocus (click)="cancelItemRemoval()">{{ i18n.t('common.cancel') }}</button>
+                                            <button type="button" class="ui-btn danger-soft" (click)="confirmItemRemoval()">{{ i18n.t('library.dialog.remove.action') }}</button>
                                           </div>
                                         </app-dialog>
 
-                                        <app-dialog [open]="woodpeckerSessionPendingDelete !== null" title="Eliminare la sessione Woodpecker?"
+                                        <app-dialog [open]="woodpeckerSessionPendingDelete !== null" [title]="i18n.t('library.dialog.woodpecker.title')"
                                           (closed)="cancelWoodpeckerSessionDelete()">
                                           <p class="dialog-description">
-                                            Il progresso del ciclo corrente di “{{ woodpeckerSessionPendingDelete?.name }}” andrà perso.
+                                            {{ i18n.t('library.dialog.woodpecker.desc', { name: woodpeckerSessionPendingDelete?.name ?? '' }) }}
                                           </p>
                                           <div class="dialog-actions">
-                                            <button type="button" class="ui-btn subtle" autofocus (click)="cancelWoodpeckerSessionDelete()">Annulla</button>
-                                            <button type="button" class="ui-btn danger-soft" (click)="confirmWoodpeckerSessionDelete()">Elimina sessione</button>
+                                            <button type="button" class="ui-btn subtle" autofocus (click)="cancelWoodpeckerSessionDelete()">{{ i18n.t('common.cancel') }}</button>
+                                            <button type="button" class="ui-btn danger-soft" (click)="confirmWoodpeckerSessionDelete()">{{ i18n.t('library.dialog.woodpecker.action') }}</button>
                                           </div>
                                         </app-dialog>
 
-                                        <app-dialog [open]="bookmarkPendingDeleteId !== null" title="Eliminare il segnalibro?" (closed)="cancelBookmarkDelete()">
-                                          <p class="dialog-description">“{{ pendingBookmarkDeleteTitle() }}” verrà rimosso definitivamente.</p>
+                                        <app-dialog [open]="bookmarkPendingDeleteId !== null" [title]="i18n.t('library.dialog.bookmark.title')" (closed)="cancelBookmarkDelete()">
+                                          <p class="dialog-description">{{ i18n.t('library.dialog.bookmark.desc', { title: pendingBookmarkDeleteTitle() }) }}</p>
                                           <div class="dialog-actions">
-                                            <button type="button" class="ui-btn subtle" autofocus (click)="cancelBookmarkDelete()">Annulla</button>
-                                            <button type="button" class="ui-btn danger-soft" (click)="confirmBookmarkDelete()">Elimina</button>
+                                            <button type="button" class="ui-btn subtle" autofocus (click)="cancelBookmarkDelete()">{{ i18n.t('common.cancel') }}</button>
+                                            <button type="button" class="ui-btn danger-soft" (click)="confirmBookmarkDelete()">{{ i18n.t('common.delete') }}</button>
                                           </div>
                                         </app-dialog>
                                       </section>

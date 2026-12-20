@@ -5,20 +5,20 @@
         <div class="library-game-context">
           <p class="library-game-title">{{ libraryGameTitle }}</p>
           <div class="turn-indicator compact" [class.black]="turnColor === 'black'" [class.white]="turnColor === 'white'"
-            [attr.aria-label]="'Al tratto: ' + (turnColor === 'white' ? 'Bianco' : 'Nero')">
+            [attr.aria-label]="i18n.t('analysis.turnAria', { color: turnColor === 'white' ? i18n.t('common.white') : i18n.t('common.black') })">
             <span class="turn-dot" aria-hidden="true"></span>
-            <span aria-hidden="true">{{ turnColor === 'white' ? 'Bianco' : 'Nero' }}</span>
+            <span aria-hidden="true">{{ turnColor === 'white' ? i18n.t('common.white') : i18n.t('common.black') }}</span>
           </div>
           @if (showLibraryGamePicker) {
             <button
               type="button"
               class="library-game-picker-trigger"
-              aria-label="Apri elenco partite"
+              [attr.aria-label]="i18n.t('analysis.gameListAria')"
               aria-controls="library-game-picker"
               (click)="openLibraryGamePickerRequested.emit()"
               >
               <app-icon name="list"></app-icon>
-              <span class="library-game-picker-label">Elenco partite</span>
+              <span class="library-game-picker-label">{{ i18n.t('analysis.gameList') }}</span>
             </button>
           }
         </div>
@@ -26,7 +26,7 @@
       @if (showGameContext && !libraryGameTitle) {
         <div class="turn-indicator" [class.black]="turnColor === 'black'" [class.white]="turnColor === 'white'">
           <span class="turn-dot" aria-hidden="true"></span>
-          <span>Al tratto: {{ turnColor === 'white' ? 'Bianco' : 'Nero' }}</span>
+          <span>{{ i18n.t('analysis.turn', { color: turnColor === 'white' ? i18n.t('common.white') : i18n.t('common.black') }) }}</span>
         </div>
       }
       @if (showEngineArea) {
@@ -34,18 +34,18 @@
           <section class="pv-list">
             <div class="pv-list-header">
               <div class="header-left">
-                <h2>Varianti del motore</h2>
+                <h2>{{ i18n.t('analysis.engineLines') }}</h2>
                 <span class="engine-state" [class.analyzing]="isAnalyzing" aria-live="polite" aria-atomic="true">
                   @if (isAnalyzing) {
                     <span class="engine-spinner" aria-hidden="true"></span>
                   }
-                  {{ isAnalyzing ? 'Analisi in corso' : 'Pronto' }}
+                  {{ isAnalyzing ? i18n.t('analysis.state.analyzing') : i18n.t('analysis.state.ready') }}
                 </span>
                 @if (lines.length > 0) {
                   <button
                     type="button"
                     class="expand-toggle"
-                    [attr.aria-label]="isEngineLinesExpanded ? 'Comprimi varianti' : 'Espandi varianti'"
+                    [attr.aria-label]="isEngineLinesExpanded ? i18n.t('analysis.collapseLines') : i18n.t('analysis.expandLines')"
                     [attr.aria-expanded]="isEngineLinesExpanded"
                     [attr.aria-controls]="instanceId + '-engine-variations'"
                     (click)="toggleEngineLines()"
@@ -57,7 +57,7 @@
               <button
                 type="button"
                 class="engine-cog"
-                aria-label="Apri impostazioni del motore"
+                [attr.aria-label]="i18n.t('analysis.openSettings')"
                 aria-haspopup="dialog"
                 (click)="toggleEngineSettings()"
                 >
@@ -65,12 +65,12 @@
               </button>
             </div>
             <div class="engine-overview">
-              <span><strong>{{ evalLabel }}</strong> valutazione</span>
-              <span><strong>{{ bestMove }}</strong> mossa migliore</span>
-              <span>Profondità {{ depth }}</span>
+              <span><strong>{{ evalLabel }}</strong> {{ i18n.t('analysis.evalLabel') }}</span>
+              <span><strong>{{ bestMove }}</strong> {{ i18n.t('analysis.bestMoveLabel') }}</span>
+              <span>{{ i18n.t('analysis.depth', { depth }) }}</span>
             </div>
             @if (lines.length === 0) {
-              <p class="engine-empty">{{ isAnalyzing ? 'Calcolo delle varianti…' : 'Nessuna variante disponibile.' }}</p>
+              <p class="engine-empty">{{ isAnalyzing ? i18n.t('analysis.calculating') : i18n.t('analysis.noLines') }}</p>
             }
             @if (lines.length > 0) {
               <ol [id]="instanceId + '-engine-variations'" [class.expanded]="isEngineLinesExpanded">
@@ -96,68 +96,68 @@
           <app-bottom-sheet
             class="engine-sheet"
             [open]="isEngineSettingsOpen"
-            title="Impostazioni del motore"
+            [title]="i18n.t('analysis.settingsTitle')"
             [showCloseButton]="true"
             (closed)="closeEngineSettings()"
           >
             <div [id]="instanceId + '-engine-settings'" class="engine-settings">
               <dl class="engine-stats">
                 <div>
-                  <dt>Mossa migliore</dt>
+                  <dt>{{ i18n.t('analysis.stat.bestMove') }}</dt>
                   <dd>{{ bestMove }}</dd>
                 </div>
                 <div>
-                  <dt>Valutazione</dt>
+                  <dt>{{ i18n.t('analysis.stat.eval') }}</dt>
                   <dd>{{ evalLabel }}</dd>
                 </div>
                 <div>
-                  <dt>Stato</dt>
+                  <dt>{{ i18n.t('analysis.stat.status') }}</dt>
                   <dd class="engine-settings-status" [class.analyzing]="isAnalyzing" aria-live="polite">
-                    {{ isAnalyzing ? 'Analisi in corso' : 'Pronto' }}
+                    {{ isAnalyzing ? i18n.t('analysis.state.analyzing') : i18n.t('analysis.state.ready') }}
                   </dd>
                 </div>
               </dl>
 
               <fieldset class="engine-config">
-                <legend>Parametri di analisi</legend>
+                <legend>{{ i18n.t('analysis.config.legend') }}</legend>
                 <label>
-                  <span>Profondità</span>
+                  <span>{{ i18n.t('analysis.config.depth') }}</span>
                   <input type="number" inputmode="numeric" min="1" max="30" [value]="depth" (input)="onDepthInput($event)" />
                 </label>
                 <label>
-                  <span>Varianti</span>
+                  <span>{{ i18n.t('analysis.config.lines') }}</span>
                   <input type="number" inputmode="numeric" min="1" max="5" [value]="multiPv" (input)="onMultiPvInput($event)" />
                 </label>
                 <label>
-                  <span>Livello di gioco</span>
+                  <span>{{ i18n.t('analysis.config.skill') }}</span>
                   <input type="number" inputmode="numeric" min="0" max="20" [value]="skillLevel" (input)="onSkillLevelInput($event)" />
                 </label>
               </fieldset>
 
               <section class="engine-position" [attr.aria-labelledby]="instanceId + '-engine-position'">
-                <h3 [id]="instanceId + '-engine-position'">Posizione sulla scacchiera</h3>
+                <h3 [id]="instanceId + '-engine-position'">{{ i18n.t('analysis.position.title') }}</h3>
                 <div class="current-fen">
-                  <span>FEN attuale</span>
+                  <span>{{ i18n.t('analysis.position.currentFen') }}</span>
                   <code>{{ fen }}</code>
                 </div>
                 <form class="position-form fen-form" (submit)="onFenSubmit($event, fenInput.value)">
                   <label>
-                    Posizione iniziale (FEN)
-                    <input #fenInput type="text" placeholder="Incolla un FEN" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                    {{ i18n.t('analysis.position.fenLabel') }}
+                    <input #fenInput type="text" [placeholder]="i18n.t('analysis.position.fenPlaceholder')" autocomplete="off" autocapitalize="off" spellcheck="false" />
                   </label>
-                  <button type="submit" class="engine-secondary-action">Applica FEN</button>
+                  <button type="submit" class="engine-secondary-action">{{ i18n.t('analysis.position.applyFen') }}</button>
                   @if (fenFeedback) {
                     <p class="position-feedback" role="status">{{ fenFeedback }}</p>
                   }
                 </form>
                 <form class="position-form" (submit)="onPgnSubmit($event, pgnInput.value)">
                   <label>
-                    Carica posizione da PGN
-                    <textarea #pgnInput rows="3" placeholder="Incolla una partita PGN" spellcheck="false"
+                    {{ i18n.t('analysis.position.pgnLabel') }}
+                    <textarea #pgnInput rows="3" [placeholder]="i18n.t('analysis.position.pgnPlaceholder')" spellcheck="false"
                       [attr.aria-describedby]="instanceId + '-engine-pgn-help'"></textarea>
                   </label>
-                  <p class="position-help" [id]="instanceId + '-engine-pgn-help'">Verrà caricata la posizione finale della partita.</p>
-                  <button type="submit" class="engine-secondary-action">Applica PGN</button>
+                  <p class="position-help" [id]="instanceId + '-engine-pgn-help'">{{ i18n.t('analysis.position.pgnHelp') }}</p>
+                  <button type="submit" class="engine-secondary-action">{{ i18n.t('analysis.position.applyPgn') }}</button>
                   @if (pgnFeedback) {
                     <p class="position-feedback" role="status">{{ pgnFeedback }}</p>
                   }
@@ -165,10 +165,10 @@
               </section>
             </div>
             <div sheet-footer class="engine-actions">
-              <button type="button" class="engine-secondary-action" (click)="reset.emit()">Reimposta scacchiera</button>
+              <button type="button" class="engine-secondary-action" (click)="reset.emit()">{{ i18n.t('analysis.resetBoard') }}</button>
               <button type="button" (click)="analyze.emit()">
                 <app-icon name="play"></app-icon>
-                Analizza
+                {{ i18n.t('analysis.analyze') }}
               </button>
             </div>
           </app-bottom-sheet>
@@ -176,21 +176,21 @@
           <section class="puzzle-status">
             <div class="puzzle-status-toolbar">
               <!-- <p class="section-tag">Modalità Puzzle</p> -->
-              <p class="puzzle-status-message" role="status" aria-live="polite" [title]="puzzleMessage || ''">{{ puzzleMessage || 'Trova la continuazione corretta del PGN.' }}</p>
+              <p class="puzzle-status-message" role="status" aria-live="polite" [title]="puzzleMessage || ''">{{ puzzleMessage || i18n.t('analysis.puzzle.defaultMsg') }}</p>
               <div class="puzzle-status-actions" [class.with-batch]="showBatchDrillInfo">
                 @if (puzzleCompleted) {
-                  <button type="button" class="puzzle-followup-chip" aria-label="Analizza con Stockfish" (click)="analyzePuzzle.emit()">
-                    Analizza <span>con Stockfish</span>
+                  <button type="button" class="puzzle-followup-chip" [attr.aria-label]="i18n.t('analysis.puzzle.analyzeAria')" (click)="analyzePuzzle.emit()">
+                    {{ i18n.t('analysis.puzzle.analyzeWith') }} <span>{{ i18n.t('analysis.puzzle.withStockfish') }}</span>
                   </button>
-                  <button type="button" class="puzzle-followup-chip" aria-label="Gioca contro Stockfish" (click)="playPosition.emit()">
-                    Gioca <span>contro Stockfish</span>
+                  <button type="button" class="puzzle-followup-chip" [attr.aria-label]="i18n.t('analysis.puzzle.playAria')" (click)="playPosition.emit()">
+                    {{ i18n.t('analysis.puzzle.play') }} <span>{{ i18n.t('analysis.puzzle.vsStockfish') }}</span>
                   </button>
                 } @else {
                   <button
                     type="button"
                     class="puzzle-assist compact-action icon-action"
-                    aria-label="Salta mossa"
-                    title="Salta mossa"
+                    [attr.aria-label]="i18n.t('analysis.puzzle.skip')"
+                    [title]="i18n.t('analysis.puzzle.skip')"
                     [disabled]="!showPuzzleSkipMove"
                     (click)="skipPuzzleMove.emit()"
                     >
@@ -199,8 +199,8 @@
                   <button
                     type="button"
                     class="puzzle-assist compact-action icon-action"
-                    aria-label="Mostra suggerimento"
-                    title="Suggerimento"
+                    [attr.aria-label]="i18n.t('analysis.puzzle.hintAria')"
+                    [title]="i18n.t('analysis.puzzle.hint')"
                     [disabled]="!showPuzzleHint"
                     (click)="hintPuzzleMove.emit()"
                     >
@@ -210,9 +210,9 @@
                     <button
                       type="button"
                       class="blindfold-reveal compact-action icon-action"
-                      aria-label="Mostra i pezzi e marca il tentativo come assistito"
+                      [attr.aria-label]="i18n.t('analysis.puzzle.revealAria')"
                       [disabled]="!canRevealBlindfold"
-                      title="Mostra pezzi (tentativo assistito)"
+                      [title]="i18n.t('analysis.puzzle.reveal')"
                       (click)="revealBlindfoldPieces.emit()"
                       >
                       <app-icon name="eye"></app-icon>
@@ -221,8 +221,8 @@
                   <button
                     type="button"
                     class="surrender compact-action icon-action"
-                    aria-label="Arrenditi"
-                    title="Arrenditi"
+                    [attr.aria-label]="i18n.t('analysis.puzzle.surrender')"
+                    [title]="i18n.t('analysis.puzzle.surrender')"
                     [disabled]="!showSurrender"
                     (click)="surrenderPuzzle.emit()"
                     >
@@ -233,8 +233,8 @@
                   <button
                     type="button"
                     class="toggle batch-shuffle-button icon-action"
-                    title="Rimescola set corrente (Shuffle)"
-                    aria-label="Rimescola set corrente"
+                    [title]="i18n.t('analysis.puzzle.shuffleTitle')"
+                    [attr.aria-label]="i18n.t('analysis.puzzle.shuffleAria')"
                     (click)="shuffleBatch.emit()"
                     >
                     <app-icon name="shuffle"></app-icon>
@@ -244,7 +244,7 @@
                   <button
                     type="button"
                     class="toggle woodpecker-detail-button icon-action"
-                    aria-label="Mostra dettagli ciclo Woodpecker"
+                    [attr.aria-label]="i18n.t('analysis.puzzle.woodpeckerAria')"
                     (click)="openWoodpeckerInfoModal()"
                     >
                     <app-icon name="info"></app-icon>
@@ -268,7 +268,7 @@
     </section>
   }
 
-  <app-dialog [open]="isWoodpeckerInfoModalOpen" title="Dettagli ciclo Woodpecker" (closed)="closeWoodpeckerInfoModal()">
+  <app-dialog [open]="isWoodpeckerInfoModalOpen" [title]="i18n.t('analysis.woodpecker.modalTitle')" (closed)="closeWoodpeckerInfoModal()">
     <div class="woodpecker-modal-content">
       <p>{{ woodpeckerCycleLabel }}</p>
       <p>{{ woodpeckerProgressLabel }}</p>
@@ -278,20 +278,20 @@
     </div>
   </app-dialog>
 
-  <app-dialog [open]="isBookmarkModalOpen" title="Salva posizione nei segnalibri" (closed)="closeBookmarkModal()">
+  <app-dialog [open]="isBookmarkModalOpen" [title]="i18n.t('analysis.bookmark.modalTitle')" (closed)="closeBookmarkModal()">
     @if (isBookmarkModalOpen) {
       <form class="bookmark-form" (submit)="onSaveBookmark($event, bookmarkTitleInput, bookmarkNoteInput)">
         <label>
-          Titolo
-          <input #bookmarkTitleInput autofocus type="text" maxlength="80" placeholder="Es. Finale di torri interessante" />
+          {{ i18n.t('library.bookmarks.fieldTitle') }}
+          <input #bookmarkTitleInput autofocus type="text" maxlength="80" [placeholder]="i18n.t('analysis.bookmark.titlePlaceholder')" />
         </label>
         <label>
-          Nota breve
-          <textarea #bookmarkNoteInput rows="3" maxlength="220" placeholder="Cosa vuoi ricordare di questa posizione?"></textarea>
+          {{ i18n.t('library.bookmarks.fieldNoteEdit') }}
+          <textarea #bookmarkNoteInput rows="3" maxlength="220" [placeholder]="i18n.t('analysis.bookmark.notePlaceholder')"></textarea>
         </label>
         <div class="bookmark-modal-actions">
-          <button type="button" class="ui-btn subtle" (click)="closeBookmarkModal()">Annulla</button>
-          <button type="submit" class="ui-btn ink">Salva posizione corrente</button>
+          <button type="button" class="ui-btn subtle" (click)="closeBookmarkModal()">{{ i18n.t('common.cancel') }}</button>
+          <button type="submit" class="ui-btn ink">{{ i18n.t('analysis.bookmark.saveCurrent') }}</button>
         </div>
       </form>
     }
@@ -340,17 +340,17 @@
           (closeVariation)="studyCloseVariation.emit()"
         />
       }
-      @if (hideEngine && mistake && mistake.fen === fen && puzzleMessage.includes('sbagliata')) {
+      @if (hideEngine && mistake && mistake.fen === fen && (puzzleMessage.includes('sbagliata') || puzzleMessage.toLowerCase().includes('wrong'))) {
         <app-refutation-strip [mistake]="mistake" (visibility)="refutationVisibility.emit($event)" />
       }
       @if (showMoveList && moves.length > 0) {
         <section class="move-list">
           <div class="move-list-head">
-            <h2>Mosse giocate</h2>
+            <h2>{{ i18n.t('analysis.moves.title') }}</h2>
             @if (isInVariation) {
               <button type="button" class="variation-mainline-btn" (click)="returnToMainlineRequested.emit()">
                 <app-icon name="arrow-left"></app-icon>
-                Linea principale
+                {{ i18n.t('analysis.moves.mainline') }}
               </button>
             }
           </div>
@@ -405,14 +405,14 @@
       @if (showMoveArea && showPgnComment && (pgnComment || studyHasBoardAnnotations) && !(studyMode && hideEngine)) {
         <section class="pgn-comment-panel">
           <section class="pgn-comment">
-            <h3>Commento PGN</h3>
+            <h3>{{ i18n.t('analysis.comment.title') }}</h3>
             @if (pgnComment) {
               <p>{{ pgnComment }}</p>
             }
             @if (studyHasBoardAnnotations) {
               <p class="pgn-annot-note">
                 <app-icon name="info" aria-hidden="true"></app-icon>
-                Annotazioni grafiche del PGN evidenziate sulla scacchiera.
+                {{ i18n.t('analysis.comment.annotations') }}
               </p>
             }
           </section>
@@ -425,31 +425,31 @@
             <span class="history-nav-kicker">Navigazione</span>
             <strong>Mossa {{ moveCursor }}/{{ moves.length }}</strong>
           </div> -->
-          <div class="history-step-actions" role="group" aria-label="Navigazione mosse">
-            <button type="button" class="history-icon-button" [disabled]="!canGoBack" aria-label="Prima mossa" (click)="firstMove.emit()">
+          <div class="history-step-actions" role="group" [attr.aria-label]="i18n.t('analysis.nav.aria')">
+            <button type="button" class="history-icon-button" [disabled]="!canGoBack" [attr.aria-label]="i18n.t('analysis.nav.first')" (click)="firstMove.emit()">
               <app-icon name="first"></app-icon>
             </button>
             <button
               type="button"
               class="history-icon-button"
               [disabled]="!canGoBack"
-              aria-label="Mossa precedente"
+              [attr.aria-label]="i18n.t('analysis.nav.prev')"
               (click)="previousMove.emit()"
               >
               <app-icon name="previous"></app-icon>
             </button>
-            <button type="button" class="history-icon-button" [disabled]="!canGoForward" aria-label="Mossa successiva" (click)="nextMove.emit()">
+            <button type="button" class="history-icon-button" [disabled]="!canGoForward" [attr.aria-label]="i18n.t('analysis.nav.next')" (click)="nextMove.emit()">
               <app-icon name="next"></app-icon>
             </button>
-            <button type="button" class="history-icon-button" [disabled]="!canGoForward" aria-label="Ultima mossa" (click)="lastMove.emit()">
+            <button type="button" class="history-icon-button" [disabled]="!canGoForward" [attr.aria-label]="i18n.t('analysis.nav.last')" (click)="lastMove.emit()">
               <app-icon name="last"></app-icon>
             </button>
           </div>
-          <div class="history-utility-actions" role="group" aria-label="Azioni posizione">
+          <div class="history-utility-actions" role="group" [attr.aria-label]="i18n.t('analysis.actions.aria')">
             <button
               type="button"
               class="position-action-button"
-              aria-label="Salva la posizione nei segnalibri"
+              [attr.aria-label]="i18n.t('analysis.actions.bookmarkAria')"
               (click)="openBookmarkModal()"
               >
               <app-icon name="bookmark"></app-icon>
@@ -457,7 +457,7 @@
             <button
               type="button"
               class="quick-menu-trigger"
-              [attr.aria-label]="isQuickMenuOpen ? 'Chiudi azioni rapide' : 'Apri azioni rapide'"
+              [attr.aria-label]="isQuickMenuOpen ? i18n.t('analysis.actions.quickClose') : i18n.t('analysis.actions.quickOpen')"
               [attr.aria-expanded]="isQuickMenuOpen"
               [attr.aria-controls]="instanceId + '-quick-menu'"
               (click)="toggleQuickMenu()"
@@ -468,12 +468,12 @@
         </div>
         @if (isQuickMenuOpen) {
           <section [id]="instanceId + '-quick-menu'" class="quick-menu">
-            <p class="quick-menu-title">Azioni rapide</p>
-            @if (moves.length) { <button class="quick-action" (click)="gameReview.emit()">Analizza partita</button> }
-            <button class="quick-action" (click)="playPosition.emit()">Gioca da questa posizione</button>
+            <p class="quick-menu-title">{{ i18n.t('analysis.quick.title') }}</p>
+            @if (moves.length) { <button class="quick-action" (click)="gameReview.emit()">{{ i18n.t('analysis.quick.review') }}</button> }
+            <button class="quick-action" (click)="playPosition.emit()">{{ i18n.t('analysis.quick.playFrom') }}</button>
             <button type="button" class="quick-action" (click)="boardEditorRequested.emit()">
               <app-icon name="board"></app-icon>
-              Editor scacchiera
+              {{ i18n.t('analysis.quick.boardEditor') }}
             </button>
             <label class="quick-option" [class.disabled]="hideEngine">
               <input
@@ -482,38 +482,38 @@
                 [disabled]="hideEngine"
                 (change)="onBestMoveArrowChange($event)"
                 />
-                Mostra frecce motore (Multi-PV)
+                {{ i18n.t('analysis.quick.multiPv') }}
               </label>
               <label class="quick-option">
                 <input type="checkbox" [checked]="!showEvalBar" (change)="onHideEvalBarChange($event)" />
-                Nascondi eval bar
+                {{ i18n.t('analysis.quick.hideEvalBar') }}
               </label>
               <button type="button" class="quick-action" (click)="copyFenRequested.emit()">
                 <app-icon name="copy"></app-icon>
-                Copia FEN corrente
+                {{ i18n.t('analysis.quick.copyFen') }}
               </button>
               <button type="button" class="quick-action" (click)="copyPgnRequested.emit()">
                 <app-icon name="copy"></app-icon>
-                Copia PGN
+                {{ i18n.t('analysis.quick.copyPgn') }}
               </button>
               <button type="button" class="quick-action" (click)="exportPgnRequested.emit()">
                 <app-icon name="books"></app-icon>
-                Esporta file .pgn
+                {{ i18n.t('analysis.quick.exportPgn') }}
               </button>
               <button type="button" class="quick-action" (click)="onRotateBoardFromQuickMenu()">
                 <app-icon name="rotate"></app-icon>
-                Ruota scacchiera ({{ boardOrientation === 'white' ? 'bianco in basso' : 'nero in basso' }})
+                {{ i18n.t('analysis.quick.rotate', { side: boardOrientation === 'white' ? i18n.t('analysis.quick.whiteBottom') : i18n.t('analysis.quick.blackBottom') }) }}
               </button>
               @if (showPuzzlePlayerColor) {
                 <label class="puzzle-player-color">
                   <span>
-                    Gioca con
-                    <small>Cambiarlo fa ripartire il puzzle</small>
+                    {{ i18n.t('analysis.quick.playAs') }}
+                    <small>{{ i18n.t('analysis.quick.playAsSub') }}</small>
                   </span>
                   <select [value]="puzzlePlayerColor" (change)="onPuzzlePlayerColorChange($event)">
-                    <option value="auto">Auto</option>
-                    <option value="white">Bianco</option>
-                    <option value="black">Nero</option>
+                    <option value="auto">{{ i18n.t('analysis.quick.auto') }}</option>
+                    <option value="white">{{ i18n.t('common.white') }}</option>
+                    <option value="black">{{ i18n.t('common.black') }}</option>
                   </select>
                 </label>
               }
@@ -523,8 +523,8 @@
       }
       @if (showLibraryGameNavigation) {
         <div class="library-game-nav">
-          <button type="button" [disabled]="!canGoPreviousGame" (click)="previousGame.emit()">Partita precedente</button>
-          <button type="button" [disabled]="!canGoNextGame" (click)="nextGame.emit()">Partita successiva</button>
+          <button type="button" [disabled]="!canGoPreviousGame" (click)="previousGame.emit()">{{ i18n.t('analysis.prevGame') }}</button>
+          <button type="button" [disabled]="!canGoNextGame" (click)="nextGame.emit()">{{ i18n.t('analysis.nextGame') }}</button>
         </div>
       }
     </section>

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, inject, in
 import { Chess } from 'chess.js';
 import { RefutationService, type Mistake, type MoveRefutation } from '../../services/refutation.service';
 import { HapticsService } from '../../services/haptics.service';
+import { I18nService } from '../../i18n/i18n.service';
 import { TrainingBoardComponent } from '../training-board/training-board';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
@@ -49,9 +50,9 @@ import { scoreLabel } from '../../utils/training-chess';
   template: `
     <button type="button" class="ref-trigger" (click)="explain()">
       <app-icon name="info"></app-icon>
-      Perché è sbagliata?
+      {{ i18n.t('ref.trigger') }}
     </button>
-    <app-dialog [open]="opened()" title="Confutazione" (closed)="close()">
+    <app-dialog [open]="opened()" [title]="i18n.t('ref.title')" (closed)="close()">
       @if (opened()) {
         <div class="ref-body">
           <div class="ref-meta" aria-live="polite">
@@ -76,13 +77,13 @@ import { scoreLabel } from '../../utils/training-chess';
             </div>
           }
           <div class="ref-controls">
-            <button type="button" class="ui-icon-btn" aria-label="Mossa precedente" [disabled]="!cursor()" (click)="step(-1)">
+            <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('analysis.nav.prev')" [disabled]="!cursor()" (click)="step(-1)">
               <app-icon name="previous"></app-icon>
             </button>
-            <button type="button" class="ui-icon-btn" aria-label="Mossa successiva" [disabled]="cursor() >= (result()?.pvUci?.length ?? 0)" (click)="step(1)">
+            <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('analysis.nav.next')" [disabled]="cursor() >= (result()?.pvUci?.length ?? 0)" (click)="step(1)">
               <app-icon name="next"></app-icon>
             </button>
-            <button type="button" class="ui-btn ink ref-close" (click)="close()">Torna al puzzle</button>
+            <button type="button" class="ui-btn ink ref-close" (click)="close()">{{ i18n.t('ref.backToPuzzle') }}</button>
           </div>
         </div>
       }
@@ -90,6 +91,7 @@ import { scoreLabel } from '../../utils/training-chess';
   `,
 })
 export class RefutationStripComponent implements OnDestroy {
+  protected readonly i18n = inject(I18nService);
   readonly formatScore = scoreLabel;
   readonly visibility = output<boolean>();
   readonly mistake = input.required<Mistake>();
@@ -117,18 +119,22 @@ export class RefutationStripComponent implements OnDestroy {
     this.cursor.set(0);
     this.opened.set(true);
     this.visibility.emit(true);
-    this.message.set('Calcolo della risposta…');
+    this.message.set(this.i18n.t('ref.calculating'));
     try {
       const result = await this.service.explain(mistake);
       if (token !== this.generation) return;
       this.result.set(result);
-      this.message.set(result.score ? `Dopo ${result.playedSan}` : `${result.playedSan} · Nessuna linea disponibile`);
+      this.message.set(
+        result.score
+          ? this.i18n.t('ref.after', { san: result.playedSan })
+          : this.i18n.t('ref.noLine', { san: result.playedSan })
+      );
       this.timer = setInterval(() => {
         if (this.cursor() < result.pvUci.length) this.cursor.update((n) => n + 1);
         else clearInterval(this.timer);
       }, 750);
     } catch {
-      if (token === this.generation) this.message.set('Motore non disponibile.');
+      if (token === this.generation) this.message.set(this.i18n.t('ref.unavailable'));
     }
   }
 

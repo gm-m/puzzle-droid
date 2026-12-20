@@ -10,8 +10,10 @@ import {
   Output,
   SimpleChanges,
   ViewChild,
+  inject,
   signal,
 } from '@angular/core';
+import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { read } from 'chessground/fen';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
@@ -39,11 +41,11 @@ interface PendingPromotion {
   color: 'white' | 'black';
 }
 
-const PROMOTION_CHOICES: { piece: PromotionPiece; role: string; label: string }[] = [
-  { piece: 'q', role: 'queen', label: 'Donna' },
-  { piece: 'r', role: 'rook', label: 'Torre' },
-  { piece: 'b', role: 'bishop', label: 'Alfiere' },
-  { piece: 'n', role: 'knight', label: 'Cavallo' },
+const PROMOTION_CHOICES: { piece: PromotionPiece; role: string; labelKey: TranslationKey }[] = [
+  { piece: 'q', role: 'queen', labelKey: 'board.promotion.q' },
+  { piece: 'r', role: 'rook', labelKey: 'board.promotion.r' },
+  { piece: 'b', role: 'bishop', labelKey: 'board.promotion.b' },
+  { piece: 'n', role: 'knight', labelKey: 'board.promotion.n' },
 ];
 
 @Component({
@@ -53,6 +55,7 @@ const PROMOTION_CHOICES: { piece: PromotionPiece; role: string; label: string }[
   styleUrl: './chess-board.scss',
 })
 export class ChessBoardComponent implements AfterViewInit, OnChanges {
+  protected readonly i18n = inject(I18nService);
   @Input({ required: true }) fen = '';
   @Input() turnColor: 'white' | 'black' = 'white';
   @Input() legalDests: Map<Key, Key[]> = new Map();
@@ -101,7 +104,16 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
   private pieces = read('');
   pieceName(key: Key) {
     const role = this.pieces.get(key)?.role;
-    return role ? { king:'Re', queen:'Donna', rook:'Torre', knight:'Cavallo', bishop:'Alfiere', pawn:'Pedone' }[role] : '';
+    if (!role) return '';
+    const map: Record<string, TranslationKey> = {
+      king: 'board.piece.k',
+      queen: 'board.piece.q',
+      rook: 'board.piece.r',
+      knight: 'board.piece.n',
+      bishop: 'board.piece.b',
+      pawn: 'board.piece.p',
+    };
+    return this.i18n.t(map[role]);
   }
 
   ngAfterViewInit(): void {
@@ -144,10 +156,18 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
   }
 
   boardAriaLabel(): string {
-    const orientationLabel = this.orientation === 'white' ? 'bianco in basso' : 'nero in basso';
-    const turnLabel = this.turnColor === 'white' ? 'Bianco' : 'Nero';
-    const visibilityLabel = this.hidePieces ? ' Pezzi nascosti per la modalità memoria visiva.' : '';
-    return `Scacchiera, ${orientationLabel}. Al tratto: ${turnLabel}.${visibilityLabel}`;
+    const orientationLabel = this.orientation === 'white'
+      ? this.i18n.t('analysis.quick.whiteBottom')
+      : this.i18n.t('analysis.quick.blackBottom');
+    const turnLabel = this.turnColor === 'white'
+      ? this.i18n.t('common.white')
+      : this.i18n.t('common.black');
+    const visibilityLabel = this.hidePieces ? this.i18n.t('board.hiddenPieces') : '';
+    return this.i18n.t('board.ariaLabelFull', {
+      orientation: orientationLabel,
+      turn: turnLabel,
+      visibility: visibilityLabel,
+    });
   }
 
   positionDescription = '';
@@ -161,7 +181,12 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
         const side = piece.color === 'white' ? white : black;
         side.push(`${this.pieceName(square)} ${square}`);
       }
-      this.positionDescription = `Bianco. ${white.join(', ')}. Nero. ${black.join(', ')}.`;
+      this.positionDescription = this.i18n.t('board.positionDesc', {
+        whiteLabel: this.i18n.t('common.white'),
+        white: white.join(', '),
+        blackLabel: this.i18n.t('common.black'),
+        black: black.join(', '),
+      });
     }
     if (!this.boardApi) {
       return;

@@ -17,6 +17,6 @@
         (chosen)="chosen.emit({ tag: field.tag, value: $event })" />
     }
   } @empty {
-    <p>Nessun tag PGN disponibile per questa raccolta.</p>
+    <p>{{ i18n.t('filter.emptyTags') }}</p>
   }
 </div>

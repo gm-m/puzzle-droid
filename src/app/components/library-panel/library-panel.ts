@@ -12,6 +12,7 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 import { LoadingIndicatorComponent } from '../ui/loading-indicator/loading-indicator';
 import { StatusBadgeComponent, type StatusBadgeTone } from '../ui/status-badge/status-badge';
 import { SettingsService } from '../../services/settings.service';
+import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { LibraryPuzzleOptionsService, type PuzzleItemOptions } from '../../services/library-puzzle-options.service';
 import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progress.service';
 import { HapticsService } from '../../services/haptics.service';
@@ -56,11 +57,11 @@ export interface LibraryWoodpeckerSessionInfo {
   solvedCount?: number;
 }
 
-const PUZZLE_STATUS_BADGES: Record<WoodpeckerPuzzleCycleStatus, { label: string; tone: StatusBadgeTone }> = {
-  solved: { label: 'Risolto', tone: 'success' },
-  slow: { label: 'Lento', tone: 'warning' },
-  failed: { label: 'Sbagliato', tone: 'danger' },
-  unseen: { label: 'Da fare', tone: 'neutral' },
+const PUZZLE_STATUS_BADGES: Record<WoodpeckerPuzzleCycleStatus, { labelKey: TranslationKey; tone: StatusBadgeTone }> = {
+  solved: { labelKey: 'library.status.solved', tone: 'success' },
+  slow: { labelKey: 'library.status.slow', tone: 'warning' },
+  failed: { labelKey: 'library.status.failed', tone: 'danger' },
+  unseen: { labelKey: 'library.status.unseen', tone: 'neutral' },
 };
 
 export interface LibraryResumeRequest {
@@ -162,6 +163,7 @@ export class LibraryPanelComponent {
   @Output() readonly puzzlePlayerColorChanged = new EventEmitter<LibraryPuzzlePlayerColorChange>();
 
   private readonly settingsService = inject(SettingsService);
+  protected readonly i18n = inject(I18nService);
   private readonly haptics = inject(HapticsService);
   protected readonly settings = this.settingsService.settings;
 
@@ -237,10 +239,10 @@ export class LibraryPanelComponent {
   submitPastePgn(nameInput: HTMLInputElement, pgnInput: HTMLTextAreaElement): void {
     const pgn = pgnInput.value.trim();
     if (!pgn) {
-      this.pastePgnError = 'Incolla almeno una partita in formato PGN.';
+      this.pastePgnError = this.i18n.t('library.paste.errorEmpty');
       return;
     }
-    const name = nameInput.value.trim() || 'PGN incollato';
+    const name = nameInput.value.trim() || this.i18n.t('library.paste.defaultName');
     this.pgnPasted.emit({ name, pgn, mode: this.pastePgnMode });
     this.closePastePgn();
   }
@@ -310,17 +312,17 @@ export class LibraryPanelComponent {
   sheetTitle(): string {
     switch (this.activeSheet()) {
       case 'training':
-        return 'Allenamento';
+        return this.i18n.t('library.training');
       case 'sort':
-        return 'Ordina per';
+        return this.i18n.t('library.sheet.titleSort');
       case 'filters':
-        return 'Filtri avanzati';
+        return this.i18n.t('library.games.filtersAria');
       case 'options':
-        return 'Opzioni puzzle';
+        return this.i18n.t('library.detail.puzzleOptions');
       case 'file':
         return this.collectionTitle(this.sheetItem()?.name ?? 'File');
       case 'repertoire':
-        return 'Scegli un PGN per il repertorio';
+        return this.i18n.t('library.sheet.titleRepertoire');
       default:
         return '';
     }
@@ -335,19 +337,19 @@ export class LibraryPanelComponent {
   collectionSortLabel(): string {
     switch (this.collectionSort) {
       case 'name':
-        return 'Nome';
+        return this.i18n.t('library.sort.name');
       case 'size':
-        return 'Partite';
+        return this.i18n.t('library.sort.size');
       default:
-        return 'Recenti';
+        return this.i18n.t('library.sort.recent');
     }
   }
 
   collectionSortOptions(): { value: CollectionSortOption; label: string }[] {
     return [
-      { value: 'recent', label: 'Più recenti' },
-      { value: 'name', label: 'Nome A–Z' },
-      { value: 'size', label: 'Più partite' },
+      { value: 'recent', label: this.i18n.t('library.sort.optionRecent') },
+      { value: 'name', label: this.i18n.t('library.sort.optionName') },
+      { value: 'size', label: this.i18n.t('library.sort.optionSize') },
     ];
   }
 
@@ -377,7 +379,9 @@ export class LibraryPanelComponent {
   libSummary(): string {
     const items = this.items;
     const games = items.reduce((sum, item) => sum + item.games.length, 0);
-    return `${items.length} PGN · ${games} ${games === 1 ? 'PARTITA' : 'PARTITE'}`;
+    return games === 1
+      ? this.i18n.t('library.summary.one', { items: items.length })
+      : this.i18n.t('library.summary.many', { items: items.length, games });
   }
 
   private readonly activity = inject(ActivityService);
@@ -443,8 +447,16 @@ export class LibraryPanelComponent {
 
   rowMeta(item: PgnLibraryItem): string {
     const stats = this.collectionStats(item);
-    const mode = item.mode === 'puzzle' ? 'Puzzle' : 'Visualizzazione';
-    return `${item.games.length} ${item.games.length === 1 ? 'partita' : 'partite'} · ${mode} · ${stats.averageMoves} ${stats.averageMoves === '1' ? 'mossa media' : 'mosse medie'}`;
+    const games = item.games.length === 1
+      ? this.i18n.t('library.detail.gameOne')
+      : this.i18n.t('library.detail.gameMany', { count: item.games.length });
+    const mode = item.mode === 'puzzle'
+      ? this.i18n.t('library.detail.modePuzzle')
+      : this.i18n.t('library.detail.modeView');
+    const avg = stats.averageMoves === '1'
+      ? this.i18n.t('library.row.avgMoveOne')
+      : this.i18n.t('library.row.avgMoveMany', { count: stats.averageMoves });
+    return this.i18n.t('library.row.meta', { games, mode, avg });
   }
 
   /* ---------- Detail screen ---------- */
@@ -456,21 +468,28 @@ export class LibraryPanelComponent {
   }
 
   detailSessionLabel(item: PgnLibraryItem): string {
-    if (!this.isPuzzleWoodpecker(item.id)) return `${this.solvedCount(item)} di ${item.games.length} risolti`;
+    if (!this.isPuzzleWoodpecker(item.id)) {
+      return this.i18n.t('library.detail.normalSolved', {
+        solved: this.solvedCount(item),
+        total: item.games.length,
+      });
+    }
     const info = this.woodpeckerSessionInfoByItemId[item.id];
-    if (!info?.hasSession) return 'Primo ciclo da avviare';
-    return info.resumePuzzleIndex === null ? 'Woodpecker completato' : `Ciclo ${this.heroCycle(item)} in corso`;
+    if (!info?.hasSession) return this.i18n.t('library.detail.wpNotStarted');
+    return info.resumePuzzleIndex === null
+      ? this.i18n.t('library.detail.wpCompleted')
+      : this.i18n.t('library.detail.wpCycleInProgress', { cycle: this.heroCycle(item) });
   }
 
   /** Active puzzle automation options, e.g. "Prima mossa auto · Rotazione auto". */
   puzzleOptionsSummary(itemId: string): string {
     const active: string[] = [];
-    if (this.isPuzzleStudyMode(itemId)) active.push('Modalità studio');
-    if (this.isPuzzleAutoFirstMove(itemId)) active.push('Prima mossa auto');
-    if (this.isPuzzleAutoAdvance(itemId)) active.push('Successivo auto');
-    if (this.isPuzzleAutoRotate(itemId)) active.push('Rotazione auto');
-    if (this.isPuzzleBlindfold(itemId)) active.push('Memoria visiva');
-    return active.length > 0 ? active.join(' · ') : 'Nessuna automazione attiva';
+    if (this.isPuzzleStudyMode(itemId)) active.push(this.i18n.t('library.opt.studyMode'));
+    if (this.isPuzzleAutoFirstMove(itemId)) active.push(this.i18n.t('library.opt.autoFirst'));
+    if (this.isPuzzleAutoAdvance(itemId)) active.push(this.i18n.t('library.opt.autoAdvance'));
+    if (this.isPuzzleAutoRotate(itemId)) active.push(this.i18n.t('library.opt.autoRotate'));
+    if (this.isPuzzleBlindfold(itemId)) active.push(this.i18n.t('library.opt.blindfold'));
+    return active.length > 0 ? active.join(' · ') : this.i18n.t('library.opt.none');
   }
 
   puzzleOptionsActiveCount(itemId: string): number {
@@ -487,12 +506,20 @@ export class LibraryPanelComponent {
     const white = entry.game.white?.trim();
     const black = entry.game.black?.trim();
     if (white === '?' && black === '?' && entry.game.event) return entry.game.event;
-    return white || black ? `${white || '?'} – ${black || '?'}` : `Partita ${entry.index + 1}`;
+    return white || black
+      ? `${white || '?'} – ${black || '?'}`
+      : this.i18n.t('library.game.untitled', { index: entry.index + 1 });
   }
 
   gameRowSub(entry: LibraryFilteredGameEntry): string {
     const event = entry.game.event?.trim();
-    const parts = [event && event !== '?' ? event : 'Giocatori sconosciuti', `${entry.moveCount} ${entry.moveCount === 1 ? 'semimossa' : 'semimosse'}`];
+    const plyLabel = entry.moveCount === 1
+      ? this.i18n.t('library.game.plyOne')
+      : this.i18n.t('library.game.plyMany', { count: entry.moveCount });
+    const parts = [
+      event && event !== '?' ? event : this.i18n.t('library.game.unknownPlayers'),
+      plyLabel,
+    ];
     const result = entry.game.result?.trim();
     if (result && result !== '*') {
       parts.push(result);
@@ -502,7 +529,11 @@ export class LibraryPanelComponent {
 
   playAsLabel(gameId: string): string {
     const color = this.puzzlePlayerColor(gameId);
-    return color === 'white' ? 'Bianco' : color === 'black' ? 'Nero' : 'Auto';
+    return color === 'white'
+      ? this.i18n.t('common.white')
+      : color === 'black'
+        ? this.i18n.t('common.black')
+        : this.i18n.t('analysis.quick.auto');
   }
 
   /** Cycles Auto → Bianco → Nero → Auto, as in the prototype's "GIOCA CON" button. */
@@ -514,20 +545,22 @@ export class LibraryPanelComponent {
   }
 
   ctaLabel(item: PgnLibraryItem): string {
-    if (item.mode === 'view') return 'Apri visualizzazione';
+    if (item.mode === 'view') return this.i18n.t('library.cta.openView');
     const index = this.resumePuzzleIndexForItem(item);
     if (this.isPuzzleWoodpecker(item.id)) {
-      if (!this.hasWoodpeckerSession(item.id)) return 'Avvia il primo ciclo';
-      if (this.woodpeckerSessionInfoByItemId[item.id].resumePuzzleIndex === null) return 'Apri statistiche';
-      return `Riprendi il ciclo ${this.heroCycle(item)}`;
+      if (!this.hasWoodpeckerSession(item.id)) return this.i18n.t('library.cta.startFirstCycle');
+      if (this.woodpeckerSessionInfoByItemId[item.id].resumePuzzleIndex === null) return this.i18n.t('library.cta.openStats');
+      return this.i18n.t('library.cta.resumeCycle', { cycle: this.heroCycle(item) });
     }
-    if (index !== null) return `Riprendi dal puzzle ${index + 1}`;
-    return this.solvedCount(item) === item.games.length ? 'Rigioca la raccolta' : 'Avvia puzzle';
+    if (index !== null) return this.i18n.t('library.cta.resumePuzzle', { index: index + 1 });
+    return this.solvedCount(item) === item.games.length
+      ? this.i18n.t('library.cta.replayCollection')
+      : this.i18n.t('library.cta.startPuzzle');
   }
 
   ctaSub(item: PgnLibraryItem): string {
     if (item.mode === 'puzzle' && this.isPuzzleBatchEnabled(item.id)) {
-      return '· Gruppo di esercizi';
+      return this.i18n.t('library.cta.batchSuffix');
     }
     return '';
   }
@@ -601,12 +634,12 @@ export class LibraryPanelComponent {
     const title = titleInput.value.trim();
     const fen = fenInput.value.trim();
     if (!title) {
-      this.bookmarkCreateError = 'Inserisci un titolo per il segnalibro.';
+      this.bookmarkCreateError = this.i18n.t('library.bookmark.errorTitle');
       titleInput.focus();
       return;
     }
     if (!validateFen(fen).ok) {
-      this.bookmarkCreateError = 'Inserisci una FEN valida.';
+      this.bookmarkCreateError = this.i18n.t('library.bookmark.errorFen');
       fenInput.focus();
       return;
     }
@@ -652,7 +685,7 @@ export class LibraryPanelComponent {
           case 'oldest':
             return left.createdAt - right.createdAt;
           case 'title':
-            return left.title.localeCompare(right.title, 'it');
+            return left.title.localeCompare(right.title, this.i18n.lang());
           case 'newest':
           default:
             return right.createdAt - left.createdAt;
@@ -689,7 +722,7 @@ export class LibraryPanelComponent {
   }
 
   pendingBookmarkDeleteTitle(): string {
-    return this.positionBookmarks.find((entry) => entry.id === this.bookmarkPendingDeleteId)?.title ?? 'questo bookmark';
+    return this.positionBookmarks.find((entry) => entry.id === this.bookmarkPendingDeleteId)?.title ?? this.i18n.t('library.bookmark.fallbackTitle');
   }
 
   isEditingBookmark(bookmarkId: string): boolean {
@@ -725,7 +758,7 @@ export class LibraryPanelComponent {
     const filtered = query ? source.filter((item) => item.name.toLowerCase().includes(query)) : source;
     const items =
       this.collectionSort === 'name'
-        ? [...filtered].sort((left, right) => left.name.localeCompare(right.name, 'it'))
+        ? [...filtered].sort((left, right) => left.name.localeCompare(right.name, this.i18n.lang()))
         : this.collectionSort === 'size'
           ? [...filtered].sort((left, right) => right.games.length - left.games.length)
           : filtered;
@@ -743,13 +776,13 @@ export class LibraryPanelComponent {
   }
 
   activePgnTabLabel(): string {
-    return this.activeTab === 'famous-tactics' ? 'tattiche celebri' : 'PGN';
+    return this.activeTab === 'famous-tactics' ? this.i18n.t('library.empty.famousTitle') : 'PGN';
   }
 
   activeEmptyStateLabel(): string {
     return this.activeTab === 'famous-tactics'
-      ? 'Nessuna tattica celebre disponibile.'
-      : 'Nessun PGN caricato.';
+      ? this.i18n.t('library.empty.famousDesc')
+      : this.i18n.t('library.empty.pgnTitle');
   }
 
   canRemoveItem(): boolean {
@@ -768,19 +801,19 @@ export class LibraryPanelComponent {
   cardSummary(item: PgnLibraryItem): { label: string; value: string }[] {
     if (item.games.length <= 1) {
       return [
-        { label: 'Evento', value: item.event || '-' },
-        { label: 'Risultato', value: item.result || '-' },
-        { label: 'Bianco', value: item.white || '-' },
-        { label: 'Nero', value: item.black || '-' },
+        { label: this.i18n.t('library.card.event'), value: item.event || '-' },
+        { label: this.i18n.t('library.card.result'), value: item.result || '-' },
+        { label: this.i18n.t('common.white'), value: item.white || '-' },
+        { label: this.i18n.t('common.black'), value: item.black || '-' },
       ];
     }
 
     const stats = this.collectionStats(item);
     return [
-      { label: 'Modalità', value: item.mode === 'puzzle' ? 'Puzzle' : 'Visualizzazione' },
-      { label: 'Eventi', value: stats.events },
-      { label: 'Mosse medie', value: stats.averageMoves },
-      { label: 'Progresso', value: `${this.solvedCount(item)} / ${item.games.length}` },
+      { label: this.i18n.t('library.card.mode'), value: item.mode === 'puzzle' ? this.i18n.t('library.detail.modePuzzle') : this.i18n.t('library.detail.modeView') },
+      { label: this.i18n.t('library.card.events'), value: stats.events },
+      { label: this.i18n.t('library.card.avgMoves'), value: stats.averageMoves },
+      { label: this.i18n.t('library.card.progress'), value: `${this.solvedCount(item)} / ${item.games.length}` },
     ];
   }
 
@@ -801,7 +834,7 @@ export class LibraryPanelComponent {
     const events = [...new Set(item.games.map((game) => game.event?.trim()).filter((event): event is string => Boolean(event) && event !== '?'))];
     const totalPlies = item.games.reduce((sum, game) => sum + (game.plyCount ?? 0), 0);
     const stats = {
-      events: events.length === 0 ? '-' : events.length === 1 ? events[0] : `${events.length} eventi`,
+      events: events.length === 0 ? '-' : events.length === 1 ? events[0] : this.i18n.t('library.card.eventsCount', { count: events.length }),
       averageMoves: String(Math.round(totalPlies / item.games.length / 2)),
     };
     this.collectionStatsByGames.set(item.games, stats);
@@ -925,10 +958,13 @@ export class LibraryPanelComponent {
 
   puzzleStatusBadge(itemId: string, puzzleIndex: number, gameId: string): { label: string; tone: StatusBadgeTone } | null {
     if (!this.isPuzzleWoodpecker(itemId)) {
-      return this.normalProgress.get(itemId)?.solved.has(gameId) ? PUZZLE_STATUS_BADGES.solved : PUZZLE_STATUS_BADGES.unseen;
+      const badge = this.normalProgress.get(itemId)?.solved.has(gameId) ? PUZZLE_STATUS_BADGES.solved : PUZZLE_STATUS_BADGES.unseen;
+      return { label: this.i18n.t(badge.labelKey), tone: badge.tone };
     }
     const status = this.woodpeckerSessionInfoByItemId[itemId]?.puzzleStatuses?.[puzzleIndex];
-    return status ? PUZZLE_STATUS_BADGES[status] : null;
+    if (!status) return null;
+    const badge = PUZZLE_STATUS_BADGES[status];
+    return { label: this.i18n.t(badge.labelKey), tone: badge.tone };
   }
 
   hasPuzzleStatuses(itemId: string): boolean {

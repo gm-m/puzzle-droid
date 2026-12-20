@@ -16,6 +16,7 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 import { Subscription } from 'rxjs';
 
 import { LibraryService } from '../../services/library.service';
+import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { tacticalThemes } from '../../utils/tactical-themes';
 
 @Component({
@@ -26,6 +27,7 @@ import { tacticalThemes } from '../../utils/tactical-themes';
   styleUrl: './woodpecker-dashboard.scss',
 })
 export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
+  protected readonly i18n = inject(I18nService);
   readonly data = signal<WoodpeckerDashboardData | null>(null);
   readonly availablePgns = signal<Array<{ pgnId: string; pgnName: string }>>([]);
   private readonly library = inject(LibraryService);
@@ -43,19 +45,19 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
     }
     return [...counts].map(([label,c]) => ({label, accuracy:Math.round(100*c.hits/c.total)})).sort((a,b) => a.accuracy-b.accuracy);
   });
-  readonly tabs = [
-    { id: 'overview', label: 'Panoramica' },
-    { id: 'review', label: 'Ripasso' },
-    { id: 'cycles', label: 'Cicli' },
-  ] as const;
-  readonly activeTab = signal<(typeof this.tabs)[number]['id']>('overview');
+  readonly tabs: ReadonlyArray<{ id: 'overview' | 'review' | 'cycles'; labelKey: TranslationKey }> = [
+    { id: 'overview', labelKey: 'wp.tab.overview' },
+    { id: 'review', labelKey: 'wp.tab.review' },
+    { id: 'cycles', labelKey: 'wp.tab.cycles' },
+  ];
+  readonly activeTab = signal<'overview' | 'review' | 'cycles'>('overview');
   readonly trendScope = signal<'pgn' | 'global'>('pgn');
-  readonly statuses = [
-    { id: 'unseen', label: 'Mai visto' },
-    { id: 'solved', label: 'Risolto' },
-    { id: 'slow', label: 'Lento' },
-    { id: 'failed', label: 'Errato' },
-  ] as const;
+  readonly statuses: ReadonlyArray<{ id: 'unseen' | 'solved' | 'slow' | 'failed'; labelKey: TranslationKey }> = [
+    { id: 'unseen', labelKey: 'wp.status.unseen' },
+    { id: 'solved', labelKey: 'wp.status.solved' },
+    { id: 'slow', labelKey: 'wp.status.slow' },
+    { id: 'failed', labelKey: 'wp.status.failed' },
+  ];
   readonly trend = computed(() => {
     const vm = this.data();
     const points = this.trendScope() === 'pgn' ? vm?.pgnImprovement : vm?.globalImprovement;
@@ -68,15 +70,6 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
       const label = day.toISOString().slice(0, 10);
       return byDay.get(label) ?? { label, attempts: 0, accuracy: 0 };
     });
-  });
-
-  private readonly trendDateFormatter = new Intl.DateTimeFormat('it-IT', {
-    day: '2-digit',
-    month: 'short',
-    timeZone: 'UTC',
-  });
-  private readonly durationSecondsFormatter = new Intl.NumberFormat('it-IT', {
-    maximumFractionDigits: 1,
   });
 
   private routeSub: Subscription | null = null;
@@ -154,16 +147,27 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
     tabList.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
   }
 
+  riskLabel(risk: 'basso' | 'medio' | 'alto'): string {
+    switch (risk) {
+      case 'alto':
+        return this.i18n.t('wp.risk.high');
+      case 'medio':
+        return this.i18n.t('wp.risk.medium');
+      default:
+        return this.i18n.t('wp.risk.low');
+    }
+  }
+
   statusLabel(status: WoodpeckerPuzzleCycleStatus): string {
     switch (status) {
       case 'solved':
-        return 'Risolto';
+        return this.i18n.t('wp.status.solved');
       case 'slow':
-        return 'Lento';
+        return this.i18n.t('wp.status.slow');
       case 'failed':
-        return 'Sbagliato';
+        return this.i18n.t('library.status.failed');
       default:
-        return 'Da fare';
+        return this.i18n.t('wp.status.todo');
     }
   }
 
@@ -198,11 +202,15 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
     return `${seconds > 0 ? '+' : ''}${seconds.toFixed(1)}s`;
   }
 
+  private formatLocaleDate(value: number, options: Intl.DateTimeFormatOptions): string {
+    return new Intl.DateTimeFormat(this.i18n.locale(), options).format(new Date(value));
+  }
+
   formatDuration(durationMs: number): string {
     const tenths = Math.round(durationMs / 100);
     const hours = Math.floor(tenths / 36_000);
     const minutes = Math.floor(tenths / 600) % 60;
-    const seconds = this.durationSecondsFormatter.format((tenths % 600) / 10);
+    const seconds = this.i18n.formatNumber((tenths % 600) / 10, { maximumFractionDigits: 1 });
 
     if (hours > 0) {
       return `${hours}h ${minutes}m ${seconds}s`;
@@ -216,12 +224,12 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
       return '-';
     }
 
-    return new Intl.DateTimeFormat('it-IT', {
+    return this.formatLocaleDate(value, {
       day: '2-digit',
       month: 'short',
       hour: '2-digit',
       minute: '2-digit',
-    }).format(new Date(value));
+    });
   }
 
   resumeWoodpecker(vm: WoodpeckerDashboardData): void {
@@ -253,20 +261,26 @@ export class WoodpeckerDashboardComponent implements OnInit, OnDestroy {
       return '-';
     }
 
-    return new Intl.DateTimeFormat('it-IT', {
+    return this.formatLocaleDate(value, {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
-    }).format(new Date(value));
+    });
   }
 
   trendDay(label: string): string {
-    return this.trendDateFormatter.format(new Date(label));
+    return new Intl.DateTimeFormat(this.i18n.locale(), {
+      day: '2-digit',
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(label));
   }
 
   trendTitle(point: ImprovementPoint): string {
     const day = this.trendDay(point.label);
-    return point.attempts ? `${day} · ${point.accuracy}% · Tentativi ${point.attempts}` : `${day} · Nessun tentativo`;
+    return point.attempts
+      ? this.i18n.t('wp.trend.title', { day, acc: point.accuracy, attempts: point.attempts })
+      : this.i18n.t('wp.trend.noAttempts', { day });
   }
 
   trackByCycle(_: number, cycle: WoodpeckerCycleSnapshot): number {

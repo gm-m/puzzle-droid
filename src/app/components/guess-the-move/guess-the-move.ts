@@ -5,6 +5,7 @@ import type { PgnLibraryGame } from '../../models/library.models';
 import type { BoardMove } from '../chess-board/chess-board';
 import { SoundService } from '../../services/sound.service';
 import { StockfishService } from '../../services/stockfish.service';
+import { I18nService } from '../../i18n/i18n.service';
 import { asCentipawns } from '../../utils/training-chess';
 import { TrainingBoardComponent } from '../training-board/training-board';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
@@ -29,12 +30,12 @@ import type { Mistake } from '../../services/refutation.service';
   template: `
     <main id="main-content">
       <header class="tp-head">
-        <button type="button" class="ui-icon-btn" aria-label="Torna in Analisi" title="Torna in Analisi" (click)="closed.emit(index())">
+        <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('gtm.backAnalysis')" [title]="i18n.t('gtm.backAnalysis')" (click)="closed.emit(index())">
           <app-icon name="arrow-left"></app-icon>
         </button>
         <div class="tp-head-copy">
-          <span class="ui-kicker">SOLITAIRE CHESS</span>
-          <h1 class="ui-display">Indovina la mossa</h1>
+          <span class="ui-kicker">{{ i18n.t('gtm.kicker') }}</span>
+          <h1 class="ui-display">{{ i18n.t('gtm.title') }}</h1>
           @if (game().white && game().black) {
             <p class="tp-head-sub">{{ game().white }} – {{ game().black }}</p>
           }
@@ -51,7 +52,7 @@ import type { Mistake } from '../../services/refutation.service';
       @if (index() < game().uciMoves.length) {
         <div class="tp-progress-wrap">
           <div class="tp-progress-meta">
-            <span>Semimossa {{ index() + 1 }} / {{ game().uciMoves.length }}</span>
+            <span>{{ i18n.t('gtm.ply', { current: index() + 1, total: game().uciMoves.length }) }}</span>
             <span>{{ progressPercent() }}%</span>
           </div>
           <div class="tp-progress-track">
@@ -74,7 +75,7 @@ import type { Mistake } from '../../services/refutation.service';
               <div class="tp-board-meta">
                 <span class="tp-turn">
                   <span class="tp-turn-dot" [class.black]="position().fen.split(' ')[1] === 'b'" aria-hidden="true"></span>
-                  {{ busy() ? 'Valutazione in corso…' : position().fen.split(' ')[1] === 'w' ? 'Tocca al Bianco' : 'Tocca al Nero' }}
+                  {{ busy() ? i18n.t('gtm.evaluating') : position().fen.split(' ')[1] === 'w' ? i18n.t('gtm.turnWhite') : i18n.t('gtm.turnBlack') }}
                 </span>
                 @if (game().positions[index()].label && index() > 0) {
                   <span class="tp-pill">{{ game().positions[index()].label }}</span>
@@ -92,7 +93,7 @@ import type { Mistake } from '../../services/refutation.service';
 
             @if (comment()) {
               <div class="tp-comment">
-                <span class="ui-kicker">COMMENTO PGN</span>
+                <span class="ui-kicker">{{ i18n.t('analysis.comment.title') }}</span>
                 <p>{{ comment() }}</p>
               </div>
             }
@@ -107,17 +108,17 @@ import type { Mistake } from '../../services/refutation.service';
               <div class="tp-actions tp-actions-grow">
                 @if (answered()) {
                   <button type="button" class="ui-btn accent" (click)="advance()">
-                    Continua con la linea del maestro
+                    {{ i18n.t('gtm.continueMaster') }}
                   </button>
                   @if (!revealed()) {
                     <button type="button" class="ui-btn ghost" (click)="reveal()">
                       <app-icon name="hint"></app-icon>
-                      Mostra mossa del maestro
+                      {{ i18n.t('gtm.showMaster') }}
                     </button>
                   }
-                  <button type="button" class="ui-btn subtle" (click)="retry()">Riprova</button>
+                  <button type="button" class="ui-btn subtle" (click)="retry()">{{ i18n.t('rush.review.retry') }}</button>
                 }
-                <button type="button" class="ui-btn subtle" (click)="closed.emit(index())">Torna in Analisi</button>
+                <button type="button" class="ui-btn subtle" (click)="closed.emit(index())">{{ i18n.t('gtm.backAnalysis') }}</button>
               </div>
             </section>
           </div>
@@ -125,37 +126,37 @@ import type { Mistake } from '../../services/refutation.service';
       } @else {
         @if (comment()) {
           <div class="tp-comment">
-            <span class="ui-kicker">COMMENTO FINALE</span>
+            <span class="ui-kicker">{{ i18n.t('gtm.finalComment') }}</span>
             <p>{{ comment() }}</p>
           </div>
         }
 
         <section class="ui-card tp-card">
-          <span class="ui-kicker">SESSIONE COMPLETATA</span>
-          <h2 class="ui-display">Riepilogo</h2>
-          <p class="tp-banner good">{{ average() }}% · {{ exact() }} mosse del maestro · {{ alternatives() }} alternative valide</p>
+          <span class="ui-kicker">{{ i18n.t('gtm.completed') }}</span>
+          <h2 class="ui-display">{{ i18n.t('gtm.summary') }}</h2>
+          <p class="tp-banner good">{{ i18n.t('gtm.summaryMeta', { avg: average(), exact: exact(), alt: alternatives() }) }}</p>
 
           <div class="tp-kpi-grid">
             <div class="tp-kpi">
-              <span class="tp-kpi-label">Punteggio</span>
+              <span class="tp-kpi-label">{{ i18n.t('gtm.score') }}</span>
               <span class="tp-kpi-value">{{ average() }}%</span>
             </div>
             <div class="tp-kpi">
-              <span class="tp-kpi-label">Maestro</span>
+              <span class="tp-kpi-label">{{ i18n.t('gtm.master') }}</span>
               <span class="tp-kpi-value">{{ exact() }}</span>
             </div>
             <div class="tp-kpi">
-              <span class="tp-kpi-label">Alternative</span>
+              <span class="tp-kpi-label">{{ i18n.t('gtm.alternatives') }}</span>
               <span class="tp-kpi-value">{{ alternatives() }}</span>
             </div>
           </div>
 
           @if (missed().length) {
-            <span class="ui-kicker">MOMENTI DA RIVEDERE</span>
+            <span class="ui-kicker">{{ i18n.t('gtm.missedHeading') }}</span>
             <div class="gtm-missed">
               @for (ply of missed(); track ply) {
                 <button type="button" class="gtm-missed-row" (click)="closed.emit(ply)">
-                  <span>Rivedi {{ game().positions[ply + 1].label }} in Analisi</span>
+                  <span>{{ i18n.t('gtm.reviewMove', { label: game().positions[ply + 1].label }) }}</span>
                   <app-icon name="chevron-right"></app-icon>
                 </button>
               }
@@ -163,32 +164,32 @@ import type { Mistake } from '../../services/refutation.service';
           }
 
           <div class="tp-actions">
-            <button type="button" class="ui-btn ink" (click)="closed.emit(index())">Torna in Analisi</button>
+            <button type="button" class="ui-btn ink" (click)="closed.emit(index())">{{ i18n.t('gtm.backAnalysis') }}</button>
           </div>
         </section>
       }
 
-      <app-bottom-sheet [open]="setup()" title="Indovina la mossa" (closed)="closed.emit(0)">
+      <app-bottom-sheet [open]="setup()" [title]="i18n.t('gtm.title')" (closed)="closed.emit(0)">
         <div class="tp-sheet-form">
           <div class="tp-field">
-            <span class="tp-field-label">Gioca con</span>
-            <div class="ui-seg" role="group" aria-label="Colore">
-              <button type="button" [class.active]="color === 'white'" (click)="color = 'white'">Bianco</button>
-              <button type="button" [class.active]="color === 'black'" (click)="color = 'black'">Nero</button>
-              <button type="button" [class.active]="color === 'both'" (click)="color = 'both'">Entrambi</button>
+            <span class="tp-field-label">{{ i18n.t('analysis.quick.playAs') }}</span>
+            <div class="ui-seg" role="group" [attr.aria-label]="i18n.t('review.color')">
+              <button type="button" [class.active]="color === 'white'" (click)="color = 'white'">{{ i18n.t('common.white') }}</button>
+              <button type="button" [class.active]="color === 'black'" (click)="color = 'black'">{{ i18n.t('common.black') }}</button>
+              <button type="button" [class.active]="color === 'both'" (click)="color = 'both'">{{ i18n.t('review.both') }}</button>
             </div>
           </div>
 
           <div class="tp-field">
-            <label for="gtm-start">Mossa di partenza</label>
+            <label for="gtm-start">{{ i18n.t('gtm.startMove') }}</label>
             <input id="gtm-start" class="tp-input" type="number" min="1" [(ngModel)]="startMove" />
           </div>
 
           <div class="ui-card tp-switch-card">
             <label class="ui-row">
               <span class="ui-row-copy">
-                <span class="ui-row-title">Valuta alternative con Stockfish</span>
-                <span class="ui-row-sub">Premia mosse altrettanto forti anche se diverse dalla partita</span>
+                <span class="ui-row-title">{{ i18n.t('gtm.evalTitle') }}</span>
+                <span class="ui-row-sub">{{ i18n.t('gtm.evalSub') }}</span>
               </span>
               <input type="checkbox" class="ui-switch" [(ngModel)]="evaluate" />
             </label>
@@ -196,7 +197,7 @@ import type { Mistake } from '../../services/refutation.service';
 
           <button type="button" class="ui-btn accent" (click)="start()">
             <app-icon name="play"></app-icon>
-            Inizia
+            {{ i18n.t('rush.start') }}
           </button>
         </div>
       </app-bottom-sheet>
@@ -204,6 +205,7 @@ import type { Mistake } from '../../services/refutation.service';
   `,
 })
 export class GuessTheMoveComponent implements OnDestroy {
+  protected readonly i18n = inject(I18nService);
   readonly game = input.required<PgnLibraryGame>();
   readonly closed = output<number>();
   private engine = inject(StockfishService);
@@ -290,14 +292,14 @@ export class GuessTheMoveComponent implements OnDestroy {
   reveal() {
     this.revealed.set(true);
     this.tone.set('neutral');
-    this.message.set('Il maestro ha giocato ' + this.game().positions[this.index() + 1].san + '.');
+    this.message.set(this.i18n.t('gtm.masterPlayed', { san: this.game().positions[this.index() + 1].san ?? '' }));
   }
 
   retry() {
     this.answered.set(false);
     this.mistake.set(null);
     this.tone.set('neutral');
-    this.message.set('Riprova.');
+    this.message.set(this.i18n.t('rush.review.retry') + '.');
   }
 
   async play(move: BoardMove) {
@@ -310,13 +312,13 @@ export class GuessTheMoveComponent implements OnDestroy {
       if (!this.scores.has(ply)) this.scores.set(ply, 100);
       this.sound.play('success');
       this.tone.set('good');
-      this.message.set('Mossa del maestro!');
+      this.message.set(this.i18n.t('gtm.masterMove'));
       this.advance();
       return;
     }
     this.busy.set(true);
     let points = 0;
-    let label = 'Mossa diversa dalla partita.';
+    let label = this.i18n.t('gtm.different');
     this.tone.set('warn');
     if (this.evaluate) {
       const lines = await this.engine.evaluateMoves(fen, [actual, expected], 12);
@@ -326,16 +328,20 @@ export class GuessTheMoveComponent implements OnDestroy {
       if (a && b) {
         const loss = (asCentipawns(b.score) - asCentipawns(a.score)) * (fen.split(' ')[1] === 'w' ? 1 : -1);
         points = loss <= 35 ? 80 : loss <= 120 ? 40 : 0;
-        label = points === 80 ? 'Ottima alternativa!' : points === 40 ? 'Giocabile, ma imprecisa.' : 'Errore.';
+        label = points === 80 ? this.i18n.t('gtm.greatAlt') : points === 40 ? this.i18n.t('gtm.inaccurate') : this.i18n.t('gtm.error');
         this.tone.set(points === 80 ? 'good' : points === 40 ? 'warn' : 'bad');
         if (!points) this.mistake.set({ fen, move: actual });
       } else {
-        label = 'Valutazione non disponibile.';
+        label = this.i18n.t('gtm.evalUnavailable');
       }
     }
     if (!this.scores.has(ply)) this.scores.set(ply, points);
     this.revealed.set(points === 80);
-    this.message.set(label + (points === 80 ? ' Il maestro ha giocato ' + this.game().positions[ply + 1].san + '.' : ''));
+    this.message.set(
+      points === 80
+        ? `${label} ${this.i18n.t('gtm.masterPlayed', { san: this.game().positions[ply + 1].san ?? '' })}`
+        : label
+    );
     this.sound.play(points === 80 ? 'move' : 'error');
     this.busy.set(false);
     this.answered.set(true);

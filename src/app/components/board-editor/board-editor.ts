@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { NavigationService } from '../../services/navigation.service';
 import { SettingsService } from '../../services/settings.service';
 import { SparringStateService } from '../../services/sparring-state.service';
+import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import {
   FILES,
   RANKS,
@@ -19,19 +20,19 @@ import { AppIconComponent } from '../ui/app-icon/app-icon';
 
 type EditorTool = 'move' | 'erase' | EditorPieceChar;
 
-const PIECE_META: Record<EditorPieceChar, { role: string; color: 'white' | 'black'; label: string }> = {
-  K: { role: 'king', color: 'white', label: 'Re bianco' },
-  Q: { role: 'queen', color: 'white', label: 'Donna bianca' },
-  R: { role: 'rook', color: 'white', label: 'Torre bianca' },
-  B: { role: 'bishop', color: 'white', label: 'Alfiere bianco' },
-  N: { role: 'knight', color: 'white', label: 'Cavallo bianco' },
-  P: { role: 'pawn', color: 'white', label: 'Pedone bianco' },
-  k: { role: 'king', color: 'black', label: 'Re nero' },
-  q: { role: 'queen', color: 'black', label: 'Donna nera' },
-  r: { role: 'rook', color: 'black', label: 'Torre nera' },
-  b: { role: 'bishop', color: 'black', label: 'Alfiere nero' },
-  n: { role: 'knight', color: 'black', label: 'Cavallo nero' },
-  p: { role: 'pawn', color: 'black', label: 'Pedone nero' },
+const PIECE_META: Record<EditorPieceChar, { role: string; color: 'white' | 'black'; labelKey: TranslationKey }> = {
+  K: { role: 'king', color: 'white', labelKey: 'editor.piece.K' },
+  Q: { role: 'queen', color: 'white', labelKey: 'editor.piece.Q' },
+  R: { role: 'rook', color: 'white', labelKey: 'editor.piece.R' },
+  B: { role: 'bishop', color: 'white', labelKey: 'editor.piece.B' },
+  N: { role: 'knight', color: 'white', labelKey: 'editor.piece.N' },
+  P: { role: 'pawn', color: 'white', labelKey: 'editor.piece.P' },
+  k: { role: 'king', color: 'black', labelKey: 'editor.piece.k' },
+  q: { role: 'queen', color: 'black', labelKey: 'editor.piece.q' },
+  r: { role: 'rook', color: 'black', labelKey: 'editor.piece.r' },
+  b: { role: 'bishop', color: 'black', labelKey: 'editor.piece.b' },
+  n: { role: 'knight', color: 'black', labelKey: 'editor.piece.n' },
+  p: { role: 'pawn', color: 'black', labelKey: 'editor.piece.p' },
 };
 
 const BOARD_COLORS: Record<'brown' | 'blue' | 'green' | 'grey', { light: string; dark: string }> = {
@@ -155,19 +156,19 @@ const BOARD_COLORS: Record<'brown' | 'blue' | 'green' | 'grey', { light: string;
   template: `
     <main id="main-content">
       <header class="tp-head">
-        <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="nav.back('/library')">
+        <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('common.back')" [title]="i18n.t('common.back')" (click)="nav.back('/library')">
           <app-icon name="arrow-left"></app-icon>
         </button>
         <div class="tp-head-copy">
-          <span class="ui-kicker">POSIZIONE PERSONALIZZATA</span>
-          <h1 class="ui-display">Editor scacchiera</h1>
+          <span class="ui-kicker">{{ i18n.t('editor.kicker') }}</span>
+          <h1 class="ui-display">{{ i18n.t('editor.title') }}</h1>
         </div>
       </header>
 
       <div class="tp-layout">
         <div class="tp-board-col">
           <section class="ui-card tp-board-card">
-            <div class="be-board cg-wrap" [ngClass]="'pieces-' + settings().pieceSet" role="grid" aria-label="Scacchiera editor">
+            <div class="be-board cg-wrap" [ngClass]="'pieces-' + settings().pieceSet" role="grid" [attr.aria-label]="i18n.t('editor.boardAria')">
               @for (sq of squares(); track sq.name) {
                 <button
                   type="button"
@@ -191,11 +192,11 @@ const BOARD_COLORS: Record<'brown' | 'blue' | 'green' | 'grey', { light: string;
             </div>
 
             <div class="tp-actions tp-actions-grow">
-              <button type="button" class="ui-btn subtle" (click)="resetStart()">Posizione iniziale</button>
-              <button type="button" class="ui-btn subtle" (click)="clearBoard()">Svuota</button>
+              <button type="button" class="ui-btn subtle" (click)="resetStart()">{{ i18n.t('editor.resetStart') }}</button>
+              <button type="button" class="ui-btn subtle" (click)="clearBoard()">{{ i18n.t('editor.clear') }}</button>
               <button type="button" class="ui-btn subtle" (click)="flip()">
                 <app-icon name="rotate"></app-icon>
-                Ruota
+                {{ i18n.t('editor.flip') }}
               </button>
             </div>
           </section>
@@ -203,18 +204,18 @@ const BOARD_COLORS: Record<'brown' | 'blue' | 'green' | 'grey', { light: string;
 
         <div class="tp-side-col">
           <section class="ui-card tp-card">
-            <span class="ui-kicker">PEZZI E STRUMENTI</span>
+            <span class="ui-kicker">{{ i18n.t('editor.toolsKicker') }}</span>
             <div class="be-tools-row">
               <button type="button" class="ui-btn" [class.ink]="tool() === 'move'" [class.subtle]="tool() !== 'move'" (click)="selectTool('move')">
-                Sposta pezzo
+                {{ i18n.t('editor.movePiece') }}
               </button>
               <button type="button" class="ui-btn" [class.danger-soft]="tool() === 'erase'" [class.subtle]="tool() !== 'erase'" (click)="selectTool('erase')">
                 <app-icon name="trash"></app-icon>
-                Cancella
+                {{ i18n.t('editor.erase') }}
               </button>
             </div>
 
-            <div class="be-palette cg-wrap" [ngClass]="'pieces-' + settings().pieceSet" role="group" aria-label="Pezzi bianchi">
+            <div class="be-palette cg-wrap" [ngClass]="'pieces-' + settings().pieceSet" role="group" [attr.aria-label]="i18n.t('editor.whitePiecesAria')">
               @for (p of whitePieces; track p) {
                 <button type="button" class="be-tool-btn" [class.active]="tool() === p" [attr.aria-label]="pieceLabel(p)" (click)="selectTool(p)">
                   <piece [ngClass]="pieceClass(p)"></piece>
@@ -222,7 +223,7 @@ const BOARD_COLORS: Record<'brown' | 'blue' | 'green' | 'grey', { light: string;
               }
             </div>
 
-            <div class="be-palette cg-wrap" [ngClass]="'pieces-' + settings().pieceSet" role="group" aria-label="Pezzi neri">
+            <div class="be-palette cg-wrap" [ngClass]="'pieces-' + settings().pieceSet" role="group" [attr.aria-label]="i18n.t('editor.blackPiecesAria')">
               @for (p of blackPieces; track p) {
                 <button type="button" class="be-tool-btn" [class.active]="tool() === p" [attr.aria-label]="pieceLabel(p)" (click)="selectTool(p)">
                   <piece [ngClass]="pieceClass(p)"></piece>
@@ -233,20 +234,20 @@ const BOARD_COLORS: Record<'brown' | 'blue' | 'green' | 'grey', { light: string;
 
           <section class="ui-card tp-card">
             <div class="tp-field">
-              <span class="tp-field-label">Al tratto</span>
-              <div class="ui-seg" role="group" aria-label="Al tratto">
-                <button type="button" [class.active]="turn() === 'w'" (click)="turn.set('w')">Bianco</button>
-                <button type="button" [class.active]="turn() === 'b'" (click)="turn.set('b')">Nero</button>
+              <span class="tp-field-label">{{ i18n.t('editor.turn') }}</span>
+              <div class="ui-seg" role="group" [attr.aria-label]="i18n.t('editor.turn')">
+                <button type="button" [class.active]="turn() === 'w'" (click)="turn.set('w')">{{ i18n.t('common.white') }}</button>
+                <button type="button" [class.active]="turn() === 'b'" (click)="turn.set('b')">{{ i18n.t('common.black') }}</button>
               </div>
             </div>
 
             <div class="tp-field">
-              <span class="tp-field-label">Arrocchi consentiti</span>
+              <span class="tp-field-label">{{ i18n.t('editor.castling') }}</span>
               <div class="be-castling">
-                <label><input type="checkbox" [checked]="castling().K" (change)="toggleCastling('K', $event)" /> Bianco O-O</label>
-                <label><input type="checkbox" [checked]="castling().Q" (change)="toggleCastling('Q', $event)" /> Bianco O-O-O</label>
-                <label><input type="checkbox" [checked]="castling().k" (change)="toggleCastling('k', $event)" /> Nero O-O</label>
-                <label><input type="checkbox" [checked]="castling().q" (change)="toggleCastling('q', $event)" /> Nero O-O-O</label>
+                <label><input type="checkbox" [checked]="castling().K" (change)="toggleCastling('K', $event)" /> {{ i18n.t('common.white') }} O-O</label>
+                <label><input type="checkbox" [checked]="castling().Q" (change)="toggleCastling('Q', $event)" /> {{ i18n.t('common.white') }} O-O-O</label>
+                <label><input type="checkbox" [checked]="castling().k" (change)="toggleCastling('k', $event)" /> {{ i18n.t('common.black') }} O-O</label>
+                <label><input type="checkbox" [checked]="castling().q" (change)="toggleCastling('q', $event)" /> {{ i18n.t('common.black') }} O-O-O</label>
               </div>
             </div>
 
@@ -254,7 +255,7 @@ const BOARD_COLORS: Record<'brown' | 'blue' | 'green' | 'grey', { light: string;
               <label for="be-fen">FEN</label>
               <div class="be-fen-row">
                 <input id="be-fen" class="tp-input" [value]="fen()" (change)="onFenInput($event)" spellcheck="false" autocomplete="off" />
-                <button type="button" class="ui-icon-btn" aria-label="Copia FEN" title="Copia FEN" (click)="copyFen()">
+                <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('editor.copyFen')" [title]="i18n.t('editor.copyFen')" (click)="copyFen()">
                   <app-icon name="copy"></app-icon>
                 </button>
               </div>
@@ -269,11 +270,11 @@ const BOARD_COLORS: Record<'brown' | 'blue' | 'green' | 'grey', { light: string;
             <div class="tp-actions tp-actions-grow">
               <button type="button" class="ui-btn accent" [disabled]="!validation().ok" (click)="openInAnalysis()">
                 <app-icon name="chart"></app-icon>
-                Analizza posizione
+                {{ i18n.t('editor.analyzePosition') }}
               </button>
               <button type="button" class="ui-btn ink" [disabled]="!validation().ok" (click)="playVsStockfish()">
                 <app-icon name="bolt"></app-icon>
-                Gioca vs Stockfish
+                {{ i18n.t('editor.playVsStockfish') }}
               </button>
             </div>
           </section>
@@ -283,6 +284,7 @@ const BOARD_COLORS: Record<'brown' | 'blue' | 'green' | 'grey', { light: string;
   `,
 })
 export class BoardEditorComponent {
+  protected readonly i18n = inject(I18nService);
   readonly nav = inject(NavigationService);
   private readonly router = inject(Router);
   private readonly sparring = inject(SparringStateService);
@@ -343,11 +345,13 @@ export class BoardEditorComponent {
   }
 
   pieceLabel(piece: EditorPieceChar): string {
-    return PIECE_META[piece].label;
+    return this.i18n.t(PIECE_META[piece].labelKey);
   }
 
   squareAria(name: string, piece?: EditorPieceChar): string {
-    return piece ? `${name}: ${PIECE_META[piece].label}` : `${name}: vuota`;
+    return piece
+      ? `${name}: ${this.pieceLabel(piece)}`
+      : this.i18n.t('editor.squareEmpty', { name });
   }
 
   selectTool(next: EditorTool): void {
@@ -438,9 +442,9 @@ export class BoardEditorComponent {
     if (!navigator?.clipboard?.writeText) return;
     try {
       await navigator.clipboard.writeText(this.fen());
-      this.notice.set('FEN copiata negli appunti.');
+      this.notice.set(this.i18n.t('editor.fenCopied'));
     } catch {
-      this.notice.set('Impossibile copiare la FEN.');
+      this.notice.set(this.i18n.t('editor.fenCopyError'));
     }
   }
 
@@ -451,6 +455,6 @@ export class BoardEditorComponent {
 
   playVsStockfish(): void {
     if (!this.validation().ok) return;
-    void this.sparring.start(this.fen(), 'free', 'Posizione personalizzata');
+    void this.sparring.start(this.fen(), 'free', this.i18n.t('editor.customTitle'));
   }
 }

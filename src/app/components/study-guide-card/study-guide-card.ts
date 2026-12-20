@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { MaterialBarComponent } from '../ui/material-bar/material-bar';
 import type { BoardShape } from '../../utils/pgn-annotations';
@@ -13,10 +14,10 @@ import type {
 export type StudyCommentStage = 'context' | 'explanation' | 'conclusion' | 'none';
 export type StudyThreatStatus = 'idle' | 'loading' | 'active' | 'unavailable';
 
-const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
-  context: 'Contesto',
-  explanation: 'Spiegazione',
-  conclusion: 'Conclusione',
+const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, TranslationKey> = {
+  context: 'study.stage.context',
+  explanation: 'study.stage.explanation',
+  conclusion: 'study.stage.conclusion',
 };
 
 @Component({
@@ -380,16 +381,16 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
     }
   `],
   template: `
-    <section class="ui-card study-card" aria-label="Guida di studio">
+    <section class="ui-card study-card" [attr.aria-label]="i18n.t('study.aria')">
       <div class="study-head">
         <div class="study-title">
           <app-icon name="books" aria-hidden="true"></app-icon>
-          <span class="ui-kicker">MODALITÀ STUDIO</span>
+          <span class="ui-kicker">{{ i18n.t('study.kicker') }}</span>
           @if (stageLabel(); as label) {
             <span class="study-stage">{{ label }}</span>
           }
           @if (nagSymbol()) {
-            <span class="study-nag" aria-label="Valutazione mossa">{{ nagSymbol() }}</span>
+            <span class="study-nag" [attr.aria-label]="i18n.t('study.nagAria')">{{ nagSymbol() }}</span>
           }
         </div>
         @if (themes().length > 0) {
@@ -400,7 +401,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
             [attr.aria-pressed]="showThemes()"
             (click)="toggleThemes.emit()"
           >
-            {{ showThemes() ? 'Nascondi tema' : 'Mostra tema' }}
+            {{ showThemes() ? i18n.t('study.hideTheme') : i18n.t('study.showTheme') }}
           </button>
         }
       </div>
@@ -413,7 +414,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       }
 
       @if (showThemes() && themes().length > 0) {
-        <div class="study-themes" aria-label="Temi della posizione">
+        <div class="study-themes" [attr.aria-label]="i18n.t('study.themesAria')">
           @for (theme of themes(); track theme) {
             <span class="study-theme-chip">{{ theme }}</span>
           }
@@ -422,21 +423,21 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
 
       @if (variationPreview(); as preview) {
         @let frame = preview.frames[preview.stepIndex];
-        <div class="variation-preview" role="region" aria-label="Anteprima variante PGN">
+        <div class="variation-preview" role="region" [attr.aria-label]="i18n.t('study.variationAria')">
           <div class="variation-preview-head">
-            <span class="variation-preview-title">Variante: {{ frame?.moveLabel || preview.title }}</span>
+            <span class="variation-preview-title">{{ i18n.t('study.variationTitle', { title: frame?.moveLabel || preview.title }) }}</span>
             <span class="variation-preview-step">{{ preview.stepIndex + 1 }}/{{ preview.frames.length }}</span>
           </div>
           @if (frame?.commentText) {
             <p class="variation-preview-comment">{{ frame.commentText }}</p>
           } @else {
-            <p class="variation-preview-comment">Esplora i passi della variante sulla scacchiera.</p>
+            <p class="variation-preview-comment">{{ i18n.t('study.variationEmpty') }}</p>
           }
           <div class="variation-preview-controls">
             <button
               type="button"
               class="ui-icon-btn"
-              aria-label="Mossa precedente della variante"
+              [attr.aria-label]="i18n.t('study.variationPrev')"
               [disabled]="preview.stepIndex <= 0"
               (click)="stepVariation.emit(-1)"
             >
@@ -445,26 +446,26 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
             <button
               type="button"
               class="ui-icon-btn"
-              aria-label="Mossa successiva della variante"
+              [attr.aria-label]="i18n.t('study.variationNext')"
               [disabled]="preview.stepIndex >= preview.frames.length - 1"
               (click)="stepVariation.emit(1)"
             >
               <app-icon name="next"></app-icon>
             </button>
-            <button type="button" class="ui-btn ink" (click)="closeVariation.emit()">Torna al puzzle</button>
+            <button type="button" class="ui-btn ink" (click)="closeVariation.emit()">{{ i18n.t('ref.backToPuzzle') }}</button>
           </div>
         </div>
       } @else {
         @if (authorMistake(); as trap) {
-          <div class="author-mistake" role="status" aria-label="Nota d'autore sull'errore">
+          <div class="author-mistake" role="status" [attr.aria-label]="i18n.t('study.authorMistakeAria')">
             <div class="author-mistake-head">
-              <span class="author-mistake-title">Nota dell'autore · {{ trap.san }}{{ trap.nagSymbol }}</span>
+              <span class="author-mistake-title">{{ i18n.t('study.authorMistakeTitle', { san: trap.san, nag: trap.nagSymbol }) }}</span>
               <button
                 type="button"
                 class="variation-chip-btn has-comment"
                 (click)="openVariation.emit(trap.nodeId)"
               >
-                Esplora linea
+                {{ i18n.t('study.exploreLine') }}
               </button>
             </div>
             @if (trap.commentText) {
@@ -501,22 +502,22 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
           @if (hasBoardAnnotations()) {
             <p class="study-annot-note">
               <app-icon name="info" aria-hidden="true"></app-icon>
-              Annotazioni grafiche del PGN evidenziate sulla scacchiera.
+              {{ i18n.t('analysis.comment.annotations') }}
             </p>
           }
         } @else {
           <p class="study-comment-empty">
             @if (completed()) {
-              Puzzle completato. Puoi rivedere le mosse con le frecce o passare al prossimo esercizio.
+              {{ i18n.t('study.completedEmpty') }}
             } @else {
-              Nessun commento PGN in questo punto. Osserva la posizione o attiva gli indicatori del coach visivo.
+              {{ i18n.t('study.noComment') }}
             }
           </p>
         }
 
         @if (variationChips().length > 0) {
-          <div class="study-variations" role="group" aria-label="Varianti secondarie del PGN">
-            <span class="study-variations-label">Varianti</span>
+          <div class="study-variations" role="group" [attr.aria-label]="i18n.t('study.variationsAria')">
+            <span class="study-variations-label">{{ i18n.t('study.variations') }}</span>
             <div class="variation-chips">
               @for (chip of variationChips(); track chip.nodeId) {
                 <button
@@ -535,16 +536,16 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       }
 
       @if (progressiveHint(); as hint) {
-        <div class="study-hint-box" role="status" aria-label="Suggerimento progressivo">
+        <div class="study-hint-box" role="status" [attr.aria-label]="i18n.t('study.hintAria')">
           <div class="study-hint-head">
             <span class="study-hint-title">{{ hint.title }}</span>
-            <span class="study-hint-level">Livello {{ hint.level }}/4</span>
+            <span class="study-hint-level">{{ i18n.t('study.hintLevel', { level: hint.level }) }}</span>
           </div>
           <p class="study-hint-msg">{{ hint.message }}</p>
         </div>
       }
 
-      <div class="study-material" aria-label="Bilancio materiale">
+      <div class="study-material" [attr.aria-label]="i18n.t('study.materialAria')">
         <app-material-bar [fen]="fen()" [color]="topColor()" [showLabel]="true" />
         <app-material-bar [fen]="fen()" [color]="bottomColor()" [showLabel]="true" />
       </div>
@@ -552,8 +553,8 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       @if (coachDisabledReason()) {
         <p class="coach-summary" role="note">{{ coachDisabledReason() }}</p>
       } @else {
-        <div class="study-coach-bar" role="group" aria-label="Indicatori coach visivo">
-          <span class="study-coach-label">Coach</span>
+        <div class="study-coach-bar" role="group" [attr.aria-label]="i18n.t('study.coachAria')">
+          <span class="study-coach-label">{{ i18n.t('study.coach') }}</span>
           <button
             type="button"
             class="coach-chip"
@@ -561,7 +562,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
             [attr.aria-pressed]="showVulnerable()"
             (click)="toggleVulnerable.emit()"
           >
-            Pezzi esposti
+            {{ i18n.t('study.vulnerable') }}
           </button>
           <button
             type="button"
@@ -570,7 +571,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
             [attr.aria-pressed]="showKingZone()"
             (click)="toggleKingZone.emit()"
           >
-            Case del Re
+            {{ i18n.t('study.kingZone') }}
           </button>
           <button
             type="button"
@@ -579,7 +580,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
             [attr.aria-pressed]="showPieceFocus()"
             (click)="togglePieceFocus.emit()"
           >
-            Focus pezzo
+            {{ i18n.t('study.pieceFocus') }}
           </button>
           <button
             type="button"
@@ -589,7 +590,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
             [disabled]="threatStatus() === 'loading'"
             (click)="toggleThreat.emit()"
           >
-            {{ threatStatus() === 'loading' ? 'Calcolo…' : threatStatus() === 'active' ? 'Nascondi minaccia' : 'Mostra minaccia' }}
+            {{ threatStatus() === 'loading' ? i18n.t('study.calc') : threatStatus() === 'active' ? i18n.t('study.hideThreat') : i18n.t('study.showThreat') }}
           </button>
           @if (canRequestHint()) {
             <button
@@ -599,7 +600,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
               (click)="hintRequested.emit()"
             >
               <app-icon name="hint" aria-hidden="true"></app-icon>
-              {{ (progressiveHint()?.level ?? 0) === 0 ? 'Indizio' : (progressiveHint()!.level < 4 ? 'Indizio ' + progressiveHint()!.level + '/4 +' : 'Indizio 4/4') }}
+              {{ (progressiveHint()?.level ?? 0) === 0 ? i18n.t('study.hint') : (progressiveHint()!.level < 4 ? i18n.t('study.hint') + ' ' + progressiveHint()!.level + '/4 +' : i18n.t('study.hint') + ' 4/4') }}
             </button>
           }
         </div>
@@ -616,14 +617,14 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
       @if (awaitingContinue()) {
         <div class="study-actions">
           <button type="button" class="ui-btn accent" (click)="continueRequested.emit()">
-            Continua
+            {{ i18n.t('daily.continue') }}
             <app-icon name="chevron-right" aria-hidden="true"></app-icon>
           </button>
         </div>
       } @else if (completed() && canGoNextGame()) {
         <div class="study-actions">
           <button type="button" class="ui-btn accent" (click)="nextPuzzleRequested.emit()">
-            Prossimo puzzle
+            {{ i18n.t('study.nextPuzzle') }}
             <app-icon name="chevron-right" aria-hidden="true"></app-icon>
           </button>
         </div>
@@ -632,6 +633,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, string> = {
   `,
 })
 export class StudyGuideCardComponent {
+  protected readonly i18n = inject(I18nService);
   readonly fen = input.required<string>();
   readonly orientation = input<'white' | 'black'>('white');
   readonly commentText = input('');
@@ -675,7 +677,7 @@ export class StudyGuideCardComponent {
 
   readonly stageLabel = computed(() => {
     const stage = this.commentStage();
-    return stage === 'none' ? '' : STAGE_LABELS[stage];
+    return stage === 'none' ? '' : this.i18n.t(STAGE_LABELS[stage]);
   });
   readonly topColor = computed<'white' | 'black'>(() => (this.orientation() === 'white' ? 'black' : 'white'));
   readonly bottomColor = computed<'white' | 'black'>(() => this.orientation());

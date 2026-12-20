@@ -1,6 +1,7 @@
 import { Component, HostBinding, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AppTabBarComponent } from './components/ui/app-tab-bar/app-tab-bar';
+import { I18nService } from './i18n/i18n.service';
 import { NativeShellService } from './services/native-shell.service';
 import { NavigationService } from './services/navigation.service';
 import { SettingsService } from './services/settings.service';
@@ -14,6 +15,7 @@ import { ShellLayoutService } from './services/shell-layout.service';
 })
 export class App {
   protected readonly shell = inject(ShellLayoutService);
+  protected readonly i18n = inject(I18nService);
 
   constructor() {
     // Registers the theme effect and native integrations (back button, status bar).

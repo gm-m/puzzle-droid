@@ -11,22 +11,22 @@
   {{ hidePieces ? '' : positionDescription }}
 </p>
 <p class="sr-only" role="status" aria-atomic="true">
-  @if (!hidePieces && lastMove) { Ultima mossa da {{ lastMove[0] }} a {{ lastMove[1] }}. }
-  Muove il {{ turnColor === 'white' ? 'Bianco' : 'Nero' }}.
+  @if (!hidePieces && lastMove) { {{ i18n.t('board.lastMoveAria', { from: lastMove[0], to: lastMove[1] }) }} }
+  {{ i18n.t('board.turnAria', { color: turnColor === 'white' ? i18n.t('common.white') : i18n.t('common.black') }) }}
 </p>
 
 @if (pendingPromotion(); as pending) {
   <div class="promotion-overlay">
-    <button type="button" class="promotion-backdrop" aria-label="Annulla promozione" (click)="cancelPromotion()"></button>
-    <div class="promotion-dialog" role="dialog" aria-modal="true" aria-label="Scegli il pezzo di promozione">
-      <p class="promotion-title">Promuovi a</p>
+    <button type="button" class="promotion-backdrop" [attr.aria-label]="i18n.t('board.promotion.cancel')" (click)="cancelPromotion()"></button>
+    <div class="promotion-dialog" role="dialog" aria-modal="true" [attr.aria-label]="i18n.t('board.promotion.dialogAria')">
+      <p class="promotion-title">{{ i18n.t('board.promotion.title') }}</p>
       <div class="promotion-choices cg-wrap" [ngClass]="'pieces-' + pieceSet">
         @for (choice of promotionChoices; track choice.piece; let first = $first) {
           <button
             type="button"
             class="promotion-choice"
-            [attr.aria-label]="choice.label"
-            [title]="choice.label"
+            [attr.aria-label]="i18n.t(choice.labelKey)"
+            [title]="i18n.t(choice.labelKey)"
             [attr.autofocus]="first ? '' : null"
             (click)="choosePromotion(choice.piece)"
           >
@@ -40,14 +40,14 @@
 
 @if (legalDests.size && !hidePieces && !pendingPromotion()) {
   <div class="move-input">
-    <select aria-label="Pezzo e casa di partenza" #origin (change)="destination.value = ''">
-      <option value="">Da</option>
+    <select [attr.aria-label]="i18n.t('board.moveInput.originAria')" #origin (change)="destination.value = ''">
+      <option value="">{{ i18n.t('board.moveInput.from') }}</option>
       @for (square of origins; track square) { <option [value]="square">{{ pieceName(square) }} {{ square }}</option> }
     </select>
-    <select aria-label="Casa di arrivo" #destination>
-      <option value="">A</option>
+    <select [attr.aria-label]="i18n.t('board.moveInput.destAria')" #destination>
+      <option value="">{{ i18n.t('board.moveInput.to') }}</option>
       @for (square of destinations(origin.value); track square) { <option [value]="square">{{ square }}</option> }
     </select>
-    <button type="button" class="ui-btn ink" (click)="accessibleMove(origin.value,destination.value); origin.value=''; destination.value=''">Muovi</button>
+    <button type="button" class="ui-btn ink" (click)="accessibleMove(origin.value,destination.value); origin.value=''; destination.value=''">{{ i18n.t('board.moveInput.move') }}</button>
   </div>
 }

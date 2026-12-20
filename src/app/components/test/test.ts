@@ -25,6 +25,7 @@ import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { AppToastComponent } from '../ui/app-toast/app-toast';
 import { SettingsService } from '../../services/settings.service';
+import { I18nService } from '../../i18n/i18n.service';
 import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progress.service';
 import { LibraryPuzzleOptionsService } from '../../services/library-puzzle-options.service';
 import type { EngineLine, EngineScore, StockfishEvent } from '../../models/engine.models';
@@ -100,6 +101,7 @@ type AppView = 'analysis' | 'library' | 'settings';
   styleUrl: './test.scss',
 })
 export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy {
+  protected readonly i18n = inject(I18nService);
   private static readonly STARTING_FEN = STARTING_FEN;
   private static readonly PUZZLE_AUTO_MOVE_DELAY_MS = 700;
   private static readonly PUZZLE_AUTO_NEXT_GAME_DELAY_MS = 700;
@@ -252,10 +254,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly studyCoachDisabledReason = computed(() => {
     if (!this.isPuzzleMode() || !this.isStudyMode()) return '';
     if (this.woodpeckerSession() !== null) {
-      return 'Coach visivo disattivato in modalità competitiva Woodpecker.';
+      return this.i18n.t('ws.study.coachDisabledWp');
     }
     if (this.arePuzzlePiecesHidden()) {
-      return 'Coach visivo disattivato finché i pezzi sono nascosti.';
+      return this.i18n.t('ws.study.coachDisabledHidden');
     }
     return '';
   });
@@ -264,7 +266,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   );
   readonly studyWoodpeckerStatsNote = computed(() =>
     this.isPuzzleMode() && this.isStudyMode() && this.woodpeckerSession() !== null
-      ? 'Tempo e tentativi in modalità studio sono esclusi dalle medie di velocità Woodpecker.'
+      ? this.i18n.t('ws.study.wpStatsNote')
       : '',
   );
   readonly parsedPgnComment = computed(() => parsePgnComment(this.currentPgnComment()));
@@ -333,11 +335,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       shapes.push(...vuln.shapes);
       if (vuln.enemyTargets.length > 0 || vuln.ownAtRisk.length > 0) {
         const sub: string[] = [];
-        if (vuln.enemyTargets.length > 0) sub.push(`Bersagli: ${vuln.enemyTargets.join(', ')}`);
-        if (vuln.ownAtRisk.length > 0) sub.push(`A rischio: ${vuln.ownAtRisk.join(', ')}`);
+        if (vuln.enemyTargets.length > 0) sub.push(this.i18n.t('ws.coach.targets', { list: vuln.enemyTargets.join(', ') }));
+        if (vuln.ownAtRisk.length > 0) sub.push(this.i18n.t('ws.coach.atRisk', { list: vuln.ownAtRisk.join(', ') }));
         parts.push(sub.join(' · '));
       } else {
-        parts.push('Nessun pezzo esposto');
+        parts.push(this.i18n.t('ws.coach.noExposed'));
       }
     }
 
@@ -346,12 +348,12 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       const zone = analyzeKingZone(fen, targetKing);
       shapes.push(...zone.shapes);
       if (zone.kingSquare) {
-        const kingName = targetKing === 'white' ? 'Re bianco' : 'Re nero';
+        const kingName = this.i18n.t(targetKing === 'white' ? 'ws.coach.whiteKing' : 'ws.coach.blackKing');
         const escapeText =
           zone.escapeSquares.length > 0
-            ? `${zone.escapeSquares.length} di fuga (${zone.escapeSquares.join(', ')})`
-            : 'nessuna fuga';
-        parts.push(`${kingName} (${zone.kingSquare}): ${zone.controlledSquares.length} controllate · ${escapeText}`);
+            ? this.i18n.t('ws.coach.escapeSquares', { count: zone.escapeSquares.length, squares: zone.escapeSquares.join(', ') })
+            : this.i18n.t('ws.coach.noEscape');
+        parts.push(`${kingName} (${zone.kingSquare}): ${this.i18n.t('ws.coach.controlled', { count: zone.controlledSquares.length })} · ${escapeText}`);
       }
     }
 
@@ -364,7 +366,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
           parts.push(focus.summary);
         }
       } else {
-        parts.push('Tocca un pezzo sulla scacchiera per vederne attacchi e difese');
+        parts.push(this.i18n.t('ws.coach.tapPiece'));
       }
     }
 
@@ -532,7 +534,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     else if (history.state?.trainingFen) this.applyFen(history.state.trainingFen);
     const notice = this.route.snapshot.queryParamMap.get('data');
     if (notice === 'restored' || notice === 'cleared') {
-      this.showToast(notice === 'restored' ? 'Backup ripristinato.' : 'Dati locali eliminati.', 'success');
+      this.showToast(this.i18n.t(notice === 'restored' ? 'ws.toast.backupRestored' : 'ws.toast.dataCleared'), 'success');
       void this.router.navigate([], {queryParams: {}, replaceUrl:true});
     }
     if (this.activeView() === 'analysis' && !this.isRushReview()) {
@@ -600,13 +602,13 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   currentViewTitle(): string {
     switch (this.activeView()) {
       case 'analysis':
-        return 'Analisi';
+        return this.i18n.t('nav.analysis');
       case 'library':
-        return 'Libreria';
+        return this.i18n.t('nav.library');
       case 'settings':
-        return 'Impostazioni';
+        return this.i18n.t('nav.settings');
       default:
-        return 'Analisi';
+        return this.i18n.t('nav.analysis');
     }
   }
 
@@ -644,7 +646,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     const item = this.findLibraryItemById(pgnId);
     if (!item || item.games.length === 0) {
-      this.fenFeedback.set('Impossibile riprendere: PGN non trovato in libreria.');
+      this.fenFeedback.set(this.i18n.t('ws.game.resumeNotFound'));
       return;
     }
 
@@ -683,20 +685,22 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (this.isEngineHidden()) {
       // return `Engine OFF · d${this.depth()} · Puzzle`;
       // return `Engine OFF · Puzzle`;
-      return 'Puzzle';
+      return this.i18n.t('ws.puzzle.title');
     }
 
     if (this.isAnalyzing()) {
       // return `Engine ON · d${this.depth()} · Analisi`;
-      return 'Motore attivo';
+      return this.i18n.t('ws.engine.active');
     }
 
-    return `Motore d${this.depth()}`;
+    return this.i18n.t('ws.engine.depth', { depth: this.depth() });
   }
 
   puzzleHeaderTitle(): string {
     const location = this.getCurrentLibraryGameLocation();
-    return location ? `Puzzle ${location.gameIndex + 1} di ${location.item.games.length}` : 'Puzzle';
+    return location
+      ? this.i18n.t('ws.puzzle.headerTitle', { current: location.gameIndex + 1, total: location.item.games.length })
+      : this.i18n.t('ws.puzzle.title');
   }
 
   puzzleClockLabel(): string {
@@ -978,30 +982,34 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       const results: LibraryUploadResult[] = [];
       for (const file of Array.from(files)) {
         try {
-          if (!file.name.toLowerCase().endsWith('.pgn')) throw Error('Formato non supportato: usa un file .pgn.');
+          if (!file.name.toLowerCase().endsWith('.pgn')) throw Error(this.i18n.t('ws.import.badFormat'));
           const pgn = await file.text();
-          if (!pgn.trim()) throw Error('Il file è vuoto.');
+          if (!pgn.trim()) throw Error(this.i18n.t('ws.import.emptyFile'));
           const item = await this.library.importPgn(file.name, pgn, 'view');
-          results.push({fileName:file.name, status:'success', message:item.games.length +
-            (item.games.length === 1 ? ' partita importata.' : ' partite importate.') + this.skippedGames(item.skipped)});
+          results.push({fileName:file.name, status:'success', message:this.i18n.t(item.games.length === 1 ? 'ws.import.importedOne' : 'ws.import.importedMany', { count: item.games.length }) + this.skippedGames(item.skipped)});
         } catch (error) {
-          results.push({fileName:file.name, status:'error', message:error instanceof Error ? error.message : 'Importazione non riuscita.'});
+          results.push({fileName:file.name, status:'error', message:error instanceof Error ? error.message : this.i18n.t('ws.import.failed')});
         }
       }
       this.libraryUploadResults.set(results);
       const imported = results.filter(r => r.status === 'success').length;
-      this.showToast(imported + ' file importati su ' + results.length + '.', imported === results.length ? 'success' : 'error');
+      this.showToast(this.i18n.t('ws.import.summary', { imported, total: results.length }), imported === results.length ? 'success' : 'error');
     } finally {
       this.isLibraryUploadInProgress.set(false);
     }
   }
 
   private skippedGames(rows: number[]): string {
-    return rows.length ? ' Escluse ' + rows.length + ' partite non valide (n. ' + rows.slice(0, 10).join(', ') + (rows.length > 10 ? '…' : '') + ').' : '';
+    return rows.length
+      ? this.i18n.t('ws.import.skippedGames', {
+          count: rows.length,
+          numbers: rows.slice(0, 10).join(', ') + (rows.length > 10 ? '…' : ''),
+        })
+      : '';
   }
 
   onLibraryModeChanged(change: LibraryModeChange): void {
-    void this.library.updateMode(change.id, change.mode).catch(() => this.showToast('Impossibile salvare la modalità.', 'error'));
+    void this.library.updateMode(change.id, change.mode).catch(() => this.showToast(this.i18n.t('ws.toast.saveMode'), 'error'));
   }
 
   onLibraryPuzzlePlayerColorChanged(change: LibraryPuzzlePlayerColorChange): void {
@@ -1022,7 +1030,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const removingCurrentSelection = this.currentLibrarySelection?.itemId === itemId;
     const removingOpenedItem = this.libraryOpenedItemId() === itemId;
     const removedGameIds = new Set(this.findLibraryItemById(itemId)?.games.map((game) => game.id) ?? []);
-    this.library.deleteItem(itemId).catch(() => this.showToast('Impossibile rimuovere il PGN dall’archivio locale.', 'error'));
+    this.library.deleteItem(itemId).catch(() => this.showToast(this.i18n.t('ws.toast.removePgn'), 'error'));
     if (removedGameIds.size > 0) {
       this.puzzlePlayerColorByGameId.update((colors) =>
         Object.fromEntries(Object.entries(colors).filter(([gameId]) => !removedGameIds.has(gameId))),
@@ -1199,7 +1207,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   onLibraryGameSelected(selection: LibraryGameSelection): void {
     if (selection.mode === 'puzzle' && !selection.fullUciHistory.length) {
-      this.showToast('Soluzione assente o non valida. Scegli un altro puzzle.', 'error');
+      this.showToast(this.i18n.t('ws.toast.noSolutionPuzzle'), 'error');
       return;
     }
     this.guessGame.set(null);
@@ -1234,7 +1242,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.importedPgn = '';
     if (selection.mode === 'puzzle' && !selection.woodpeckerEnabled &&
         !this.normalProgress.open(selection.itemId, selection.gameId)) {
-      this.showToast('Impossibile salvare i progressi sul dispositivo.', 'error');
+      this.showToast(this.i18n.t('ws.toast.saveProgress'), 'error');
     }
     this.currentLibraryGameTitle.set(selection.gameTitle);
     this.libraryGameDetails.set(null);
@@ -1304,7 +1312,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         this.boardOrientation.set(this.getPuzzleInitialOrientation(selection.initialFen, fullHistory, autoPlayFirstMove));
       }
       this.stockfish.stop();
-      this.puzzleMessage.set('Puzzle avviato.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.started'));
       this.puzzleAttemptStartedAt = null;
     } else {
       if (selection.autoRotateBoardOnTurn) {
@@ -1350,7 +1358,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.loadStudyTreeForSelection(selection);
     }
     this.syncCurrentPgnComment();
-    this.fenFeedback.set('Partita caricata dalla libreria.');
+    this.fenFeedback.set(this.i18n.t('ws.game.loadedFromLibrary'));
     this.pgnFeedback.set('');
     this.syncGameState();
     this.setActiveView('analysis');
@@ -1359,11 +1367,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     if (selection.mode === 'puzzle') {
       if (autoPlayFirstMove && fullHistory.length > 0) {
-        this.schedulePuzzleAutoMove(0, `${this.puzzlePlayerColorNotice()}Prima mossa in arrivo...`);
+        this.schedulePuzzleAutoMove(0, `${this.puzzlePlayerColorNotice()}${this.i18n.t('ws.puzzle.firstMoveComing')}`);
       } else if (selection.blindfoldEnabled) {
         this.startBlindfoldObservation(selection.blindfoldObservationSeconds);
       } else {
-        this.puzzleMessage.set(`Puzzle avviato. ${this.puzzlePlayerColorNotice()}Fai la prima mossa corretta.`);
+        this.puzzleMessage.set(`${this.i18n.t('ws.puzzle.started')} ${this.puzzlePlayerColorNotice()}${this.i18n.t('ws.puzzle.firstMove')}`);
         this.markPuzzleAttemptStart();
       }
     }
@@ -1412,7 +1420,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const title = payload.title.trim();
     const note = payload.note.trim();
     if (!title) {
-      this.fenFeedback.set('Inserisci un titolo per salvare il segnalibro.');
+      this.fenFeedback.set(this.i18n.t('ws.bookmark.needTitle'));
       return;
     }
 
@@ -1428,15 +1436,15 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.positionBookmarks.update((entries) => [bookmark, ...entries]);
     this.persistPositionBookmarks();
-    this.fenFeedback.set('Posizione salvata nei segnalibri.');
-    this.showToast('Segnalibro salvato.', 'success');
+    this.fenFeedback.set(this.i18n.t('ws.bookmark.saved'));
+    this.showToast(this.i18n.t('ws.bookmark.toastSaved'), 'success');
   }
 
   updatePositionBookmark(payload: { id: string; title: string; note: string }): void {
     const title = payload.title.trim();
     const note = payload.note.trim();
     if (!title) {
-      this.fenFeedback.set('Inserisci un titolo valido per il segnalibro.');
+      this.fenFeedback.set(this.i18n.t('ws.bookmark.needValidTitle'));
       return;
     }
 
@@ -1457,13 +1465,13 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     );
 
     if (!updated) {
-      this.fenFeedback.set('Segnalibro non trovato.');
+      this.fenFeedback.set(this.i18n.t('ws.bookmark.notFound'));
       return;
     }
 
     this.persistPositionBookmarks();
-    this.fenFeedback.set('Segnalibro aggiornato.');
-    this.showToast('Segnalibro aggiornato.', 'success');
+    this.fenFeedback.set(this.i18n.t('ws.bookmark.updated'));
+    this.showToast(this.i18n.t('ws.bookmark.updated'), 'success');
   }
 
   deletePositionBookmark(bookmarkId: string): void {
@@ -1471,26 +1479,26 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.positionBookmarks.update((entries) => entries.filter((entry) => entry.id !== bookmarkId));
 
     if (this.positionBookmarks().length === previousLength) {
-      this.fenFeedback.set('Segnalibro non trovato.');
+      this.fenFeedback.set(this.i18n.t('ws.bookmark.notFound'));
       return;
     }
 
     this.persistPositionBookmarks();
-    this.fenFeedback.set('Segnalibro eliminato.');
-    this.showToast('Segnalibro eliminato.', 'info');
+    this.fenFeedback.set(this.i18n.t('ws.bookmark.deleted'));
+    this.showToast(this.i18n.t('ws.bookmark.deleted'), 'info');
   }
 
   loadPositionBookmark(bookmarkId: string): void {
     const bookmark = this.positionBookmarks().find((entry) => entry.id === bookmarkId);
     if (!bookmark) {
-      this.fenFeedback.set('Segnalibro non trovato.');
+      this.fenFeedback.set(this.i18n.t('ws.bookmark.notFound'));
       return;
     }
 
     this.applyFen(bookmark.fen);
     this.setActiveView('analysis');
-    this.fenFeedback.set(`Segnalibro caricato: ${bookmark.title}`);
-    this.showToast(`Segnalibro caricato: ${bookmark.title}`, 'success');
+    this.fenFeedback.set(this.i18n.t('ws.bookmark.loaded', { title: bookmark.title }));
+    this.showToast(this.i18n.t('ws.bookmark.loaded', { title: bookmark.title }), 'success');
   }
 
   async onLibraryPgnPasted(payload: { name: string; pgn: string; mode: LibraryMode }): Promise<void> {
@@ -1498,11 +1506,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     try {
       const item = await this.library.importPgn(payload.name, payload.pgn, payload.mode);
       this.libraryUploadResults.set([
-        { fileName: item.name, status: 'success', message: `${item.games.length} partite importate.` + this.skippedGames(item.skipped) },
+        { fileName: item.name, status: 'success', message: this.i18n.t(item.games.length === 1 ? 'ws.import.importedOne' : 'ws.import.importedMany', { count: item.games.length }) + this.skippedGames(item.skipped) },
       ]);
-      this.showToast(`"${item.name}" importato in libreria.`, 'success');
+      this.showToast(this.i18n.t('ws.toast.importedToLibrary', { name: item.name }), 'success');
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'PGN non valido.';
+      const message = error instanceof Error ? error.message : this.i18n.t('ws.pgn.invalidShort');
       this.libraryUploadResults.set([{ fileName: payload.name, status: 'error', message }]);
       this.showToast(message, 'error');
     } finally {
@@ -1513,20 +1521,20 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   async copyCurrentFen(): Promise<void> {
     const fen = this.currentFen().trim();
     if (!fen) {
-      this.showToast('Nessuna FEN disponibile da copiare.', 'error');
+      this.showToast(this.i18n.t('ws.clip.noFen'), 'error');
       return;
     }
 
     if (!navigator?.clipboard?.writeText) {
-      this.showToast('Clipboard non disponibile in questo browser.', 'error');
+      this.showToast(this.i18n.t('ws.clip.unavailable'), 'error');
       return;
     }
 
     try {
       await navigator.clipboard.writeText(fen);
-      this.showToast('FEN copiata negli appunti.', 'success');
+      this.showToast(this.i18n.t('ws.clip.fenCopied'), 'success');
     } catch {
-      this.showToast('Impossibile copiare la FEN.', 'error');
+      this.showToast(this.i18n.t('ws.clip.fenCopyError'), 'error');
     }
   }
 
@@ -1552,32 +1560,38 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   async copyCurrentPgn(): Promise<void> {
     const pgn = this.buildCurrentPgn().trim();
     if (!pgn) {
-      this.showToast('Nessun PGN disponibile da copiare.', 'error');
+      this.showToast(this.i18n.t('ws.clip.noPgnCopy'), 'error');
       return;
     }
     if (!navigator?.clipboard?.writeText) {
-      this.showToast('Clipboard non disponibile in questo browser.', 'error');
+      this.showToast(this.i18n.t('ws.clip.unavailable'), 'error');
       return;
     }
     try {
       await navigator.clipboard.writeText(pgn);
-      this.showToast('PGN copiato negli appunti.', 'success');
+      this.showToast(this.i18n.t('ws.clip.pgnCopied'), 'success');
     } catch {
-      this.showToast('Impossibile copiare il PGN.', 'error');
+      this.showToast(this.i18n.t('ws.clip.pgnCopyError'), 'error');
     }
   }
 
   async exportCurrentPgn(): Promise<void> {
     const pgn = this.buildCurrentPgn().trim();
     if (!pgn) {
-      this.showToast('Nessun PGN disponibile da esportare.', 'error');
+      this.showToast(this.i18n.t('ws.clip.noPgnExport'), 'error');
       return;
     }
     const base = (this.currentLibraryGameTitle() || 'partita').toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'partita';
     try {
-      this.showToast(await exportDocument(base + '.pgn', pgn + '\n'));
+      this.showToast(
+        await exportDocument(base + '.pgn', pgn + '\n', {
+          saved: this.i18n.t('settings.backup.saved'),
+          cancelled: this.i18n.t('settings.backup.cancelled'),
+          download: this.i18n.t('settings.backup.downloadStarted'),
+        }),
+      );
     } catch {
-      this.showToast('Impossibile salvare il file PGN.', 'error');
+      this.showToast(this.i18n.t('ws.clip.pgnSaveError'), 'error');
     }
   }
 
@@ -1631,14 +1645,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   applyFen(rawFen: string): void {
     const fen = rawFen.trim();
     if (!fen) {
-      this.fenFeedback.set('Inserisci una FEN valida.');
+      this.fenFeedback.set(this.i18n.t('ws.fen.needValid'));
       return;
     }
 
     try {
       this.chess.load(fen);
     } catch {
-      this.fenFeedback.set('FEN non valida.');
+      this.fenFeedback.set(this.i18n.t('ws.fen.invalid'));
       return;
     }
 
@@ -1675,7 +1689,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.moveCursor.set(0);
     this.setAnalysisTree(createAnalysisTree(this.historyInitialFen), undefined, 0);
     this.puzzleReplayLimit.set(0);
-    this.fenFeedback.set('Posizione caricata.');
+    this.fenFeedback.set(this.i18n.t('ws.fen.loaded'));
     this.pgnFeedback.set('');
     this.syncGameState();
     this.analyzePosition();
@@ -1684,13 +1698,13 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   applyPgn(rawPgn: string, startAtInitialPosition = false): void {
     const pgn = rawPgn.trim();
     if (!pgn) {
-      this.pgnFeedback.set('Incolla un PGN valido.');
+      this.pgnFeedback.set(this.i18n.t('ws.pgn.needValid'));
       return;
     }
 
     const game = pgnParser.parsePgnGames(pgn, 'analysis-import')[0];
     if (!game) {
-      this.pgnFeedback.set('PGN non valido o senza mosse.');
+      this.pgnFeedback.set(this.i18n.t('ws.pgn.invalid'));
       return;
     }
 
@@ -1710,7 +1724,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         }
       }
     } catch {
-      this.pgnFeedback.set('Impossibile caricare il PGN.');
+      this.pgnFeedback.set(this.i18n.t('ws.pgn.loadError'));
       return;
     }
 
@@ -1750,7 +1764,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.moveCursor.set(this.moveHistory().length);
     this.puzzleReplayLimit.set(this.moveHistory().length);
     this.fenFeedback.set('');
-    this.pgnFeedback.set('Posizione del PGN caricata.');
+    this.pgnFeedback.set(this.i18n.t('ws.pgn.loaded'));
     if (startAtInitialPosition) {
       this.rebuildPositionFromHistory(0);
     } else {
@@ -1907,14 +1921,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.handleWoodpeckerFailed(location, expectedUci, theme, elapsedMs, {
         restartAttempt: false,
         skipped: true,
-        message: 'Ti sei arreso: puzzle segnato come errato e aggiunto alla ripasso.',
+        message: this.i18n.t('ws.puzzle.surrenderMarked'),
       });
     }
 
     this.isPuzzleSurrendered.set(true);
     this.syncCurrentPgnComment();
     if (!shouldMarkWoodpeckerFailure) {
-      this.puzzleMessage.set('Ti sei arreso. Motore riattivato.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.surrender'));
     }
     this.analyzePosition();
   }
@@ -1929,7 +1943,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const expectedUci = history[cursor] ?? '';
     const parsed = this.parseUciMove(expectedUci);
     if (!expectedUci || !parsed) {
-      this.puzzleMessage.set('Non c’è una mossa da saltare in questa posizione.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.noSkip'));
       return;
     }
 
@@ -1939,11 +1953,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.studyPendingAutoMovePly.set(null);
     this.resetStudyTransientState();
     this.puzzleHintSquare.set(null);
-    this.markCurrentPuzzleAssistedFailure(expectedUci, 'Mossa saltata.');
+    this.markCurrentPuzzleAssistedFailure(expectedUci, this.i18n.t('ws.puzzle.skippedAction'));
 
     const result = this.chess.move(parsed);
     if (!result) {
-      this.puzzleMessage.set('Mossa del puzzle non valida in questa posizione.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.invalidPuzzleMove'));
       this.syncGameState();
       return;
     }
@@ -1958,7 +1972,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
-    this.schedulePuzzleAutoMove(nextCursor, 'Mossa saltata. Continuazione in arrivo...');
+    this.schedulePuzzleAutoMove(nextCursor, this.i18n.t('ws.puzzle.skippedNext'));
   }
 
   onPuzzleHint(): void {
@@ -1969,7 +1983,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const expectedUci = this.moveHistory()[this.moveCursor()] ?? '';
     const expectedMove = this.parseUciMove(expectedUci);
     if (!expectedUci || !expectedMove) {
-      this.puzzleMessage.set('Non c’è un suggerimento disponibile in questa posizione.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.noHint'));
       return;
     }
 
@@ -1977,7 +1991,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       const currentLevel = this.studyHintLevel();
       const nextLevel = Math.min(4, currentLevel + 1) as 1 | 2 | 3 | 4;
       if (currentLevel === 0) {
-        this.markCurrentPuzzleAssistedFailure(expectedUci, 'Indizio progressivo attivato.');
+        this.markCurrentPuzzleAssistedFailure(expectedUci, this.i18n.t('ws.puzzle.progressiveHint'));
       }
       this.studyHintLevel.set(nextLevel);
       const hint = this.studyProgressiveHint();
@@ -1989,10 +2003,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     if (this.puzzleHintSquare() === expectedMove.from) {
-      this.puzzleMessage.set('Muovi da ' + expectedMove.from + ' a ' + expectedMove.to + '.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.moveFromTo', { from: expectedMove.from, to: expectedMove.to }));
       return;
     }
-    this.markCurrentPuzzleAssistedFailure(expectedUci, 'Suggerimento usato. Tocca di nuovo per la destinazione.');
+    this.markCurrentPuzzleAssistedFailure(expectedUci, this.i18n.t('ws.puzzle.hintUsed'));
     this.puzzleHintSquare.set(expectedMove.from);
   }
 
@@ -2021,7 +2035,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.selectLibraryGame(location.item, targetGame, shuffled[0], {
         batchConfig: config,
       });
-      this.showToast('Gruppo di esercizi rimescolato!', 'info');
+      this.showToast(this.i18n.t('ws.batch.reshuffled'), 'info');
     }
   }
 
@@ -2045,7 +2059,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return '';
     }
 
-    return `Gruppo di esercizi: ${this.batchCursor() + 1}/${queue.length} (Ciclo ${this.batchCycle()})`;
+    return this.i18n.t('ws.batch.progress', { current: this.batchCursor() + 1, total: queue.length, cycle: this.batchCycle() });
   }
 
   previousLibraryGame(): void {
@@ -2069,7 +2083,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         const targetGame = location.item.games[shuffled[0]];
         if (targetGame) {
           this.selectLibraryGame(location.item, targetGame, shuffled[0]);
-          this.showToast('Problema errato: Gruppo di esercizi rimescolato!', 'info');
+          this.showToast(this.i18n.t('ws.batch.wrongReshuffled'), 'info');
         }
         return;
       }
@@ -2133,7 +2147,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
           nextQueue = this.shuffleIndices(allIndices);
           this.batchQueue.set(nextQueue);
           this.batchHasMistake.set(false);
-          this.showToast('Gruppo di esercizi rimescolato per il nuovo ciclo!', 'info');
+          this.showToast(this.i18n.t('ws.batch.reshuffledCycle'), 'info');
         }
         this.batchCycle.update((c) => c + 1);
         this.batchCursor.set(0);
@@ -2228,7 +2242,9 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   private puzzlePlayerColorNotice(): string {
     const color = this.currentPuzzlePlayerColor();
-    return color === 'auto' ? '' : `Giochi col ${color === 'white' ? 'Bianco' : 'Nero'}. `;
+    return color === 'auto'
+      ? ''
+      : `${this.i18n.t('ws.puzzle.playingAs', { color: this.i18n.t(color === 'white' ? 'common.white' : 'common.black') })} `;
   }
 
   onPuzzlePlayerColorChanged(color: PuzzlePlayerColor): void {
@@ -2280,7 +2296,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (this.moveCursor() !== pendingPly) {
       this.rebuildPositionFromHistory(pendingPly);
     }
-    this.schedulePuzzleAutoMove(pendingPly, 'Mossa avversaria in arrivo...');
+    this.schedulePuzzleAutoMove(pendingPly, this.i18n.t('ws.puzzle.replyComing'));
   }
 
   toggleStudyVulnerable(): void {
@@ -2320,14 +2336,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const nullFen = flipFenForNullMove(fen);
     if (!nullFen) {
       this.studyThreatStatus.set('unavailable');
-      this.studyThreatSummary.set('Minaccia non calcolabile: sei già sotto scacco o la partita è finita.');
+      this.studyThreatSummary.set(this.i18n.t('ws.threat.unavailable'));
       this.studyThreatShapes.set([]);
       return;
     }
 
     const token = ++this.threatGeneration;
     this.studyThreatStatus.set('loading');
-    this.studyThreatSummary.set('Calcolo della minaccia avversaria…');
+    this.studyThreatSummary.set(this.i18n.t('ws.threat.calculating'));
     this.studyThreatShapes.set([]);
 
     const line = await this.stockfish.evaluatePosition(nullFen, 10);
@@ -2344,7 +2360,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const parsed = this.parseUciMove(threatUci);
     if (!line || !parsed) {
       this.studyThreatStatus.set('unavailable');
-      this.studyThreatSummary.set('Motore non disponibile per calcolare la minaccia.');
+      this.studyThreatSummary.set(this.i18n.t('ws.threat.engineMissing'));
       this.studyThreatShapes.set([]);
       return;
     }
@@ -2353,7 +2369,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const scoreText = this.formatScore(line.score);
     this.studyThreatStatus.set('active');
     this.studyThreatShapes.set([{ orig: parsed.from, dest: parsed.to, brush: 'red', lineWidth: 10 }]);
-    this.studyThreatSummary.set(`Minaccia se passi: ${san} (${scoreText})`);
+    this.studyThreatSummary.set(this.i18n.t('ws.threat.ifPass', { san, score: scoreText }));
   }
 
   onStudyReferenceHover(shapes: BoardShape[]): void {
@@ -2481,7 +2497,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return '';
     }
 
-    return `Ciclo ${session.cycle}/${ChessWorkspaceComponent.WOODPECKER_MAX_CYCLES}`;
+    return this.i18n.t('ws.wp.cycleShort', { current: session.cycle, total: ChessWorkspaceComponent.WOODPECKER_MAX_CYCLES });
   }
 
   woodpeckerProgressLabel(): string {
@@ -2490,7 +2506,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return '';
     }
 
-    return `${session.solvedIndexes.length}/${session.gameCount} puzzle completati · review queue ${session.failedQueue.length}`;
+    return this.i18n.t('ws.wp.progressLabel', {
+      solved: session.solvedIndexes.length,
+      total: session.gameCount,
+      review: session.failedQueue.length,
+    });
   }
 
   woodpeckerTargetLabel(): string {
@@ -2500,10 +2520,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     if (session.completed) {
-      return 'Metodo completato';
+      return this.i18n.t('ws.wp.methodDone');
     }
 
-    return `Obiettivo ciclo: ${session.targetDays} giorno${session.targetDays === 1 ? '' : 'i'}`;
+    return this.i18n.t(session.targetDays === 1 ? 'ws.wp.targetDaysOne' : 'ws.wp.targetDaysMany', { days: session.targetDays });
   }
 
   woodpeckerDayLabel(): string {
@@ -2514,7 +2534,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     const elapsedMs = Math.max(0, Date.now() - session.cycleStartedAt);
     const elapsedDays = Math.floor(elapsedMs / ChessWorkspaceComponent.DAY_MS) + 1;
-    return `Giorno ${elapsedDays} di ${session.targetDays}`;
+    return this.i18n.t('ws.wp.dayLabel', { current: elapsedDays, total: session.targetDays });
   }
 
   woodpeckerCalendarLabel(): string {
@@ -2524,7 +2544,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     const deadline = new Date(session.cycleStartedAt + (session.targetDays - 1) * ChessWorkspaceComponent.DAY_MS);
-    const formattedDeadline = new Intl.DateTimeFormat('it-IT', {
+    const formattedDeadline = new Intl.DateTimeFormat(this.i18n.locale(), {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -2533,10 +2553,13 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const remaining = Math.max(0, session.targetDays - elapsedDays);
 
     if (session.completed) {
-      return `Ciclo completato · deadline prevista ${formattedDeadline}`;
+      return this.i18n.t('ws.wp.cycleCompletedDeadline', { date: formattedDeadline });
     }
 
-    return `Scadenza ciclo: ${formattedDeadline} · ${remaining} giorno${remaining === 1 ? '' : 'i'} rimanenti`;
+    return this.i18n.t(remaining === 1 ? 'ws.wp.deadlineOne' : 'ws.wp.deadlineMany', {
+      date: formattedDeadline,
+      remaining,
+    });
   }
 
   woodpeckerProgressPercent(): number {
@@ -2562,14 +2585,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const location = this.getCurrentLibraryGameLocation();
 
     if (!expectedUci) {
-      this.puzzleMessage.set('Soluzione non disponibile.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.noSolution'));
       this.syncGameState();
       return;
     }
 
     const expectedMove = this.parseUciMove(expectedUci);
     if (!expectedMove) {
-      this.puzzleMessage.set('PGN puzzle non valido.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.invalidPgn'));
       this.syncGameState();
       return;
     }
@@ -2583,7 +2606,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     const result = this.chess.move(expectedMove);
     if (!result) {
-      this.handlePuzzleIncorrectAttempt(location, expectedUci, tacticalTheme, 'Mossa non valida in questa posizione.');
+      this.handlePuzzleIncorrectAttempt(location, expectedUci, tacticalTheme, this.i18n.t('ws.puzzle.moveNotValid'));
       this.syncGameState();
       return;
     }
@@ -2603,11 +2626,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (this.isStudyMode() && (this.currentPgnCommentText().length > 0 || this.parsedPgnComment().shapes.length > 0)) {
       this.studyPendingAutoMovePly.set(newCursor);
       this.studyAwaitingContinue.set(true);
-      this.puzzleMessage.set('Corretto! Leggi la nota e premi Continua.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.correctReadNote'));
       return;
     }
 
-    this.schedulePuzzleAutoMove(newCursor, 'Corretto. Mossa avversaria in arrivo...');
+    this.schedulePuzzleAutoMove(newCursor, this.i18n.t('ws.puzzle.correctReplyComing'));
   }
 
   /**
@@ -2629,7 +2652,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     if (!played) {
-      this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, 'Mossa non valida in questa posizione.');
+      this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, this.i18n.t('ws.puzzle.moveNotValid'));
       this.syncGameState();
       return;
     }
@@ -2651,7 +2674,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.moveCursor.set(cursor + 1);
       this.puzzleReplayLimit.set(cursor + 1);
       this.syncGameState();
-      this.showToast('Scacco matto con una mossa alternativa: accettata!', 'success');
+      this.showToast(this.i18n.t('ws.puzzle.altMate'), 'success');
       this.handlePuzzleSolved(playedUci, 'Scacco');
       return;
     }
@@ -2659,8 +2682,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (!this.settings().puzzleEngineCheck) {
       this.mistake.set({ fen: this.chess.fen(), move: playedUci });
       const wrongMessage = authorMistake
-        ? `Mossa imprecisa (${authorMistake.san}${authorMistake.nagSymbol}): leggi la nota dell'autore e riprova.`
-        : 'Mossa sbagliata, riprova.';
+        ? this.i18n.t('ws.puzzle.inaccurateMove', { san: `${authorMistake.san}${authorMistake.nagSymbol}` })
+        : this.i18n.t('ws.puzzle.wrongMove');
       this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, wrongMessage);
       this.syncGameState();
       return;
@@ -2679,7 +2702,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const cursor = this.moveCursor();
     const selection = this.currentLibrarySelection;
     this.isPuzzleAutoPlaying.set(true);
-    this.puzzleMessage.set('Mossa diversa dalla soluzione: la verifico con il motore…');
+    this.puzzleMessage.set(this.i18n.t('ws.puzzle.verifyingEngine'));
 
     const lines = await this.stockfish.evaluateMoves(
       fen,
@@ -2710,15 +2733,15 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       playedScore >= expectedScore - ChessWorkspaceComponent.PUZZLE_ALTERNATIVE_TOLERANCE_CP
     ) {
       this.syncGameState();
-      this.puzzleMessage.set('Buona mossa: per il motore vale quanto la soluzione, ma il puzzle segue un’altra linea. Riprova.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.goodMove'));
       return;
     }
 
     this.mistake.set({ fen: this.chess.fen(), move: playedUci });
     const authorMistake = this.studyAuthorMistake();
     const wrongMessage = authorMistake
-      ? `Mossa imprecisa (${authorMistake.san}${authorMistake.nagSymbol}): leggi la nota dell'autore e riprova.`
-      : 'Mossa sbagliata, riprova.';
+      ? this.i18n.t('ws.puzzle.inaccurateMove', { san: `${authorMistake.san}${authorMistake.nagSymbol}` })
+      : this.i18n.t('ws.puzzle.wrongMove');
     this.handlePuzzleIncorrectAttempt(location, expectedUci, theme, wrongMessage);
     this.syncGameState();
   }
@@ -2743,12 +2766,12 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (expectedUci) {
       this.markCurrentPuzzleAssistedFailure(
         expectedUci,
-        'Pezzi mostrati.',
+        this.i18n.t('ws.puzzle.piecesShownAction'),
         false,
       );
     } else {
       this.isPuzzleAssisted.set(true);
-      this.puzzleMessage.set('Pezzi mostrati: tentativo assistito.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.piecesShownAssisted'));
     }
   }
 
@@ -2757,7 +2780,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (!this.isBlindfoldMode() || this.blindfoldRevealUsed) {
       this.isPuzzleAutoPlaying.set(false);
       this.arePuzzlePiecesHidden.set(false);
-      this.puzzleMessage.set('Tocca a te.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.yourTurn'));
       this.markPuzzleAttemptStart();
       return;
     }
@@ -2766,19 +2789,19 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.isPuzzleAutoPlaying.set(true);
     this.arePuzzlePiecesHidden.set(false);
     this.blindfoldCountdown.set(remaining);
-    this.puzzleMessage.set(`Memorizza la posizione: ${remaining}s.`);
+    this.puzzleMessage.set(this.i18n.t('ws.puzzle.memorize', { seconds: remaining }));
     this.blindfoldTimer = setInterval(() => {
       remaining -= 1;
       this.blindfoldCountdown.set(Math.max(0, remaining));
       if (remaining > 0) {
-        this.puzzleMessage.set(`Memorizza la posizione: ${remaining}s.`);
+        this.puzzleMessage.set(this.i18n.t('ws.puzzle.memorize', { seconds: remaining }));
         return;
       }
 
       this.clearBlindfoldTimer();
       this.isPuzzleAutoPlaying.set(false);
       this.arePuzzlePiecesHidden.set(true);
-      this.puzzleMessage.set('Pezzi nascosti. Trova la continuazione corretta.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.hiddenFind'));
       this.markPuzzleAttemptStart();
     }, 1000);
   }
@@ -2787,7 +2810,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const history = this.moveHistory();
     const expectedUci = history[ply];
     if (!expectedUci) {
-      this.puzzleMessage.set('Soluzione non disponibile.');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.noSolution'));
       return;
     }
 
@@ -2805,14 +2828,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
       const parsed = this.parseUciMove(expectedUci);
       if (!parsed) {
-        this.puzzleMessage.set('PGN puzzle non valido.');
+        this.puzzleMessage.set(this.i18n.t('ws.puzzle.invalidPgn'));
         this.syncGameState();
         return;
       }
 
       const result = this.chess.move(parsed);
       if (!result) {
-        this.puzzleMessage.set('Mossa automatica non valida in questa posizione.');
+        this.puzzleMessage.set(this.i18n.t('ws.puzzle.autoMoveNotValid'));
         this.syncGameState();
         return;
       }
@@ -2835,12 +2858,14 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         } else {
           this.arePuzzlePiecesHidden.set(!this.blindfoldRevealUsed);
           this.puzzleMessage.set(
-            this.blindfoldRevealUsed ? 'Tocca a te.' : `Risposta: ${result.san}. Pezzi ancora nascosti.`,
+            this.blindfoldRevealUsed
+              ? this.i18n.t('ws.puzzle.yourTurn')
+              : this.i18n.t('ws.puzzle.hiddenReply', { san: result.san }),
           );
           this.markPuzzleAttemptStart();
         }
       } else {
-        this.puzzleMessage.set(`${ply === 0 ? this.puzzlePlayerColorNotice() : ''}Tocca a te.`);
+        this.puzzleMessage.set(`${ply === 0 ? this.puzzlePlayerColorNotice() : ''}${this.i18n.t('ws.puzzle.yourTurn')}`);
         this.markPuzzleAttemptStart();
       }
     }, ChessWorkspaceComponent.PUZZLE_AUTO_MOVE_DELAY_MS);
@@ -2888,7 +2913,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (location && this.currentLibrarySelection?.mode === 'puzzle' && !this.isWoodpeckerEnabledForCurrentSelection()) {
       const { nextIndex, saved } = this.normalProgress.solve(location.item, location.gameIndex, nextInBatch);
       nextNormalIndex = nextIndex;
-      if (!saved) this.showToast('Impossibile salvare i progressi sul dispositivo.', 'error');
+      if (!saved) this.showToast(this.i18n.t('ws.toast.saveProgress'), 'error');
     }
 
     if (batchActive) return;
@@ -2908,19 +2933,19 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.currentLibrarySelection?.autoAdvanceOnSuccess === true;
 
     if (shouldAutoAdvance && location && nextNormalIndex !== null) {
-      this.scheduleNextLibraryGameSelection(location.item, nextNormalIndex, 'Puzzle risolto! Carico il successivo...');
+      this.scheduleNextLibraryGameSelection(location.item, nextNormalIndex, this.i18n.t('ws.puzzle.solvedNext'));
       return;
     }
 
-    this.puzzleMessage.set('Puzzle risolto!');
-    if (location && nextNormalIndex === null) this.recap.set('Raccolta completata');
-    else if (this.mistakes().length && !shouldAutoAdvance && !this.isStudyMode()) this.recap.set('Puzzle risolto');
+    this.puzzleMessage.set(this.i18n.t('ws.puzzle.solved'));
+    if (location && nextNormalIndex === null) this.recap.set(this.i18n.t('ws.recap.collectionDone'));
+    else if (this.mistakes().length && !shouldAutoAdvance && !this.isStudyMode()) this.recap.set(this.i18n.t('ws.recap.puzzleSolved'));
   }
 
   private handleBatchDrillSolved(location: { item: PgnLibraryItem; gameIndex: number }): number | undefined {
     const config = this.activeBatchConfig();
     if (!config) {
-      this.puzzleMessage.set('Puzzle risolto!');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.solved'));
       return undefined;
     }
 
@@ -2944,10 +2969,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         this.scheduleNextLibraryGameSelection(
           location.item,
           nextGameIndex,
-          `Puzzle risolto (${cursor + 1}/${queue.length})! Carico il successivo...`,
+          this.i18n.t('ws.puzzle.solvedCountNext', { current: cursor + 1, total: queue.length }),
         );
       } else {
-        this.puzzleMessage.set(`Puzzle risolto (${cursor + 1}/${queue.length})!`);
+        this.puzzleMessage.set(this.i18n.t('ws.puzzle.solvedCount', { current: cursor + 1, total: queue.length }));
       }
       return nextGameIndex;
     }
@@ -2973,20 +2998,20 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (config.loopBatch) {
       const firstGameIndex = nextQueue[0];
       const cycleMsg = didReshuffle
-        ? `Set completato! Rimescolato per il Ciclo ${finishedCycle + 1}...`
-        : `Set completato! Carico Ciclo ${finishedCycle + 1}...`;
+        ? this.i18n.t('ws.batch.setDoneShuffled', { cycle: finishedCycle + 1 })
+        : this.i18n.t('ws.batch.setDoneCycle', { cycle: finishedCycle + 1 });
 
       if (shouldAutoAdvance) {
         this.scheduleNextLibraryGameSelection(location.item, firstGameIndex, cycleMsg);
       } else {
-        this.puzzleMessage.set(`Gruppo di esercizi completato! Inizio Ciclo ${finishedCycle + 1}.`);
+        this.puzzleMessage.set(this.i18n.t('ws.batch.completedCycle', { cycle: finishedCycle + 1 }));
       }
-      this.showToast(`Gruppo di esercizi completato! Ciclo ${finishedCycle + 1}`, 'success');
+      this.showToast(this.i18n.t('ws.batch.completedCycleToast', { cycle: finishedCycle + 1 }), 'success');
       return firstGameIndex;
     } else {
-      this.recap.set('Gruppo completato');
-      this.puzzleMessage.set('Gruppo di esercizi completato con successo!');
-      this.showToast('Gruppo di esercizi completato!', 'success');
+      this.recap.set(this.i18n.t('ws.recap.batchDone'));
+      this.puzzleMessage.set(this.i18n.t('ws.batch.completed'));
+      this.showToast(this.i18n.t('ws.batch.completedShort'), 'success');
     }
     return undefined;
   }
@@ -3015,7 +3040,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   private markCurrentPuzzleAssistedFailure(expectedUci: string, action: string, skipped = true): void {
     this.markForRetry(this.getCurrentLibraryGameLocation()?.gameIndex);
     const woodpecker = this.isWoodpeckerEnabledForCurrentSelection();
-    const message = woodpecker ? `${action} Puzzle aggiunto alla ripasso.` : `${action} Tentativo assistito.`;
+    const message = `${action} ${this.i18n.t(woodpecker ? 'ws.assisted.reviewSuffix' : 'ws.assisted.attemptSuffix')}`;
     this.batchHasMistake.set(true);
     if (this.isPuzzleAssisted()) {
       this.puzzleMessage.set(message);
@@ -3056,12 +3081,12 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       hasNextGame;
 
     if (shouldAutoAdvance && location) {
-      this.scheduleNextLibraryGameSelection(location.item, location.gameIndex + 1, 'Puzzle completato con aiuto. Carico il successivo...');
+      this.scheduleNextLibraryGameSelection(location.item, location.gameIndex + 1, this.i18n.t('ws.puzzle.assistedDoneNext'));
       return;
     }
 
-    this.puzzleMessage.set('Puzzle completato con aiuto.');
-    if (!this.isStudyMode()) this.recap.set('Completato con aiuto');
+    this.puzzleMessage.set(this.i18n.t('ws.puzzle.assistedDone'));
+    if (!this.isStudyMode()) this.recap.set(this.i18n.t('ws.recap.assistedDone'));
   }
 
 
@@ -3072,7 +3097,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   ): void {
     const session = this.woodpeckerSession();
     if (!session) {
-      this.puzzleMessage.set('Puzzle risolto!');
+      this.puzzleMessage.set(this.i18n.t('ws.puzzle.solved'));
       return;
     }
 
@@ -3103,7 +3128,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const readyForCycleCompletion = solvedCount >= total && failedQueue.length === 0;
 
     if (readyForCycleCompletion) {
-      this.recap.set('Ciclo ' + session.cycle + ' completato');
+      this.recap.set(this.i18n.t('ws.recap.cycleDone', { cycle: session.cycle }));
       const reachedFinalCycle = session.cycle >= ChessWorkspaceComponent.WOODPECKER_MAX_CYCLES || session.targetDays <= 1;
       if (reachedFinalCycle) {
         this.updateWoodpeckerSession({
@@ -3113,7 +3138,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
           puzzleStatsByIndex,
           completed: true,
         });
-        this.puzzleMessage.set('Woodpecker completato! Set risolto fino al ciclo finale.');
+        this.puzzleMessage.set(this.i18n.t('ws.wpMsg.doneFinal'));
         this.puzzleAttemptStartedAt = null;
         return;
       }
@@ -3132,7 +3157,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
         completed: false,
       });
       this.puzzleMessage.set(
-        `Ciclo ${session.cycle} completato. Nuovo obiettivo: ${nextTargetDays} giorni.`,
+        this.i18n.t('ws.wpMsg.cycleDone', { cycle: session.cycle, days: nextTargetDays }),
       );
       this.puzzleAttemptStartedAt = null;
       return;
@@ -3158,13 +3183,18 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     if (!shouldAutoAdvance || nextIndex === null) {
       this.puzzleMessage.set(
-        `Puzzle risolto! Woodpecker ciclo ${session.cycle}: ${solvedCount}/${total}. Ripasso: ${pendingReviews}.`,
+        this.i18n.t('ws.wpMsg.solvedProgress', {
+          cycle: session.cycle,
+          solved: solvedCount,
+          total,
+          review: pendingReviews,
+        }),
       );
       this.puzzleAttemptStartedAt = null;
       return;
     }
 
-    this.scheduleNextLibraryGameSelection(location.item, nextIndex, `Corretto! Woodpecker: ${solvedCount}/${total}.`);
+    this.scheduleNextLibraryGameSelection(location.item, nextIndex, this.i18n.t('ws.wpMsg.correctProgress', { solved: solvedCount, total }));
   }
 
   private handleWoodpeckerFailed(
@@ -3176,7 +3206,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   ): void {
     const session = this.woodpeckerSession();
     if (!session) {
-      this.puzzleMessage.set(options?.message ?? 'Mossa sbagliata, riprova.');
+      this.puzzleMessage.set(options?.message ?? this.i18n.t('ws.puzzle.wrongMove'));
       if (options?.restartAttempt !== false) {
         this.markPuzzleAttemptStart();
       }
@@ -3202,7 +3232,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.updateWoodpeckerSession(updatedSession);
     this.recordWoodpeckerAttempt(location, false, theme, elapsedMs, updatedSession, options?.skipped === true);
     this.puzzleMessage.set(
-      options?.message ?? `Mossa sbagliata. Puzzle inserito nella ripasso (${failedQueue.length} in coda). Riprova.`,
+      options?.message ?? this.i18n.t('ws.wpMsg.wrongReview', { count: failedQueue.length }),
     );
     if (options?.restartAttempt !== false) {
       this.markPuzzleAttemptStart();
@@ -3492,7 +3522,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     try {
       await this.library.load();
     } catch {
-      this.showToast('Impossibile caricare la libreria.', 'error');
+      this.showToast(this.i18n.t('ws.toast.libraryLoad'), 'error');
     } finally {
       this.isLibraryReady = true;
 
@@ -3524,7 +3554,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return true;
     } catch {
       this.showToast(
-        'Spazio di archiviazione esaurito: la libreria non è stata salvata e le ultime modifiche andranno perse alla chiusura.',
+        this.i18n.t('ws.toast.storageFull'),
         'error',
       );
       return false;
@@ -3532,7 +3562,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private persistPositionBookmarks(): void {
-    void this.library.persistBookmarks().catch(() => this.showToast('Impossibile salvare i segnalibri.', 'error'));
+    void this.library.persistBookmarks().catch(() => this.showToast(this.i18n.t('ws.bookmark.saveError'), 'error'));
   }
 
   private loadPuzzlePlayerColors(): void {
@@ -3567,7 +3597,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     try {
       localStorage.setItem(ChessWorkspaceComponent.PUZZLE_PLAYER_COLORS_STORAGE_KEY, JSON.stringify(this.puzzlePlayerColorByGameId()));
     } catch {
-      this.showToast('Salvataggio non riuscito. Verifica lo spazio disponibile.', 'error');
+      this.showToast(this.i18n.t('ws.toast.saveFailed'), 'error');
     }
   }
 
@@ -3609,7 +3639,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.daily.refresh();
       localStorage.setItem(ChessWorkspaceComponent.WOODPECKER_STORAGE_KEY, JSON.stringify(this.woodpeckerSessionsByKey));
     } catch {
-      this.showToast('Salvataggio non riuscito. Verifica lo spazio disponibile.', 'error');
+      this.showToast(this.i18n.t('ws.toast.saveFailed'), 'error');
     }
   }
 

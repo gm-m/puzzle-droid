@@ -25,6 +25,7 @@ import { LibraryService } from '../../services/library.service';
 import { PuzzleRushRecordsService } from '../../services/puzzle-rush-records.service';
 import { PuzzleRushReviewService } from '../../services/puzzle-rush-review.service';
 import { SettingsService } from '../../services/settings.service';
+import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { ShellLayoutService } from '../../services/shell-layout.service';
 import { PuzzleRushRun, buildRushPuzzles, orderRushPuzzles, type RushMoveOutcome, type RushPuzzle } from './puzzle-rush-run';
 import { PuzzleRushReviewComponent } from './puzzle-rush-review';
@@ -56,6 +57,7 @@ const LOW_TIME_MS = 15_000;
 })
 export class PuzzleRushComponent implements OnInit, OnDestroy {
   private readonly activity = inject(ActivityService);
+  protected readonly i18n = inject(I18nService);
   readonly saved = signal<SavedRun|null>(null);
   readonly saveWarning = signal('');
   private checkpoint() {
@@ -68,7 +70,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
     try {
       localStorage.setItem(RUSH_CHECKPOINT, JSON.stringify(snapshot));
       this.saveWarning.set('');
-    } catch { this.saveWarning.set('Spazio insufficiente per salvare la sfida.'); }
+    } catch { this.saveWarning.set(this.i18n.t('rush.error.storage')); }
   }
 
   discardSaved() {
@@ -145,7 +147,11 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   private readonly sound = inject(SoundService);
   readonly settings = inject(SettingsService).settings;
 
-  readonly modes = RUSH_MODE_ORDER.map((id) => ({ id, ...RUSH_MODES[id] }));
+  readonly modes: ReadonlyArray<{ id: RushMode; labelKey: TranslationKey; descKey: TranslationKey }> = RUSH_MODE_ORDER.map((id) => ({
+    id,
+    labelKey: `rush.mode.${id}.label` as TranslationKey,
+    descKey: `rush.mode.${id}.desc` as TranslationKey,
+  }));
   readonly maxStrikesSlots = computed(() => Array.from({ length: RUSH_MODES[this.mode()].maxStrikes }, (_, index) => index));
 
   readonly isLoading = signal(true);
@@ -368,13 +374,13 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
   endReasonLabel(reason: RushSummary['endReason']): string {
     switch (reason) {
       case 'time':
-        return 'Tempo scaduto';
+        return this.i18n.t('rush.end.time');
       case 'strikes':
-        return 'Tre errori';
+        return this.i18n.t('rush.end.strikes');
       case 'exhausted':
-        return 'Puzzle della raccolta finiti';
+        return this.i18n.t('rush.end.exhausted');
       default:
-        return 'Partita interrotta';
+        return this.i18n.t('rush.end.stopped');
     }
   }
 
@@ -397,7 +403,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
         this.syncBoard();
         this.haptics.success();
         this.sound.play('success');
-        this.showFeedback('good', 'Risolto!');
+        this.showFeedback('good', this.i18n.t('rush.feedback.solved'));
         this.scheduleStep(NEXT_PUZZLE_DELAY_MS, () => this.loadNextPuzzle());
         return;
       case 'failed':
@@ -405,7 +411,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
         this.syncBoard();
         this.haptics.error();
         this.sound.play('error');
-        this.showFeedback('bad', `Sbagliato: la mossa era ${outcome.expectedSan}`);
+        this.showFeedback('bad', this.i18n.t('rush.feedback.wrong', { move: outcome.expectedSan }));
         this.scheduleStep(FAILED_PUZZLE_DELAY_MS, () =>
           run.isOutOfStrikes ? this.finish('strikes') : this.loadNextPuzzle(),
         );
@@ -593,7 +599,7 @@ export class PuzzleRushComponent implements OnInit, OnDestroy {
             && Array.isArray(saved.results) && Object.hasOwn(RUSH_MODES,saved.mode)) this.saved.set(saved);
       } catch { this.discardSaved(); }
     } catch {
-      this.loadError.set('Impossibile leggere le raccolte. Riprova dalla libreria.');
+      this.loadError.set(this.i18n.t('rush.error.load'));
     } finally {
       this.isLoading.set(false);
     }

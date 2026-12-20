@@ -7,6 +7,7 @@ import { GameAnalysisService } from '../../services/game-analysis.service';
 import { LibraryService } from '../../services/library.service';
 import { NavigationService } from '../../services/navigation.service';
 import { StockfishService } from '../../services/stockfish.service';
+import { I18nService } from '../../i18n/i18n.service';
 import { isPlainKeyEvent } from '../../utils/keyboard';
 import { pgnParser } from '../../utils/pgn-parser';
 import { TrainingBoardComponent } from '../training-board/training-board';
@@ -57,12 +58,12 @@ import { EvalGraphComponent } from './eval-graph';
   template: `
     <main id="main-content">
       <header class="tp-head">
-        <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="nav.back('/library')">
+        <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('common.back')" [title]="i18n.t('common.back')" (click)="nav.back('/library')">
           <app-icon name="arrow-left"></app-icon>
         </button>
         <div class="tp-head-copy">
-          <span class="ui-kicker">ANALISI PARTITA</span>
-          <h1 class="ui-display">{{ game() ? gameTitle(game()!) : 'Analisi partita' }}</h1>
+          <span class="ui-kicker">{{ i18n.t('review.kicker') }}</span>
+          <h1 class="ui-display">{{ game() ? gameTitle(game()!) : i18n.t('review.title') }}</h1>
           @if (game()?.event) {
             <p class="tp-head-sub">{{ game()!.event }}</p>
           }
@@ -87,9 +88,9 @@ import { EvalGraphComponent } from './eval-graph';
                 <app-material-bar [fen]="active.fenBefore" [color]="orientation()" />
                 <div class="gr-compare">
                   <div class="gr-compare-moves">
-                    <span>Giocata: {{ active.playedSan }}{{ badges[active.classification] }}</span>
+                    <span>{{ i18n.t('review.played', { san: active.playedSan }) }}{{ badges[active.classification] }}</span>
                     <span>·</span>
-                    <span>Migliore: {{ active.bestSan }}</span>
+                    <span>{{ i18n.t('review.best', { san: active.bestSan }) }}</span>
                   </div>
                   @if (active.cpLoss > 0) {
                     <span class="tp-pill" [class.bad]="active.classification === 'blunder'" [class.warn]="active.classification === 'mistake' || active.classification === 'inaccuracy'">
@@ -100,14 +101,14 @@ import { EvalGraphComponent } from './eval-graph';
                 <div class="gr-nav">
                   <button type="button" class="ui-btn subtle" [disabled]="selected() <= 0" (click)="step(-1)">
                     <app-icon name="previous"></app-icon>
-                    Precedente
+                    {{ i18n.t('common.previous') }}
                   </button>
                   <span class="tp-pill">{{ active.ply }} / {{ plies().length }}</span>
-                  <button type="button" class="ui-icon-btn" aria-label="Ruota scacchiera" title="Ruota scacchiera" (click)="flipBoard()">
+                  <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('review.rotateBoard')" [title]="i18n.t('review.rotateBoard')" (click)="flipBoard()">
                     <app-icon name="rotate"></app-icon>
                   </button>
                   <button type="button" class="ui-btn subtle" [disabled]="selected() >= plies().length - 1" (click)="step(1)">
-                    Successiva
+                    {{ i18n.t('common.next') }}
                     <app-icon name="next"></app-icon>
                   </button>
                 </div>
@@ -118,7 +119,7 @@ import { EvalGraphComponent } from './eval-graph';
                   <app-training-board [fen]="game.initialFen" [orientation]="orientation()" />
                 </div>
                 <div class="tp-board-meta">
-                  <span>{{ game.uciMoves.length }} semimosse pronte per l'analisi</span>
+                  <span>{{ i18n.t('review.readyPlies', { count: game.uciMoves.length }) }}</span>
                 </div>
               </section>
             }
@@ -127,17 +128,17 @@ import { EvalGraphComponent } from './eval-graph';
           <div class="tp-side-col">
             <section class="ui-card tp-card">
               <div class="tp-field">
-                <span class="tp-field-label">Profondità motore</span>
-                <div class="ui-seg" role="group" aria-label="Profondità">
-                  <button type="button" [class.active]="depth === 12" [disabled]="running()" (click)="depth = 12">Rapida · d12</button>
-                  <button type="button" [class.active]="depth === 16" [disabled]="running()" (click)="depth = 16">Accurata · d16</button>
+                <span class="tp-field-label">{{ i18n.t('review.depth') }}</span>
+                <div class="ui-seg" role="group" [attr.aria-label]="i18n.t('analysis.config.depth')">
+                  <button type="button" [class.active]="depth === 12" [disabled]="running()" (click)="depth = 12">{{ i18n.t('review.depthFast') }}</button>
+                  <button type="button" [class.active]="depth === 16" [disabled]="running()" (click)="depth = 16">{{ i18n.t('review.depthAccurate') }}</button>
                 </div>
               </div>
 
               @if (running() || plies().length) {
                 <div class="tp-progress-wrap">
                   <div class="tp-progress-meta">
-                    <span>Analisi mossa {{ plies().length }} / {{ game.uciMoves.length }}</span>
+                    <span>{{ i18n.t('review.analyzingPly', { current: plies().length, total: game.uciMoves.length }) }}</span>
                     <span>{{ progressPercent(game.uciMoves.length) }}%</span>
                   </div>
                   <div class="tp-progress-track">
@@ -148,17 +149,17 @@ import { EvalGraphComponent } from './eval-graph';
 
               <div class="tp-actions tp-actions-grow">
                 @if (running()) {
-                  <button type="button" class="ui-btn danger-soft" (click)="stop()">Stop</button>
+                  <button type="button" class="ui-btn danger-soft" (click)="stop()">{{ i18n.t('review.stop') }}</button>
                 } @else {
                   <button type="button" class="ui-btn ink" [disabled]="!game.uciMoves.length" (click)="start()">
                     <app-icon name="bolt"></app-icon>
-                    Analizza partita
+                    {{ i18n.t('review.start') }}
                   </button>
                 }
                 @if (report()) {
                   <button type="button" class="ui-btn accent" (click)="sheet.set(true)">
                     <app-icon name="plus"></app-icon>
-                    Crea collezione puzzle dai tuoi errori
+                    {{ i18n.t('review.createFromMistakes') }}
                   </button>
                 }
               </div>
@@ -170,14 +171,14 @@ import { EvalGraphComponent } from './eval-graph';
 
             @if (created(); as item) {
               <section class="ui-card tp-card">
-                <span class="ui-kicker">COLLEZIONE PRONTA</span>
-                <p class="tp-banner good">Puzzle salvati in "{{ item.name }}".</p>
+                <span class="ui-kicker">{{ i18n.t('review.collectionReady') }}</span>
+                <p class="tp-banner good">{{ i18n.t('review.savedIn', { name: item.name }) }}</p>
                 <div class="tp-actions tp-actions-grow">
                   <a class="ui-btn ink" routerLink="/analysis" [queryParams]="{resumeWoodpecker:1,pgnId:item.id,puzzleIndex:firstGenerated}">
-                    Allena ora · Woodpecker
+                    {{ i18n.t('review.trainNow') }}
                   </a>
                   <a class="ui-btn ghost" routerLink="/library" [queryParams]="{libraryItem:item.id}">
-                    Apri collezione puzzle
+                    {{ i18n.t('review.openCollection') }}
                   </a>
                 </div>
               </section>
@@ -186,31 +187,31 @@ import { EvalGraphComponent } from './eval-graph';
             @if (report(); as r) {
               <div class="tp-kpi-grid">
                 <div class="tp-kpi">
-                  <span class="tp-kpi-label">Bianco</span>
+                  <span class="tp-kpi-label">{{ i18n.t('common.white') }}</span>
                   <span class="tp-kpi-value">{{ r.whiteAccuracy }}%</span>
-                  <span class="tp-kpi-sub">Accuratezza</span>
+                  <span class="tp-kpi-sub">{{ i18n.t('review.accuracy') }}</span>
                 </div>
                 <div class="tp-kpi">
-                  <span class="tp-kpi-label">Nero</span>
+                  <span class="tp-kpi-label">{{ i18n.t('common.black') }}</span>
                   <span class="tp-kpi-value">{{ r.blackAccuracy }}%</span>
-                  <span class="tp-kpi-sub">Accuratezza</span>
+                  <span class="tp-kpi-sub">{{ i18n.t('review.accuracy') }}</span>
                 </div>
               </div>
 
               <div class="gr-counts">
-                <span class="gr-error-pill blunder">Blunder {{ countOf('blunder') }}</span>
-                <span class="gr-error-pill mistake">Errori {{ countOf('mistake') }}</span>
-                <span class="gr-error-pill">Imprecisioni {{ countOf('inaccuracy') }}</span>
+                <span class="gr-error-pill blunder">{{ i18n.t('review.blunder', { count: countOf('blunder') }) }}</span>
+                <span class="gr-error-pill mistake">{{ i18n.t('review.mistake', { count: countOf('mistake') }) }}</span>
+                <span class="gr-error-pill">{{ i18n.t('review.inaccuracy', { count: countOf('inaccuracy') }) }}</span>
               </div>
             }
 
             @if (plies().length) {
               <section class="ui-card tp-card">
                 <div class="gr-moves-head">
-                  <span class="ui-kicker">MOSSE ANALIZZATE</span>
-                  <div class="ui-seg compact" role="group" aria-label="Filtro mosse">
-                    <button type="button" [class.active]="!onlyErrors()" (click)="onlyErrors.set(false)">Tutte</button>
-                    <button type="button" [class.active]="onlyErrors()" (click)="onlyErrors.set(true)">Solo errori</button>
+                  <span class="ui-kicker">{{ i18n.t('review.analyzedMoves') }}</span>
+                  <div class="ui-seg compact" role="group" [attr.aria-label]="i18n.t('review.analyzedMoves')">
+                    <button type="button" [class.active]="!onlyErrors()" (click)="onlyErrors.set(false)">{{ i18n.t('review.filterAll') }}</button>
+                    <button type="button" [class.active]="onlyErrors()" (click)="onlyErrors.set(true)">{{ i18n.t('review.filterErrors') }}</button>
                   </div>
                 </div>
                 <div class="gr-moves-grid">
@@ -228,36 +229,36 @@ import { EvalGraphComponent } from './eval-graph';
           </div>
         </div>
       } @else if (status()) {
-        <app-empty-state [title]="status()" description="Seleziona una partita dalla libreria per avviare l'analisi." />
+        <app-empty-state [title]="status()" [description]="i18n.t('review.emptyDesc')" />
       }
 
-      <app-bottom-sheet [open]="sheet()" title="Crea puzzle dagli errori" (closed)="sheet.set(false)">
+      <app-bottom-sheet [open]="sheet()" [title]="i18n.t('review.sheetTitle')" (closed)="sheet.set(false)">
         <div class="tp-sheet-form">
           <div class="tp-field">
-            <span class="tp-field-label">Colore</span>
-            <div class="ui-seg" role="group" aria-label="Colore">
-              <button type="button" [class.active]="color === 'both'" (click)="color = 'both'">Entrambi</button>
-              <button type="button" [class.active]="color === 'w'" (click)="color = 'w'">Bianco</button>
-              <button type="button" [class.active]="color === 'b'" (click)="color = 'b'">Nero</button>
+            <span class="tp-field-label">{{ i18n.t('review.color') }}</span>
+            <div class="ui-seg" role="group" [attr.aria-label]="i18n.t('review.color')">
+              <button type="button" [class.active]="color === 'both'" (click)="color = 'both'">{{ i18n.t('review.both') }}</button>
+              <button type="button" [class.active]="color === 'w'" (click)="color = 'w'">{{ i18n.t('common.white') }}</button>
+              <button type="button" [class.active]="color === 'b'" (click)="color = 'b'">{{ i18n.t('common.black') }}</button>
             </div>
           </div>
 
           <div class="tp-field">
-            <span class="tp-field-label">Soglia errore</span>
-            <div class="ui-seg" role="group" aria-label="Soglia">
+            <span class="tp-field-label">{{ i18n.t('review.threshold') }}</span>
+            <div class="ui-seg" role="group" [attr.aria-label]="i18n.t('review.threshold')">
               <button type="button" [class.active]="threshold === 200" (click)="threshold = 200">Blunder ≥ 200 cp</button>
-              <button type="button" [class.active]="threshold === 100" (click)="threshold = 100">Errori ≥ 100 cp</button>
+              <button type="button" [class.active]="threshold === 100" (click)="threshold = 100">{{ i18n.t('review.mistake', { count: '≥ 100 cp' }) }}</button>
             </div>
           </div>
 
           <p class="tp-banner" [class.good]="previewCount() > 0" [class.subtle]="previewCount() === 0">
-            {{ previewCount() }} momenti critici trovati
+            {{ i18n.t('review.foundCount', { count: previewCount() }) }}
           </p>
 
           <div class="tp-field">
-            <label for="gr-target">Destinazione</label>
+            <label for="gr-target">{{ i18n.t('review.target') }}</label>
             <select id="gr-target" class="tp-input" [(ngModel)]="target">
-              <option value="">Nuova collezione</option>
+              <option value="">{{ i18n.t('review.newCollection') }}</option>
               @for (i of library.items(); track i.id) {
                 @if (i.mode === 'puzzle') {
                   <option [value]="i.id">{{ i.name }}</option>
@@ -268,13 +269,13 @@ import { EvalGraphComponent } from './eval-graph';
 
           @if (!target) {
             <div class="tp-field">
-              <label for="gr-name">Nome collezione</label>
+              <label for="gr-name">{{ i18n.t('library.paste.name') }}</label>
               <input id="gr-name" class="tp-input" [(ngModel)]="name" maxlength="100" />
             </div>
           }
 
           <button type="button" class="ui-btn accent" [disabled]="saving() || !previewCount() || (!name.trim() && !target)" (click)="save()">
-            Salva collezione
+            {{ i18n.t('review.saveCollection') }}
           </button>
         </div>
       </app-bottom-sheet>
@@ -282,6 +283,7 @@ import { EvalGraphComponent } from './eval-graph';
   `,
 })
 export class GameReviewComponent implements OnInit, OnDestroy {
+  protected readonly i18n = inject(I18nService);
   readonly library = inject(LibraryService);
   readonly nav = inject(NavigationService);
   private readonly analysis = inject(GameAnalysisService);
@@ -304,12 +306,12 @@ export class GameReviewComponent implements OnInit, OnDestroy {
   readonly sheet = signal(false);
   readonly saving = signal(false);
   readonly created = signal<PgnLibraryItem | null>(null);
-  readonly status = signal('Caricamento…');
+  readonly status = signal(this.i18n.t('common.loading'));
   depth = 12;
   color = 'both';
   threshold = 200;
   target = '';
-  name = 'I miei errori';
+  name = this.i18n.t('review.defaultName');
   firstGenerated = 0;
   private controller?: AbortController;
 
@@ -322,7 +324,7 @@ export class GameReviewComponent implements OnInit, OnDestroy {
     if (game) {
       this.orientation.set(game.initialFen.split(' ')[1] === 'b' ? 'black' : 'white');
     }
-    this.status.set(game ? '' : 'Partita non trovata.');
+    this.status.set(game ? '' : this.i18n.t('review.notFound'));
     if (game) {
       const cached = await this.analysis.cached(this.key);
       if (
@@ -336,7 +338,7 @@ export class GameReviewComponent implements OnInit, OnDestroy {
 
   gameTitle(game: PgnLibraryGame): string {
     if (game.white && game.black) return `${game.white} – ${game.black}`;
-    return game.event || 'Analisi partita';
+    return game.event || this.i18n.t('review.title');
   }
 
   movePrefix(ply: number): string {
@@ -383,14 +385,14 @@ export class GameReviewComponent implements OnInit, OnDestroy {
     this.report.set(record);
     this.plies.set(record.plies);
     this.depth = record.depth;
-    this.status.set('Analisi salvata sul dispositivo.');
+    this.status.set(this.i18n.t('review.cached'));
   }
 
   async start() {
     const game = this.game();
     if (!game || this.running()) return;
     if ((this.report()?.depth ?? 0) >= this.depth) {
-      this.status.set('Analisi già disponibile.');
+      this.status.set(this.i18n.t('review.alreadyAvailable'));
       return;
     }
     this.controller = new AbortController();
@@ -408,9 +410,9 @@ export class GameReviewComponent implements OnInit, OnDestroy {
         this.controller.signal,
       );
       if (record) this.restore(record);
-      else this.status.set('Analisi interrotta. Puoi riavviarla.');
+      else this.status.set(this.i18n.t('review.aborted'));
     } catch {
-      this.status.set('Impossibile completare o salvare l’analisi.');
+      this.status.set(this.i18n.t('review.error'));
     } finally {
       this.running.set(false);
     }

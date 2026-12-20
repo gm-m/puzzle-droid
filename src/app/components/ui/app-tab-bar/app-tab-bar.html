@@ -1,24 +1,24 @@
 @if (shell.tabBarVisible()) {
-  <nav class="tabbar" aria-label="Navigazione principale">
+  <nav class="tabbar" [attr.aria-label]="i18n.t('nav.mainLabel')">
     <a class="tab" [attr.aria-current]="currentPage('library')" routerLink="/library" (click)="onTabTap()">
       <app-icon name="books"></app-icon>
-      <span>Libreria</span>
+      <span>{{ i18n.t('nav.library') }}</span>
     </a>
     <a class="tab" [attr.aria-current]="currentPage('analysis')" routerLink="/analysis" (click)="onTabTap()">
       <app-icon name="board"></app-icon>
-      <span>Analisi</span>
+      <span>{{ i18n.t('nav.analysis') }}</span>
     </a>
     <a class="tab" [attr.aria-current]="currentPage('rush')" routerLink="/rush" (click)="onTabTap()">
       <app-icon name="bolt"></app-icon>
-      <span>Rush</span>
+      <span>{{ i18n.t('nav.rush') }}</span>
     </a>
     <a class="tab" [attr.aria-current]="currentPage('woodpecker-dashboard')" [routerLink]="woodpeckerLink()" (click)="onTabTap()">
       <app-icon name="chart"></app-icon>
-      <span>Woodpecker</span>
+      <span>{{ i18n.t('nav.woodpecker') }}</span>
     </a>
     <a class="tab" [attr.aria-current]="currentPage('settings')" routerLink="/settings" (click)="onTabTap()">
       <app-icon name="settings"></app-icon>
-      <span>Impostazioni</span>
+      <span>{{ i18n.t('nav.settings') }}</span>
     </a>
   </nav>
 }

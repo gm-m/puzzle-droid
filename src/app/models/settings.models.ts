@@ -1,4 +1,7 @@
+export type AppLanguage = 'it' | 'en';
+
 export interface AppSettings {
+  language: AppLanguage;
   boardTheme: 'brown' | 'green' | 'blue' | 'grey';
   pieceSet: 'cburnett' | 'merida' | 'alpha' | 'kosal';
   is3d: boolean;
@@ -18,6 +21,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  language: 'it',
   boardTheme: 'brown',
   pieceSet: 'cburnett',
   is3d: false,

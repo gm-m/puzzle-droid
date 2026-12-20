@@ -5,21 +5,21 @@
 </button>
 @if (expanded()) {
   @if (searchable()) {
-    <input #searchBox type="search" placeholder="Cerca un valore" [attr.aria-label]="'Cerca tra i valori di ' + tag()"
+    <input #searchBox type="search" [placeholder]="i18n.t('filter.searchPlaceholder')" [attr.aria-label]="i18n.t('filter.searchAria', { tag: tag() })"
       [value]="query()" (input)="search(searchBox.value)" />
   }
-  <div class="options" role="group" [attr.aria-label]="'Valori di ' + tag()">
-    <button type="button" [attr.aria-pressed]="selected().length === 0" (click)="chosen.emit('')">Tutti</button>
+  <div class="options" role="group" [attr.aria-label]="i18n.t('filter.groupAria', { tag: tag() })">
+    <button type="button" [attr.aria-pressed]="selected().length === 0" (click)="chosen.emit('')">{{ i18n.t('filter.all') }}</button>
     @for (value of visible(); track value) {
       <label>
         <input type="checkbox" [checked]="selected().includes(value)" (change)="chosen.emit(value)" />
         {{ value }}
       </label>
     } @empty {
-      <p role="status">Nessun valore corrispondente.</p>
+      <p role="status">{{ i18n.t('filter.noMatch') }}</p>
     }
     @if (matches().length > limit()) {
-      <button type="button" (click)="showMore()">Mostra altri valori</button>
+      <button type="button" (click)="showMore()">{{ i18n.t('filter.showMore') }}</button>
     }
   </div>
 }

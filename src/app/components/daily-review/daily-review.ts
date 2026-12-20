@@ -6,6 +6,7 @@ import { DailyReviewService, type DailyReviewItem, type DailyReviewSource } from
 import { LibraryService } from '../../services/library.service';
 import { NavigationService } from '../../services/navigation.service';
 import { SoundService } from '../../services/sound.service';
+import { I18nService } from '../../i18n/i18n.service';
 import { tacticalThemes } from '../../utils/tactical-themes';
 import { TrainingBoardComponent } from '../training-board/training-board';
 import type { BoardMove } from '../chess-board/chess-board';
@@ -26,12 +27,12 @@ import type { Mistake } from '../../services/refutation.service';
   template: `
     <main id="main-content">
       <header class="tp-head">
-        <button type="button" class="ui-icon-btn" aria-label="Indietro" title="Indietro" (click)="nav.back('/library')">
+        <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('common.back')" [title]="i18n.t('common.back')" (click)="nav.back('/library')">
           <app-icon name="arrow-left"></app-icon>
         </button>
         <div class="tp-head-copy">
-          <span class="ui-kicker">{{ theme ? 'ALLENAMENTO TEMATICO' : 'RIPETIZIONE SPAZIATA' }}</span>
-          <h1 class="ui-display">{{ theme || 'Ripasso del giorno' }}</h1>
+          <span class="ui-kicker">{{ theme ? i18n.t('daily.kickerTheme') : i18n.t('daily.kickerDefault') }}</span>
+          <h1 class="ui-display">{{ theme || i18n.t('daily.title') }}</h1>
         </div>
         @if (current()) {
           <div class="tp-head-trail">
@@ -41,9 +42,9 @@ import type { Mistake } from '../../services/refutation.service';
       </header>
 
       @if (!loading() && !theme && availableSources().length > 1) {
-        <div class="dr-filters" role="group" aria-label="Filtra per sorgente">
+        <div class="dr-filters" role="group" [attr.aria-label]="i18n.t('daily.filterAria')">
           <button type="button" class="ui-pill" [class.active]="sourceFilter() === 'all'" (click)="setSourceFilter('all')">
-            Tutti ({{ allQueue.length }})
+            {{ i18n.t('filter.all') }} ({{ allQueue.length }})
           </button>
           @for (src of availableSources(); track src.source) {
             <button type="button" class="ui-pill" [class.active]="sourceFilter() === src.source" (click)="setSourceFilter(src.source)">
@@ -54,7 +55,7 @@ import type { Mistake } from '../../services/refutation.service';
       }
 
       @if (loading()) {
-        <app-loading-indicator label="Preparazione coda di ripasso…" [visibleLabel]="true" />
+        <app-loading-indicator [label]="i18n.t('daily.loading')" [visibleLabel]="true" />
       } @else if (current(); as item) {
         <div class="tp-progress-wrap">
           <div class="tp-progress-meta">
@@ -81,7 +82,7 @@ import type { Mistake } from '../../services/refutation.service';
               <div class="tp-board-meta">
                 <span class="tp-turn">
                   <span class="tp-turn-dot" [class.black]="fen().split(' ')[1] === 'b'" aria-hidden="true"></span>
-                  {{ fen().split(' ')[1] === 'w' ? 'Muove il Bianco' : 'Muove il Nero' }}
+                  {{ i18n.t('board.turnAria', { color: fen().split(' ')[1] === 'w' ? i18n.t('common.white') : i18n.t('common.black') }) }}
                 </span>
                 <span class="tp-pill">{{ sourceLabel(item.source) }}</span>
               </div>
@@ -103,11 +104,11 @@ import type { Mistake } from '../../services/refutation.service';
 
             @if (item.source === 'bookmark' && !feedback()) {
               <div class="tp-comment">
-                <span class="ui-kicker">NOTA BOOKMARK</span>
+                <span class="ui-kicker">{{ i18n.t('daily.bookmarkNoteKicker') }}</span>
                 @if (note(item.id); as savedNote) {
                   <p>{{ savedNote }}</p>
                 } @else {
-                  <p>Valuta se ricordi il piano o la soluzione di questa posizione.</p>
+                  <p>{{ i18n.t('daily.bookmarkHint') }}</p>
                 }
               </div>
             }
@@ -116,19 +117,19 @@ import type { Mistake } from '../../services/refutation.service';
               <div class="tp-actions tp-actions-grow">
                 @if (feedback()) {
                   <button type="button" class="ui-btn accent" (click)="next()">
-                    Continua
+                    {{ i18n.t('daily.continue') }}
                     <app-icon name="chevron-right"></app-icon>
                   </button>
                 } @else if (item.source === 'bookmark') {
-                  <button type="button" class="ui-btn danger-soft" (click)="grade(false)">Da rivedere</button>
+                  <button type="button" class="ui-btn danger-soft" (click)="grade(false)">{{ i18n.t('daily.reviewAgain') }}</button>
                   <button type="button" class="ui-btn ink" (click)="grade(true)">
                     <app-icon name="check"></app-icon>
-                    Ricordata
+                    {{ i18n.t('daily.remembered') }}
                   </button>
                 } @else {
                   <button type="button" class="ui-btn subtle" (click)="grade(false)">
                     <app-icon name="eye"></app-icon>
-                    Mostra soluzione
+                    {{ i18n.t('rush.review.showSolution') }}
                   </button>
                 }
               </div>
@@ -138,16 +139,17 @@ import type { Mistake } from '../../services/refutation.service';
       } @else {
         <app-empty-state
           [title]="status()"
-          [description]="queue.length ? 'Hai completato tutte le posizioni in scadenza per oggi.' : 'Torna in libreria per allenarti con Woodpecker, Puzzle Rush o segnare bookmark da ripassare.'"
+          [description]="queue.length ? i18n.t('daily.emptyDone') : i18n.t('daily.emptyIdle')"
         />
         <div class="tp-actions">
-          <a class="ui-btn ink" routerLink="/library">Torna alla libreria</a>
+          <a class="ui-btn ink" routerLink="/library">{{ i18n.t('daily.backLibrary') }}</a>
         </div>
       }
     </main>
   `,
 })
 export class DailyReviewComponent implements OnInit {
+  protected readonly i18n = inject(I18nService);
   readonly daily = inject(DailyReviewService);
   readonly nav = inject(NavigationService);
   private readonly sound = inject(SoundService);
@@ -166,7 +168,7 @@ export class DailyReviewComponent implements OnInit {
   readonly feedback = signal('');
   readonly solvedLast = signal(false);
   readonly mistake = signal<Mistake | null>(null);
-  readonly status = signal('Caricamento…');
+  readonly status = signal(this.i18n.t('common.loading'));
   readonly current = signal<DailyReviewItem | null>(null);
 
   async ngOnInit() {
@@ -206,9 +208,9 @@ export class DailyReviewComponent implements OnInit {
 
   sourceLabel(source: DailyReviewItem['source']): string {
     if (source === 'woodpecker') return 'Woodpecker';
-    if (source === 'rush-mistake') return 'Errore Rush';
-    if (source === 'repertoire') return 'Repertorio';
-    return 'Segnalibri';
+    if (source === 'rush-mistake') return this.i18n.t('daily.source.rush');
+    if (source === 'repertoire') return this.i18n.t('daily.source.repertoire');
+    return this.i18n.t('daily.source.bookmarks');
   }
 
   progressPercent(): number {
@@ -228,7 +230,7 @@ export class DailyReviewComponent implements OnInit {
     this.ply = 0;
     this.started = Date.now();
     if (item) this.fen.set(item.fen);
-    else this.status.set(this.queue.length ? 'Ripasso completato.' : 'Nessuna posizione in scadenza.');
+    else this.status.set(this.queue.length ? this.i18n.t('daily.status.completed') : this.i18n.t('daily.status.noneDue'));
   }
 
   move(move: BoardMove) {
@@ -263,12 +265,12 @@ export class DailyReviewComponent implements OnInit {
     const chess = new Chess(item.fen);
     const solution = item.solutionUci.map((m) => chess.move(m).san).join(' ');
     this.solvedLast.set(solved);
-    this.feedback.set(solved ? 'Corretto.' : 'Da ripassare. ' + solution);
+    this.feedback.set(solved ? this.i18n.t('daily.feedback.correct') : this.i18n.t('daily.feedback.wrong', { solution }));
     try {
       await this.daily.recordOutcome(item, solved, Date.now() - this.started);
     } catch {
       this.solvedLast.set(false);
-      this.feedback.set('Impossibile salvare il risultato.');
+      this.feedback.set(this.i18n.t('daily.feedback.saveError'));
     }
   }
 }

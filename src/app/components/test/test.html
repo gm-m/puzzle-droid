@@ -4,7 +4,7 @@
       [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
       [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null">
       <div class="puzzle-heading">
-        <button type="button" class="ui-icon-btn" aria-label="Chiudi sessione puzzle" title="Chiudi sessione"
+        <button type="button" class="ui-icon-btn" [attr.aria-label]="i18n.t('ws.closeSessionAria')" [title]="i18n.t('ws.closeSessionTitle')"
           (click)="closePuzzleSession()">
           <app-icon name="close"></app-icon>
         </button>
@@ -12,7 +12,7 @@
           <h1>
             @if (currentLibraryGameTitle()) {
               <button type="button" class="game-details-trigger" aria-haspopup="dialog"
-                [attr.aria-label]="puzzleHeaderTitle() + ' · Dettagli della partita'" title="Dettagli della partita"
+                [attr.aria-label]="puzzleHeaderTitle() + ' · ' + i18n.t('ws.gameDetails')" [title]="i18n.t('ws.gameDetails')"
                 (click)="openLibraryGameDetails()">
                 <span>{{ puzzleHeaderTitle() }}</span>
                 <app-icon name="info" aria-hidden="true"></app-icon>
@@ -24,11 +24,11 @@
           <p>
             <span class="puzzle-pgn" [title]="currentLibraryItemName()">{{ currentLibraryItemName() || currentLibraryGameTitle() }}</span>
             @if (woodpeckerSession(); as session) {
-              <span>· Ciclo {{ session.cycle }}</span>
+              <span>{{ i18n.t('ws.cycle', { cycle: session.cycle }) }}</span>
             }
           </p>
         </div>
-        <button type="button" class="puzzle-clock" [attr.aria-label]="'Pausa · ' + puzzleClockLabel()" (click)="pausePractice()" [disabled]="isPuzzleAutoPlaying() || isPuzzleSurrendered()">
+        <button type="button" class="puzzle-clock" [attr.aria-label]="i18n.t('ws.pauseLabel', { clock: puzzleClockLabel() })" (click)="pausePractice()" [disabled]="isPuzzleAutoPlaying() || isPuzzleSurrendered()">
           <app-icon name="stopwatch"></app-icon>
           <span>{{ puzzleClockLabel() }} Ⅱ</span>
         </button>
@@ -36,7 +36,7 @@
       @if (showWoodpeckerInfo()) {
         @let progress = woodpeckerProgressPercent();
         <div class="puzzle-progress">
-          <div class="puzzle-progress-track" role="progressbar" aria-label="Progresso del ciclo Woodpecker"
+          <div class="puzzle-progress-track" role="progressbar" [attr.aria-label]="i18n.t('ws.wpProgressAria')"
             [attr.aria-valuenow]="progress" [attr.aria-valuetext]="woodpeckerProgressLabel()">
             <span [style.width.%]="progress" [class.started]="woodpeckerSession()?.solvedIndexes?.length"></span>
           </div>
@@ -46,7 +46,7 @@
       <div class="puzzle-tools">
         <span class="puzzle-turn" [class.black]="turnColor() === 'black'">
           <span class="topbar-turn-dot" aria-hidden="true"></span>
-          Al tratto: {{ turnColor() === 'white' ? 'Bianco' : 'Nero' }}
+          {{ i18n.t('analysis.turn', { color: turnColor() === 'white' ? i18n.t('common.white') : i18n.t('common.black') }) }}
         </span>
         <div class="puzzle-tools-actions">
           <button
@@ -54,18 +54,18 @@
             class="puzzle-study-toggle"
             [class.active]="isStudyMode()"
             [attr.aria-pressed]="isStudyMode()"
-            aria-label="Attiva o disattiva modalità studio"
-            title="Modalità studio (Libro interattivo)"
+            [attr.aria-label]="i18n.t('ws.studyToggleAria')"
+            [title]="i18n.t('ws.studyToggleTitle')"
             (click)="toggleStudyMode()"
           >
             <app-icon name="books"></app-icon>
-            Studio
+            {{ i18n.t('ws.studyLabel') }}
           </button>
           @if (showLibraryGameNavigation()) {
             <button type="button" class="puzzle-game-picker"
-              aria-label="Apri elenco partite" aria-controls="library-game-picker" (click)="openLibraryGamePicker()">
+              [attr.aria-label]="i18n.t('analysis.gameListAria')" aria-controls="library-game-picker" (click)="openLibraryGamePicker()">
               <app-icon name="list"></app-icon>
-              Elenco partite
+              {{ i18n.t('analysis.gameList') }}
             </button>
           }
         </div>
@@ -79,35 +79,35 @@
       [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null">
       <div class="topbar-main">
         <div class="topbar-title-wrap">
-          <p class="topbar-kicker">Vista</p>
+          <p class="topbar-kicker">{{ i18n.t('ws.viewKicker') }}</p>
           <h1>{{ currentViewTitle() }}</h1>
           <p class="topbar-context">
             @if (currentLibraryGameTitle() && !isRushReview()) {
               <button type="button" class="game-details-trigger" aria-haspopup="dialog"
-                [attr.aria-label]="currentLibraryGameTitle() + ' · Dettagli della partita'" title="Dettagli della partita"
+                [attr.aria-label]="currentLibraryGameTitle() + ' · ' + i18n.t('ws.gameDetails')" [title]="i18n.t('ws.gameDetails')"
                 (click)="openLibraryGameDetails()">
                 <span>{{ currentLibraryGameTitle() }}</span>
                 <app-icon name="info" aria-hidden="true"></app-icon>
               </button>
             } @else {
-              {{ isRushReview() ? 'Revisione Puzzle Rush' : 'Scacchiera libera' }}
+              {{ isRushReview() ? i18n.t('ws.rushReview') : i18n.t('ws.freeBoard') }}
             }
           </p>
         </div>
       </div>
       <div class="topbar-tools">
         @if (isRushReview()) {
-          <button type="button" class="ui-btn subtle" (click)="returnToRush()">Torna al Rush</button>
+          <button type="button" class="ui-btn subtle" (click)="returnToRush()">{{ i18n.t('ws.backToRush') }}</button>
         }
         <span class="topbar-turn" [class.black]="turnColor() === 'black'"
-          [attr.aria-label]="'Al tratto: ' + (turnColor() === 'white' ? 'Bianco' : 'Nero')"
-          [title]="'Al tratto: ' + (turnColor() === 'white' ? 'Bianco' : 'Nero')">
+          [attr.aria-label]="i18n.t('analysis.turnAria', { color: turnColor() === 'white' ? i18n.t('common.white') : i18n.t('common.black') })"
+          [title]="i18n.t('analysis.turn', { color: turnColor() === 'white' ? i18n.t('common.white') : i18n.t('common.black') })">
           <span class="topbar-turn-dot" aria-hidden="true"></span>
-          <span aria-hidden="true">{{ turnColor() === 'white' ? 'B' : 'N' }}</span>
+          <span aria-hidden="true">{{ turnColor() === 'white' ? i18n.t('ws.turnShortWhite') : i18n.t('ws.turnShortBlack') }}</span>
         </span>
         @if (showLibraryGameNavigation()) {
           <button type="button" class="topbar-game-picker"
-            aria-label="Apri elenco partite" title="Elenco partite" (click)="openLibraryGamePicker()">
+            [attr.aria-label]="i18n.t('analysis.gameListAria')" [title]="i18n.t('analysis.gameList')" (click)="openLibraryGamePicker()">
             <app-icon name="list"></app-icon>
           </button>
         }
@@ -313,7 +313,7 @@
     <button
       type="button"
       class="library-picker-backdrop"
-      aria-label="Chiudi elenco partite"
+      [attr.aria-label]="i18n.t('ws.pickerCloseAria')"
       (click)="closeLibraryGamePicker()"
     ></button>
   }
@@ -325,12 +325,12 @@
     [class.open]="isLibraryGamePickerOpen()"
     [attr.aria-hidden]="!isLibraryGamePickerOpen()"
     [attr.inert]="isLibraryGamePickerOpen() ? null : ''"
-    aria-label="Elenco partite libreria"
+    [attr.aria-label]="i18n.t('ws.pickerAria')"
     (keydown)="onDrawerKeydown($event, libraryGamePicker)"
     >
     <header class="library-picker-header">
-      <h2>{{ currentLibraryItemName() || 'Elenco partite' }}</h2>
-      <button type="button" class="library-picker-close" aria-label="Chiudi" (click)="closeLibraryGamePicker()">
+      <h2>{{ currentLibraryItemName() || i18n.t('analysis.gameList') }}</h2>
+      <button type="button" class="library-picker-close" [attr.aria-label]="i18n.t('common.close')" (click)="closeLibraryGamePicker()">
         <app-icon name="close"></app-icon>
       </button>
     </header>
@@ -341,7 +341,7 @@
         id="library-game-filter"
         type="text"
         [value]="libraryGameFilter()"
-        placeholder="Es. Carlsen, Partita 12, 1-0"
+        [placeholder]="i18n.t('ws.pickerPlaceholder')"
         (input)="onLibraryGameFilterInput($event)"
         />
       </label>
@@ -362,14 +362,14 @@
             }
           </div>
         } @else {
-          <p class="library-picker-empty">Nessuna partita trovata con questo filtro.</p>
+          <p class="library-picker-empty">{{ i18n.t('ws.pickerEmpty') }}</p>
         }
       }
 
     </aside>
 
     @let gameDetails = libraryGameDetails();
-    <app-dialog [open]="gameDetails !== null" title="Dettagli della partita" (closed)="libraryGameDetails.set(null)">
+    <app-dialog [open]="gameDetails !== null" [title]="i18n.t('ws.gameDetails')" (closed)="libraryGameDetails.set(null)">
       @if (gameDetails?.length) {
         <dl class="game-details">
           @for (header of gameDetails; track header[0]) {
@@ -380,7 +380,7 @@
           }
         </dl>
       } @else {
-        <p class="game-details-empty">Il PGN non contiene header per questa partita.</p>
+        <p class="game-details-empty">{{ i18n.t('ws.detailsEmpty') }}</p>
       }
     </app-dialog>
 
@@ -389,21 +389,21 @@
     }
   </main>
 
-<app-dialog title="Allenamento in pausa" [open]="paused()" (closed)="resumePractice()">
-  <p>{{ sessionSolved() }} risolti · {{ sessionErrors() }} errori · {{ puzzleClockLabel() }} sul puzzle</p>
+<app-dialog [title]="i18n.t('ws.paused.title')" [open]="paused()" (closed)="resumePractice()">
+  <p>{{ i18n.t('ws.paused.meta', { solved: sessionSolved(), errors: sessionErrors(), clock: puzzleClockLabel() }) }}</p>
   <div class="practice-actions">
-    <button class="ui-btn ink" (click)="resumePractice()">Riprendi</button>
-    <button class="ui-btn subtle" (click)="closePuzzleSession()">Esci e salva</button>
+    <button class="ui-btn ink" (click)="resumePractice()">{{ i18n.t('wp.resume') }}</button>
+    <button class="ui-btn subtle" (click)="closePuzzleSession()">{{ i18n.t('ws.paused.exitSave') }}</button>
   </div>
 </app-dialog>
 <app-dialog [open]="!!recap()" [title]="recap()" (closed)="recap.set('')">
-  <p>In questa sessione · {{ sessionSolved() }} risolti, {{ sessionErrors() }} errori</p>
+  <p>{{ i18n.t('ws.recap.meta', { solved: sessionSolved(), errors: sessionErrors() }) }}</p>
   @if (woodpeckerSession()) { <p>{{ puzzleMessage() }}</p> }
   <div class="practice-actions">
     @if (mistakes().length) {
-      <button class="ui-btn accent" (click)="retryMistake()">Riprova gli errori ({{ mistakes().length }})</button>
+      <button class="ui-btn accent" (click)="retryMistake()">{{ i18n.t('ws.recap.retryMistakes', { count: mistakes().length }) }}</button>
     }
-    <button class="ui-btn ink" (click)="analyzePuzzle()">Analizza con Stockfish</button>
-    <button class="ui-btn subtle" (click)="closePuzzleSession()">Fine</button>
+    <button class="ui-btn ink" (click)="analyzePuzzle()">{{ i18n.t('analysis.puzzle.analyzeAria') }}</button>
+    <button class="ui-btn subtle" (click)="closePuzzleSession()">{{ i18n.t('ws.recap.done') }}</button>
   </div>
 </app-dialog>

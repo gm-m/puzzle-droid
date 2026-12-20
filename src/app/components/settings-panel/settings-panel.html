@@ -1,17 +1,28 @@
 <div class="settings-container">
   <header class="settings-head">
-    <p class="ui-kicker">PREFERENZE</p>
-    <h1 class="ui-display">Impostazioni</h1>
+    <p class="ui-kicker">{{ i18n.t('settings.kicker') }}</p>
+    <h1 class="ui-display">{{ i18n.t('settings.title') }}</h1>
   </header>
 
   <div class="settings-content">
     <section class="settings-group" aria-labelledby="appearance-heading">
-      <h2 id="appearance-heading" class="group-title">Aspetto</h2>
+      <h2 id="appearance-heading" class="group-title">{{ i18n.t('settings.group.appearance') }}</h2>
       <div class="ui-card group-card">
+        <label class="ui-row" for="app-language">
+          <span class="ui-row-copy">
+            <span class="ui-row-title">{{ i18n.t('settings.language.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.language.sub') }}</span>
+          </span>
+          <select id="app-language" class="row-select" [value]="settings().language" (change)="onLanguageChange($event)">
+            <option value="it">{{ i18n.t('settings.language.it') }}</option>
+            <option value="en">{{ i18n.t('settings.language.en') }}</option>
+          </select>
+        </label>
+
         <label class="ui-row" for="dark-mode">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Tema scuro</span>
-            <span class="ui-row-sub">Riduce l'affaticamento visivo al buio</span>
+            <span class="ui-row-title">{{ i18n.t('settings.darkMode.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.darkMode.sub') }}</span>
           </span>
           <input id="dark-mode" type="checkbox" class="ui-switch" [checked]="settings().darkMode" (change)="onDarkModeChange($event)" />
         </label>
@@ -19,9 +30,9 @@
     </section>
 
     <section class="settings-group" aria-labelledby="board-heading">
-      <h2 id="board-heading" class="group-title">Scacchiera</h2>
+      <h2 id="board-heading" class="group-title">{{ i18n.t('settings.group.board') }}</h2>
       <div class="ui-card group-card">
-        <div class="board-preview-shell" aria-label="Anteprima scacchiera">
+        <div class="board-preview-shell" [attr.aria-label]="i18n.t('settings.board.previewLabel')">
           <div class="board-preview-wrap">
             <app-chess-board
               [fen]="previewFen"
@@ -38,19 +49,19 @@
         </div>
         <label class="ui-row" for="board-theme">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Tema scacchiera</span>
+            <span class="ui-row-title">{{ i18n.t('settings.board.theme') }}</span>
           </span>
           <select id="board-theme" class="row-select" [value]="settings().boardTheme" (change)="onThemeChange($event)">
-            <option value="brown">Marrone classico</option>
-            <option value="blue">Blu scuro</option>
-            <option value="green">Verde scacchistico</option>
-            <option value="grey">Grigio minimal</option>
+            <option value="brown">{{ i18n.t('settings.board.theme.brown') }}</option>
+            <option value="blue">{{ i18n.t('settings.board.theme.blue') }}</option>
+            <option value="green">{{ i18n.t('settings.board.theme.green') }}</option>
+            <option value="grey">{{ i18n.t('settings.board.theme.grey') }}</option>
           </select>
         </label>
 
         <label class="ui-row" for="piece-set">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Set pezzi</span>
+            <span class="ui-row-title">{{ i18n.t('settings.board.pieceSet') }}</span>
           </span>
           <select id="piece-set" class="row-select" [value]="settings().pieceSet" (change)="onPieceSetChange($event)">
             <option value="cburnett">Cburnett</option>
@@ -62,39 +73,39 @@
 
         <label class="ui-row" for="board-3d">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Stile 3D</span>
-            <span class="ui-row-sub">Pezzi con effetto tridimensionale</span>
+            <span class="ui-row-title">{{ i18n.t('settings.board.is3d.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.board.is3d.sub') }}</span>
           </span>
           <input id="board-3d" type="checkbox" class="ui-switch" [checked]="settings().is3d" (change)="on3dChange($event)" />
         </label>
 
         <label class="ui-row" for="show-coords">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Coordinate</span>
-            <span class="ui-row-sub">Mostra righe e colonne</span>
+            <span class="ui-row-title">{{ i18n.t('settings.board.coords.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.board.coords.sub') }}</span>
           </span>
           <input id="show-coords" type="checkbox" class="ui-switch" [checked]="settings().showCoordinates" (change)="onCoordinatesChange($event)" />
         </label>
 
         <label class="ui-row" for="highlight-move">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Evidenzia ultima mossa</span>
+            <span class="ui-row-title">{{ i18n.t('settings.board.highlightMove') }}</span>
           </span>
           <input id="highlight-move" type="checkbox" class="ui-switch" [checked]="settings().highlightLastMove" (change)="onHighlightChange($event)" />
         </label>
 
         <label class="ui-row" for="multi-pv-arrows">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Frecce Multi-PV</span>
-            <span class="ui-row-sub">Mostra le frecce delle varianti principali del motore in analisi</span>
+            <span class="ui-row-title">{{ i18n.t('settings.board.multiPv.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.board.multiPv.sub') }}</span>
           </span>
           <input id="multi-pv-arrows" type="checkbox" class="ui-switch" [checked]="settings().multiPvArrows" (change)="onToggleChange('multiPvArrows', $event)" />
         </label>
 
         <label class="ui-row" for="manual-drawing">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Disegno manuale sulla scacchiera</span>
-            <span class="ui-row-sub">Traccia frecce e cerchi con il tasto destro del mouse</span>
+            <span class="ui-row-title">{{ i18n.t('settings.board.manualDrawing.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.board.manualDrawing.sub') }}</span>
           </span>
           <input id="manual-drawing" type="checkbox" class="ui-switch" [checked]="settings().manualDrawing" (change)="onToggleChange('manualDrawing', $event)" />
         </label>
@@ -102,28 +113,28 @@
     </section>
 
     <section class="settings-group" aria-labelledby="training-heading">
-      <h2 id="training-heading" class="group-title">Mosse e puzzle</h2>
+      <h2 id="training-heading" class="group-title">{{ i18n.t('settings.group.training') }}</h2>
       <div class="ui-card group-card">
         <label class="ui-row" for="auto-queen">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Promozione automatica a donna</span>
-            <span class="ui-row-sub">In analisi. Nei puzzle il pezzo viene sempre chiesto</span>
+            <span class="ui-row-title">{{ i18n.t('settings.autoQueen.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.autoQueen.sub') }}</span>
           </span>
           <input id="auto-queen" type="checkbox" class="ui-switch" [checked]="settings().autoQueen" (change)="onToggleChange('autoQueen', $event)" />
         </label>
 
         <label class="ui-row" for="puzzle-engine-check">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Verifica alternative con il motore</span>
-            <span class="ui-row-sub">Nei puzzle, una mossa diversa ma equivalente non conta come errore</span>
+            <span class="ui-row-title">{{ i18n.t('settings.puzzleEngineCheck.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.puzzleEngineCheck.sub') }}</span>
           </span>
           <input id="puzzle-engine-check" type="checkbox" class="ui-switch" [checked]="settings().puzzleEngineCheck" (change)="onToggleChange('puzzleEngineCheck', $event)" />
         </label>
 
         <label class="ui-row" for="sound-enabled">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Effetti sonori</span>
-            <span class="ui-row-sub">Suoni per mosse, catture, scacchi ed esiti dei puzzle</span>
+            <span class="ui-row-title">{{ i18n.t('settings.sound.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.sound.sub') }}</span>
           </span>
           <input id="sound-enabled" type="checkbox" class="ui-switch" [checked]="settings().soundEnabled" (change)="onToggleChange('soundEnabled', $event)" />
         </label>
@@ -131,71 +142,71 @@
     </section>
 
     <section class="settings-group" aria-labelledby="data-heading">
-      <h2 id="data-heading" class="group-title">Dati e backup</h2>
+      <h2 id="data-heading" class="group-title">{{ i18n.t('settings.group.data') }}</h2>
       <div class="ui-card group-card">
         <div class="ui-row static">
           <span class="ui-row-copy">
-            <span class="ui-row-title">Backup e ripristino</span>
-            <span class="ui-row-sub">Esporta e importa libreria, progressi Normale e Woodpecker, statistiche e impostazioni</span>
+            <span class="ui-row-title">{{ i18n.t('settings.backup.title') }}</span>
+            <span class="ui-row-sub">{{ i18n.t('settings.backup.sub') }}</span>
           </span>
         </div>
         <div class="backup-actions">
-          <button type="button" class="ui-btn ink" [disabled]="busy()" (click)="exportBackup()">Esporta JSON</button>
+          <button type="button" class="ui-btn ink" [disabled]="busy()" (click)="exportBackup()">{{ i18n.t('settings.backup.export') }}</button>
           <label class="ui-btn subtle btn-import" [class.is-loading]="busy()">
-            {{ busy() ? 'Attendi…' : 'Importa JSON' }}
+            {{ busy() ? i18n.t('common.wait') : i18n.t('settings.backup.import') }}
             <input type="file" accept="application/json,.json" [disabled]="busy()" (change)="onBackupFileSelected($event)" />
           </label>
         </div>
-        @if (lastBackup()) { <p class="backup-feedback">Ultimo backup confermato · {{ lastBackup() }}</p> }
+        @if (lastBackup()) { <p class="backup-feedback">{{ i18n.t('settings.backup.lastConfirmed', { date: lastBackup()! }) }}</p> }
         <p class="backup-feedback" [class]="'backup-feedback ' + feedback().kind" role="status">{{ feedback().message }}</p>
         @if (webDownload()) {
-          <button type="button" class="ui-btn subtle" (click)="rememberBackup()">Confermo di aver salvato il file</button>
+          <button type="button" class="ui-btn subtle" (click)="rememberBackup()">{{ i18n.t('settings.backup.confirmSaved') }}</button>
         }
       </div>
     </section>
     <section class="settings-group">
-      <h2 class="group-title">Informazioni · Puzzle Droid 1.0</h2>
+      <h2 class="group-title">{{ i18n.t('settings.about.title') }}</h2>
       <div class="ui-card about">
-        <details><summary>Privacy e dati locali</summary>
-          <p>Partite, nomi nei PGN, note, progressi e preferenze sono conservati sul dispositivo finché non li elimini. L’analisi avviene in locale. L’app non richiede un account e non invia questi dati a un nostro server.</p>
-          <p>I file esportati contengono i tuoi dati in chiaro. Puoi scegliere una destinazione anche cloud. Elimina separatamente le copie esportate. Le impostazioni di Android possono consentire il backup di sistema.</p>
+        <details><summary>{{ i18n.t('settings.about.privacy.summary') }}</summary>
+          <p>{{ i18n.t('settings.about.privacy.p1') }}</p>
+          <p>{{ i18n.t('settings.about.privacy.p2') }}</p>
         </details>
-        <details><summary>Licenze e codice sorgente</summary>
-          <p>Puzzle Droid e Chessground 9.2.1 · GPLv3 o successiva. Stockfish.js 17.1 lite single · GPLv3. Nessuna garanzia.</p>
-          <a href="licenses.html">Licenze, autori e sorgenti</a>
+        <details><summary>{{ i18n.t('settings.about.licenses.summary') }}</summary>
+          <p>{{ i18n.t('settings.about.licenses.p1') }}</p>
+          <a href="licenses.html">{{ i18n.t('settings.about.licenses.link') }}</a>
         </details>
-        <details><summary>Assistenza e segnalazioni</summary>
-          <p>Indica la versione, il modello del telefono e i passaggi per riprodurre il problema. Evita di condividere backup o informazioni personali.</p>
-          <a href="https://github.com/gm-m/puzzle-droid/issues" target="_blank" rel="noopener">Segnalazioni su GitHub</a>
+        <details><summary>{{ i18n.t('settings.about.support.summary') }}</summary>
+          <p>{{ i18n.t('settings.about.support.p1') }}</p>
+          <a href="https://github.com/gm-m/puzzle-droid/issues" target="_blank" rel="noopener">{{ i18n.t('settings.about.support.link') }}</a>
         </details>
       </div>
     </section>
-    <button type="button" class="reset-link" [disabled]="busy()" (click)="erase.set(true)">Elimina tutti i dati locali</button>
-    <button type="button" class="reset-link" (click)="openResetConfirmation()">Ripristina impostazioni ai valori predefiniti</button>
+    <button type="button" class="reset-link" [disabled]="busy()" (click)="erase.set(true)">{{ i18n.t('settings.danger.eraseAll') }}</button>
+    <button type="button" class="reset-link" (click)="openResetConfirmation()">{{ i18n.t('settings.danger.resetAll') }}</button>
   </div>
 </div>
 
-<app-dialog [open]="isResetConfirmationOpen" title="Ripristinare le impostazioni?" (closed)="closeResetConfirmation()">
-  <p class="dialog-description">Il tema e le preferenze della scacchiera torneranno ai valori iniziali. I dati della libreria e degli allenamenti non verranno modificati.</p>
+<app-dialog [open]="isResetConfirmationOpen" [title]="i18n.t('settings.dialog.reset.title')" (closed)="closeResetConfirmation()">
+  <p class="dialog-description">{{ i18n.t('settings.dialog.reset.desc') }}</p>
   <div class="dialog-actions">
-    <button type="button" class="ui-btn subtle" autofocus (click)="closeResetConfirmation()">Annulla</button>
-    <button type="button" class="ui-btn danger-soft" (click)="confirmResetSettings()">Ripristina</button>
+    <button type="button" class="ui-btn subtle" autofocus (click)="closeResetConfirmation()">{{ i18n.t('common.cancel') }}</button>
+    <button type="button" class="ui-btn danger-soft" (click)="confirmResetSettings()">{{ i18n.t('common.restore') }}</button>
   </div>
 </app-dialog>
 
-<app-dialog [open]="preview() !== null || erase()" [title]="erase() ? 'Eliminare i dati locali?' : 'Ripristinare il backup?'"
+<app-dialog [open]="preview() !== null || erase()" [title]="erase() ? i18n.t('settings.dialog.erase.title') : i18n.t('settings.dialog.restore.title')"
   (closed)="!busy() && erase.set(false); !busy() && preview.set(null)">
   @if (preview(); as info) {
-    <p>Backup del {{ formatDate(info.exportedAt) }}. Sostituirai {{ info.currentCount }} raccolte personali con {{ info.items.length }}.</p>
-    <p>Verranno sostituiti anche progressi, statistiche e preferenze inclusi nel backup.
-      @if (info.training.bookmarks; as marks) { Segnalibri nel file · {{ marks.length }}. }
+    <p>{{ i18n.t('settings.dialog.restore.p1', { date: formatDate(info.exportedAt), current: info.currentCount, incoming: info.items.length }) }}</p>
+    <p>{{ i18n.t('settings.dialog.restore.p2') }}
+      @if (info.training.bookmarks; as marks) { {{ i18n.t('settings.dialog.restore.bookmarks', { count: marks.length }) }} }
     </p>
   } @else {
-    <p>Eliminerai raccolte personali, segnalibri, analisi, progressi, record e preferenze. I file esportati resteranno disponibili.</p>
+    <p>{{ i18n.t('settings.dialog.erase.p1') }}</p>
   }
-  <p>L’operazione è irreversibile. Salva prima un backup.</p>
+  <p>{{ i18n.t('settings.dialog.irreversible') }}</p>
   <div class="dialog-actions">
-    <button type="button" class="ui-btn subtle" [disabled]="busy()" (click)="erase.set(false); preview.set(null)">Annulla</button>
-    <button type="button" class="ui-btn danger-soft" [disabled]="busy()" (click)="confirmDataChange()">{{ busy() ? 'Attendi…' : erase() ? 'Elimina dati' : 'Sostituisci dati' }}</button>
+    <button type="button" class="ui-btn subtle" [disabled]="busy()" (click)="erase.set(false); preview.set(null)">{{ i18n.t('common.cancel') }}</button>
+    <button type="button" class="ui-btn danger-soft" [disabled]="busy()" (click)="confirmDataChange()">{{ busy() ? i18n.t('common.wait') : erase() ? i18n.t('settings.dialog.erase.action') : i18n.t('settings.dialog.restore.action') }}</button>
   </div>
 </app-dialog>

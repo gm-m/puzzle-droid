@@ -53,7 +53,11 @@ export class SettingsService {
       const stored = localStorage.getItem(SETTINGS_STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
-        return { ...DEFAULT_SETTINGS, ...parsed };
+        const merged: AppSettings = { ...DEFAULT_SETTINGS, ...parsed };
+        if (merged.language !== 'it' && merged.language !== 'en') {
+          merged.language = DEFAULT_SETTINGS.language;
+        }
+        return merged;
       }
     } catch (e) {
       console.warn('Could not load settings from localStorage', e);

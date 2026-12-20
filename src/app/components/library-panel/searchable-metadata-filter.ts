@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { I18nService } from '../../i18n/i18n.service';
 
 const PAGE_SIZE = 100;
 
@@ -9,6 +10,7 @@ const PAGE_SIZE = 100;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SearchableMetadataFilterComponent {
+  protected readonly i18n = inject(I18nService);
   readonly tag = input.required<string>();
   readonly options = input.required<string[]>();
   readonly selected = input.required<readonly string[]>();
@@ -19,7 +21,9 @@ export class SearchableMetadataFilterComponent {
   protected readonly searchable = computed(() => this.options().length > PAGE_SIZE);
   protected readonly summary = computed(() => {
     const values = this.selected();
-    return values.length > 1 ? values.length + ' selezionati' : values[0] ?? 'Tutti';
+    return values.length > 1
+      ? this.i18n.t('filter.selectedMany', { count: values.length })
+      : values[0] ?? this.i18n.t('filter.all');
   });
   protected readonly matches = computed(() => {
     const query = this.query().trim().toLowerCase();

@@ -6,7 +6,7 @@
       <header class="sheet-header">
         <h2 [id]="titleId" class="ui-display">{{ title() }}</h2>
         @if (showCloseButton()) {
-          <button type="button" class="sheet-close" aria-label="Chiudi finestra" (click)="requestClose()">
+          <button type="button" class="sheet-close" [attr.aria-label]="i18n.t('common.closeDialog')" (click)="requestClose()">
             <app-icon name="close"></app-icon>
           </button>
         }

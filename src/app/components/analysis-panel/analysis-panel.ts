@@ -1,4 +1,5 @@
-import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, Output, inject } from '@angular/core';
+import { I18nService } from '../../i18n/i18n.service';
 import type { EngineLine, EngineScore } from '../../models/engine.models';
 import type { PuzzlePlayerColor } from '../../models/library.models';
 import type { AnalysisVariationChoice } from '../../utils/analysis-tree';
@@ -52,6 +53,7 @@ interface MoveRow {
   styleUrl: './analysis-panel.scss',
 })
 export class AnalysisPanelComponent {
+  protected readonly i18n = inject(I18nService);
   private static nextInstanceId = 0;
 
   readonly instanceId = `analysis-panel-${AnalysisPanelComponent.nextInstanceId++}`;

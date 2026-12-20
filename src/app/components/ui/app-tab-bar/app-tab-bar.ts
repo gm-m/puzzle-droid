@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, inject, signal } from '@angular/core';
 import { NavigationEnd, PRIMARY_OUTLET, Router, RouterLink } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
+import { I18nService } from '../../../i18n/i18n.service';
 import { WoodpeckerAnalyticsService } from '../../../services/woodpecker-analytics.service';
 import { HapticsService } from '../../../services/haptics.service';
 import { ShellLayoutService } from '../../../services/shell-layout.service';
@@ -8,7 +9,7 @@ import { AppIconComponent } from '../app-icon/app-icon';
 
 /**
  * Bottom navigation bar shared by every screen.
- * Order: Libreria · Analisi · Rush · Woodpecker · Impostazioni.
+ * Order: Library · Analysis · Rush · Woodpecker · Settings.
  * On wide screens it docks to the left as a vertical rail.
  */
 @Component({
@@ -21,6 +22,7 @@ import { AppIconComponent } from '../app-icon/app-icon';
 })
 export class AppTabBarComponent implements OnDestroy {
   protected readonly shell = inject(ShellLayoutService);
+  protected readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly analytics = inject(WoodpeckerAnalyticsService);
   private readonly haptics = inject(HapticsService);

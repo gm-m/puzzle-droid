@@ -5,7 +5,7 @@
         <h1 class="ui-display">{{ vm.pgnName }}</h1>
         @if (availablePgns().length > 1) {
           <label class="dash-pgn-switcher">
-            <span class="sr-only">Cambia raccolta Woodpecker</span>
+            <span class="sr-only">{{ i18n.t('wp.switchCollection') }}</span>
             <select [value]="vm.pgnId" (change)="onPgnSwitch($event)">
               @for (pgn of availablePgns(); track trackByPgn($index, pgn)) {
                 <option [value]="pgn.pgnId">{{ pgn.pgnName }}</option>
@@ -15,12 +15,12 @@
         }
       </div>
       <div class="cycle-badges">
-        <span>Ciclo {{ vm.currentCycle }}</span>
-        <span>Obiettivo {{ vm.targetDays }} giorni</span>
-        <span class="risk-pill" [ngClass]="riskClass(vm.deadlineRisk)">Rischio {{ vm.deadlineRisk }}</span>
+        <span>{{ i18n.t('wp.cycle', { cycle: vm.currentCycle }) }}</span>
+        <span>{{ i18n.t('wp.targetDays', { days: vm.targetDays }) }}</span>
+        <span class="risk-pill" [ngClass]="riskClass(vm.deadlineRisk)">{{ i18n.t('wp.risk', { risk: riskLabel(vm.deadlineRisk) }) }}</span>
       </div>
     </header>
-    <div class="segmented-control dashboard-tabs" role="tablist" aria-label="Statistiche Woodpecker" #tabList>
+    <div class="segmented-control dashboard-tabs" role="tablist" [attr.aria-label]="i18n.t('wp.statsAria')" #tabList>
       @for (tab of tabs; track tab.id; let index = $index) {
         <button type="button" role="tab"
           [id]="'woodpecker-tab-' + tab.id"
@@ -29,7 +29,7 @@
           [tabIndex]="activeTab() === tab.id ? 0 : -1"
           (click)="activeTab.set(tab.id)"
           (keydown)="onTabKeydown($event, index, tabList)">
-          {{ tab.label }}@if (tab.id === 'review' && vm.hardSetQueue.length) {
+          {{ i18n.t(tab.labelKey) }}@if (tab.id === 'review' && vm.hardSetQueue.length) {
           <span> · {{ vm.hardSetQueue.length }}</span>
         }
       </button>
@@ -40,30 +40,30 @@
     <div class="tab-content">
       @let completed = vm.currentCycleStatusCounts.solved + vm.currentCycleStatusCounts.slow;
       @let total = vm.currentCyclePuzzles.length;
-      <section class="progress-card ui-card" aria-label="Progresso del ciclo">
+      <section class="progress-card ui-card" [attr.aria-label]="i18n.t('wp.progressAria')">
         <div class="progress-ring" [style.--progress]="total ? completed / total * 100 + '%' : '0%'"
           [class.has-progress]="completed > 0">
           <div class="progress-ring-label">
             <strong>{{ completed }}<small>/{{ total }}</small></strong>
-            <span>completati</span>
+            <span>{{ i18n.t('wp.completed') }}</span>
           </div>
         </div>
         <dl class="cycle-metrics">
-          <div><dt>Precisione</dt><dd>{{ vm.accuracyPercent }}%</dd></div>
-          <div><dt>Tempo medio</dt><dd>{{ vm.averageSolveTimeSeconds }}s</dd></div>
-          <div><dt>Serie</dt><dd>{{ vm.currentStreak }}</dd></div>
+          <div><dt>{{ i18n.t('wp.accuracy') }}</dt><dd>{{ vm.accuracyPercent }}%</dd></div>
+          <div><dt>{{ i18n.t('wp.avgTime') }}</dt><dd>{{ vm.averageSolveTimeSeconds }}s</dd></div>
+          <div><dt>{{ i18n.t('wp.streak') }}</dt><dd>{{ vm.currentStreak }}</dd></div>
         </dl>
         @if (vm.studyAttempts) {
           <p class="empty-message compact">
-            {{ vm.studyAttempts }} tentativ{{ vm.studyAttempts === 1 ? 'o' : 'i' }} in modalità studio esclus{{ vm.studyAttempts === 1 ? 'o' : 'i' }} dalle medie di velocità.
+            {{ vm.studyAttempts === 1 ? i18n.t('wp.studyExcludedOne') : i18n.t('wp.studyExcludedMany', { count: vm.studyAttempts }) }}
           </p>
         }
       </section>
       @if (themes().length) {
         <section class="ui-card status-overview">
           <div class="section-heading">
-            <h2>Accuratezza per tema</h2>
-            <span class="games-count">tocca per allenare</span>
+            <h2>{{ i18n.t('wp.accuracyByTheme') }}</h2>
+            <span class="games-count">{{ i18n.t('wp.tapToTrain') }}</span>
           </div>
           <ul class="theme-list">
             @for (theme of themes(); track theme.label) {
@@ -87,8 +87,8 @@
       }
       <section class="status-overview ui-card">
         <div class="section-heading">
-          <h2>Stato puzzle</h2>
-          <span class="games-count">ciclo attuale</span>
+          <h2>{{ i18n.t('wp.puzzleStatus') }}</h2>
+          <span class="games-count">{{ i18n.t('wp.currentCycle') }}</span>
         </div>
         <div class="status-seg" aria-hidden="true">
           @for (status of statuses; track status.id) {
@@ -101,12 +101,12 @@
           @for (status of statuses; track status.id) {
             <li>
               <i [class]="'dot seg-' + status.id" aria-hidden="true"></i>
-              {{ status.label }} <b>{{ vm.currentCycleStatusCounts[status.id] }}</b>
+              {{ i18n.t(status.labelKey) }} <b>{{ vm.currentCycleStatusCounts[status.id] }}</b>
             </li>
           }
         </ul>
         <dl class="error-history">
-          <dt>Puzzle sbagliati almeno una volta <small>Tutti i cicli del PGN</small></dt>
+          <dt>{{ i18n.t('wp.wrongOnce') }} <small>{{ i18n.t('wp.allCycles') }}</small></dt>
           <dd>{{ vm.distinctWrongPuzzleCount }}</dd>
         </dl>
       </section>
@@ -114,13 +114,13 @@
         @let points = trend();
         @let today = points[points.length - 1];
         <div class="section-heading trend-heading">
-          <h2>Ultimi 14 giorni</h2>
-          <div class="segmented-control trend-scope" role="group" aria-label="Ambito del grafico">
+          <h2>{{ i18n.t('wp.last14Days') }}</h2>
+          <div class="segmented-control trend-scope" role="group" [attr.aria-label]="i18n.t('wp.trendScopeAria')">
             <button type="button" [attr.aria-pressed]="trendScope() === 'pgn'" (click)="trendScope.set('pgn')">PGN</button>
-            <button type="button" [attr.aria-pressed]="trendScope() === 'global'" (click)="trendScope.set('global')">Globale</button>
+            <button type="button" [attr.aria-pressed]="trendScope() === 'global'" (click)="trendScope.set('global')">{{ i18n.t('wp.global') }}</button>
           </div>
         </div>
-        <ul class="trend-bars" [attr.aria-label]="trendScope() === 'pgn' ? 'Accuracy giornaliera del PGN' : 'Accuracy giornaliera globale'">
+        <ul class="trend-bars" [attr.aria-label]="trendScope() === 'pgn' ? i18n.t('wp.trendAriaPgn') : i18n.t('wp.trendAriaGlobal')">
           @for (point of points; track trackByPoint($index, point)) {
             <li class="trend-col" [title]="trendTitle(point)">
               <span class="sr-only">{{ trendTitle(point) }}</span>
@@ -130,7 +130,7 @@
         </ul>
         <div class="trend-caption">
           <span>{{ trendDay(points[0].label) }}</span>
-          <span>{{ today.attempts ? 'Accuracy · oggi ' + today.accuracy + '%' : 'Oggi · nessun tentativo' }}</span>
+          <span>{{ today.attempts ? i18n.t('wp.todayAcc', { acc: today.accuracy }) : i18n.t('wp.todayNone') }}</span>
           <span>{{ trendDay(today.label) }}</span>
         </div>
       </section>
@@ -141,7 +141,7 @@
     <div class="tab-content">
       <section class="review">
         <div class="section-heading">
-          <h2>Da ripassare</h2>
+          <h2>{{ i18n.t('wp.toReview') }}</h2>
           <span class="games-count">{{ vm.hardSetQueue.length }}</span>
         </div>
         @if (vm.hardSetQueue.length > 0) {
@@ -152,7 +152,7 @@
                 <span class="review-n">{{ puzzle.puzzleIndex + 1 }}</span>
                 <span class="review-copy">
                   <strong>Puzzle {{ puzzle.puzzleIndex + 1 }}</strong>
-                  <small>Scade {{ formatDueDate(puzzle.dueAt) }} · {{ puzzle.wrongAttempts }} err · {{ puzzle.skippedAttempts }} skip · {{ puzzle.averageSolveTimeSeconds }}s medi</small>
+                  <small>{{ i18n.t('wp.due', { date: formatDueDate(puzzle.dueAt) }) }} · {{ puzzle.wrongAttempts }} {{ i18n.t('wp.wrongShort') }} · {{ puzzle.skippedAttempts }} {{ i18n.t('wp.skipShort') }} · {{ puzzle.averageSolveTimeSeconds }}s {{ i18n.t('wp.avgShort') }}</small>
                   @if (puzzle.reasons.length) {
                     <small class="reason-list">{{ puzzle.reasons.join(' · ') }}</small>
                   }
@@ -162,13 +162,13 @@
             }
           </div>
         } @else {
-          <p class="empty-message">Coda di ripasso vuota: nessun puzzle in ripasso al momento.</p>
+          <p class="empty-message">{{ i18n.t('wp.reviewEmpty') }}</p>
         }
       </section>
       @if (vm.failedPuzzles.length > 0) {
         <section class="review">
           <div class="section-heading">
-            <h2>Puzzle critici del ciclo</h2>
+            <h2>{{ i18n.t('wp.criticalPuzzles') }}</h2>
             <span class="games-count">{{ vm.failedPuzzles.length }}</span>
           </div>
           <div class="review-list">
@@ -178,7 +178,7 @@
                 <span class="review-n">{{ failed.puzzleIndex + 1 }}</span>
                 <span class="review-copy">
                   <strong>Puzzle {{ failed.puzzleIndex + 1 }}</strong>
-                  <small>{{ failed.wrongAttempts }} errori · {{ failed.skippedAttempts }} skip · {{ failed.averageSolveTimeSeconds }}s medi · ultimo {{ formatDate(failed.lastAttemptAt) }}</small>
+                  <small>{{ failed.wrongAttempts }} {{ i18n.t('wp.errors') }} · {{ failed.skippedAttempts }} {{ i18n.t('wp.skipShort') }} · {{ failed.averageSolveTimeSeconds }}s {{ i18n.t('wp.avgShort') }} · {{ i18n.t('wp.last') }} {{ formatDate(failed.lastAttemptAt) }}</small>
                 </span>
                 <app-icon name="chevron-right" class="review-chevron"></app-icon>
               </button>
@@ -193,7 +193,7 @@
     <div class="tab-content">
       <section class="cycles">
         <div class="section-heading">
-          <h2>Cicli</h2>
+          <h2>{{ i18n.t('wp.cycles') }}</h2>
         </div>
         @if (vm.cycleTimeline.length > 0) {
           <div class="cycle-list">
@@ -201,32 +201,32 @@
               <article class="cycle-card ui-card">
                 <header>
                   <div>
-                    <h3>Ciclo {{ cycle.cycle }}</h3>
+                    <h3>{{ i18n.t('wp.cycle', { cycle: cycle.cycle }) }}</h3>
                     <p>{{ formatDate(cycle.startedAt) }} → {{ formatDate(cycle.completedAt) }}</p>
                   </div>
-                  <span class="risk-pill" [ngClass]="riskClass(cycle.deadlineRisk)">{{ cycle.deadlineRisk }}</span>
+                  <span class="risk-pill" [ngClass]="riskClass(cycle.deadlineRisk)">{{ riskLabel(cycle.deadlineRisk) }}</span>
                 </header>
                 <div class="progress-track">
                   <span class="progress-fill" [style.width.%]="cycle.progressPercent"></span>
                 </div>
                 <div class="timeline-summary-grid">
                   <p>{{ cycle.solvedCount }}/{{ cycle.gameCount }} · {{ cycle.progressPercent }}%</p>
-                  <p>Acc {{ cycle.accuracyPercent }}% · Err {{ cycle.wrongAttempts }} · Skip {{ cycle.skippedAttempts }}</p>
-                  <p>Tot {{ formatDuration(cycle.totalSolveTimeMs) }} · Media {{ formatDuration(cycle.averageSolveTimeMs) }}</p>
+                  <p>{{ i18n.t('wp.cycle.accLabel', { acc: cycle.accuracyPercent, err: cycle.wrongAttempts, skip: cycle.skippedAttempts }) }}</p>
+                  <p>{{ i18n.t('wp.cycle.timeLabel', { total: formatDuration(cycle.totalSolveTimeMs), avg: formatDuration(cycle.averageSolveTimeMs) }) }}</p>
                 </div>
                 @if (cycle.deltaFromPrevious; as delta) {
                   <div class="cycle-delta-row">
                     <span class="delta-pill" [ngClass]="deltaClass(delta.accuracyPercent)">Δ acc {{ formatDeltaPercent(delta.accuracyPercent) }}</span>
-                    <span class="delta-pill" [ngClass]="deltaClass(delta.totalSolveTimeMs, true)">Δ tempo {{ formatDeltaSeconds(delta.totalSolveTimeMs) }}</span>
+                    <span class="delta-pill" [ngClass]="deltaClass(delta.totalSolveTimeMs, true)">{{ i18n.t('wp.delta.time') }} {{ formatDeltaSeconds(delta.totalSolveTimeMs) }}</span>
                     <span class="delta-pill" [ngClass]="deltaClass(delta.wrongAttempts, true)">Δ err {{ delta.wrongAttempts > 0 ? '+' : '' }}{{ delta.wrongAttempts }}</span>
                     <span class="delta-pill" [ngClass]="deltaClass(delta.skippedAttempts, true)">Δ skip {{ delta.skippedAttempts > 0 ? '+' : '' }}{{ delta.skippedAttempts }}</span>
                   </div>
                 }
                 <details class="timeline-disclosure">
-                  <summary>Dettagli round</summary>
+                  <summary>{{ i18n.t('wp.roundDetails') }}</summary>
                   <div class="timeline-metrics">
                     <div>
-                      <p class="timeline-subtitle">Puzzle più lenti</p>
+                      <p class="timeline-subtitle">{{ i18n.t('wp.slowest') }}</p>
                       @if (cycle.slowestPuzzles.length > 0) {
                         <ul class="mini-list">
                           @for (puzzle of cycle.slowestPuzzles; track trackByPuzzleSummary($index, puzzle)) {
@@ -237,22 +237,22 @@
                           }
                         </ul>
                       } @else {
-                        <p class="empty-message compact">Nessun dato tempi.</p>
+                        <p class="empty-message compact">{{ i18n.t('wp.noTimeData') }}</p>
                       }
                     </div>
                     <div>
-                      <p class="timeline-subtitle">Puzzle più sbagliati</p>
+                      <p class="timeline-subtitle">{{ i18n.t('wp.hardest') }}</p>
                       @if (cycle.hardestPuzzles.length > 0) {
                         <ul class="mini-list">
                           @for (puzzle of cycle.hardestPuzzles; track trackByPuzzleSummary($index, puzzle)) {
                             <li>
                               <span>Puzzle {{ puzzle.puzzleIndex + 1 }}</span>
-                              <strong>{{ puzzle.wrongAttempts }} err · {{ puzzle.skippedAttempts }} skip</strong>
+                              <strong>{{ puzzle.wrongAttempts }} {{ i18n.t('wp.wrongShort') }} · {{ puzzle.skippedAttempts }} {{ i18n.t('wp.skipShort') }}</strong>
                             </li>
                           }
                         </ul>
                       } @else {
-                        <p class="empty-message compact">Nessun puzzle critico nel ciclo.</p>
+                        <p class="empty-message compact">{{ i18n.t('wp.noCritical') }}</p>
                       }
                     </div>
                   </div>
@@ -261,12 +261,12 @@
             }
           </div>
         } @else {
-          <p class="empty-message">Nessun ciclo registrato per questo PGN.</p>
+          <p class="empty-message">{{ i18n.t('wp.noCycles') }}</p>
         }
       </section>
       <details class="cycle-detail ui-card">
         <summary>
-          <span>Dettaglio puzzle del ciclo</span>
+          <span>{{ i18n.t('wp.cyclePuzzleDetail') }}</span>
           <span class="games-count">{{ vm.currentCyclePuzzles.length }}</span>
         </summary>
         @if (vm.currentCyclePuzzles.length > 0) {
@@ -278,39 +278,39 @@
                   <app-status-badge [tone]="statusTone(puzzle.status)">{{ statusLabel(puzzle.status) }}</app-status-badge>
                 </div>
                 <div class="cycle-puzzle-meta">
-                  <p>Tentativi {{ puzzle.attempts }} · Errori {{ puzzle.wrongAttempts }} · Skip {{ puzzle.skippedAttempts }}</p>
-                  <p>Ultimo {{ puzzle.lastElapsedSeconds }}s · Media {{ puzzle.averageSolveTimeSeconds }}s</p>
-                  <p>Ultimo tentativo {{ formatDate(puzzle.lastAttemptAt) }} · Scade {{ formatDueDate(puzzle.dueAt) }}</p>
+                  <p>{{ i18n.t('wp.detail.attemptsMeta', { attempts: puzzle.attempts, errors: puzzle.wrongAttempts, skip: puzzle.skippedAttempts }) }}</p>
+                  <p>{{ i18n.t('wp.detail.timeMeta', { last: puzzle.lastElapsedSeconds, avg: puzzle.averageSolveTimeSeconds }) }}</p>
+                  <p>{{ i18n.t('wp.detail.dateMeta', { last: formatDate(puzzle.lastAttemptAt), due: formatDueDate(puzzle.dueAt) }) }}</p>
                 </div>
               </article>
             }
           </div>
         } @else {
-          <p class="empty-message">Avvia un ciclo Woodpecker per vedere lo stato puzzle per puzzle.</p>
+          <p class="empty-message">{{ i18n.t('wp.startHint') }}</p>
         }
       </details>
     </div>
   </div>
   @if (vm.hasResumeSession && vm.resumePuzzleIndex !== null) {
     <button type="button" class="resume-button"
-      [attr.aria-label]="'Riprendi dal puzzle ' + (vm.resumePuzzleIndex + 1)"
+      [attr.aria-label]="i18n.t('wp.resumeAria', { index: vm.resumePuzzleIndex + 1 })"
       (click)="resumeWoodpecker(vm)">
       <app-icon name="play"></app-icon>
-      Riprendi
+      {{ i18n.t('wp.resume') }}
     </button>
   }
 } @else {
   <div class="dash-title">
     <p class="ui-kicker">WOODPECKER</p>
-    <h1 class="ui-display">Statistiche</h1>
+    <h1 class="ui-display">{{ i18n.t('wp.statsTitle') }}</h1>
   </div>
   <section class="empty-box">
     <span class="empty-glyph" aria-hidden="true">♞</span>
     <app-empty-state
-      title="Ripeti, riconosci, migliora"
-      description="Risolvi la stessa raccolta in cicli sempre più brevi. Confronta tempi ed errori alla fine di ogni ciclo.">
-      <p>Matto in una · 60 esercizi<br>Inizia con 3 al giorno per 28 giorni.</p>
-      <a routerLink="/analysis" [queryParams]="{ resumeWoodpecker: 1, pgnId: 'famous-tactics-matto-in-una.pgn', puzzleIndex: 0 }" class="ui-btn accent">Inizia il primo ciclo</a>
+      [title]="i18n.t('wp.emptyTitle')"
+      [description]="i18n.t('wp.emptyDesc')">
+      <p>{{ i18n.t('wp.emptyHint1') }}<br>{{ i18n.t('wp.emptyHint2') }}</p>
+      <a routerLink="/analysis" [queryParams]="{ resumeWoodpecker: 1, pgnId: 'famous-tactics-matto-in-una.pgn', puzzleIndex: 0 }" class="ui-btn accent">{{ i18n.t('wp.startFirstCycle') }}</a>
     </app-empty-state>
     @if (availablePgns().length > 0) {
       <div class="pgn-links">

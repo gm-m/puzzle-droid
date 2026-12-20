@@ -3,7 +3,8 @@ import { exportDocument } from '../../utils/document-export';
 import { Component, inject, signal } from '@angular/core';
 import type { Key } from 'chessground/types';
 import { SettingsService } from '../../services/settings.service';
-import { AppSettings } from '../../models/settings.models';
+import { AppLanguage, AppSettings } from '../../models/settings.models';
+import { I18nService } from '../../i18n/i18n.service';
 import { WoodpeckerAnalyticsService } from '../../services/woodpecker-analytics.service';
 import { ChessBoardComponent } from '../chess-board/chess-board';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
@@ -17,6 +18,7 @@ import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
 })
 export class SettingsPanelComponent {
   private readonly settingsService = inject(SettingsService);
+  protected readonly i18n = inject(I18nService);
   private readonly woodpeckerAnalytics = inject(WoodpeckerAnalyticsService);
 
   readonly previewFen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
@@ -34,7 +36,7 @@ export class SettingsPanelComponent {
   }
 
   rememberBackup() {
-    const date = new Date().toLocaleString('it-IT');
+    const date = this.i18n.formatDate(new Date());
     this.lastBackup.set(date);
     this.webDownload.set(false);
     try { localStorage.setItem('puzzle-droid-backup-date',date); } catch { /* Optional metadata. */ }
@@ -44,6 +46,11 @@ export class SettingsPanelComponent {
 
   updateSetting<K extends keyof AppSettings>(key: K, value: AppSettings[K]): void {
     this.settingsService.updateSettings({ [key]: value });
+  }
+
+  onLanguageChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value as AppLanguage;
+    this.i18n.setLanguage(value);
   }
   
   onThemeChange(event: Event): void {
@@ -91,23 +98,31 @@ export class SettingsPanelComponent {
   confirmResetSettings(): void {
     this.settingsService.resetToDefault();
     this.closeResetConfirmation();
-    this.setBackupFeedback('Impostazioni ripristinate ai valori predefiniti.', 'success');
+    this.setBackupFeedback(this.i18n.t('settings.reset.done'), 'success');
   }
 
   async exportBackup(): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     this.webDownload.set(false);
-    this.setBackupFeedback('Preparazione del backup…');
+    this.setBackupFeedback(this.i18n.t('settings.backup.preparing'));
     try {
       const payload = await this.woodpeckerAnalytics.exportBackupBundle();
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
       const message = await exportDocument('puzzle-droid-backup-' + timestamp + '.json', payload);
-      if (message === 'File salvato.') this.rememberBackup();
-      if (message.startsWith('Download')) this.webDownload.set(true);
-      this.setBackupFeedback(message);
+      if (message === 'File salvato.') {
+        this.rememberBackup();
+        this.setBackupFeedback(this.i18n.t('settings.backup.saved'));
+      } else if (message === 'Salvataggio annullato.') {
+        this.setBackupFeedback(this.i18n.t('settings.backup.cancelled'));
+      } else if (message.startsWith('Download')) {
+        this.webDownload.set(true);
+        this.setBackupFeedback(this.i18n.t('settings.backup.downloadStarted'));
+      } else {
+        this.setBackupFeedback(message);
+      }
     } catch {
-      this.setBackupFeedback('Esportazione non riuscita. Controlla lo spazio disponibile.', 'error');
+      this.setBackupFeedback(this.i18n.t('settings.backup.exportError'), 'error');
     } finally { this.busy.set(false); }
   }
 
@@ -118,16 +133,16 @@ export class SettingsPanelComponent {
     if (!file || this.busy()) return;
     this.busy.set(true);
     this.webDownload.set(false);
-    this.setBackupFeedback('Verifica del backup…');
+    this.setBackupFeedback(this.i18n.t('settings.backup.verifying'));
     try {
       this.preview.set(await this.woodpeckerAnalytics.previewBackup(await file.text()));
       this.setBackupFeedback('');
     } catch {
-      this.setBackupFeedback('File illeggibile, incompleto o non supportato. Nessun dato modificato.', 'error');
+      this.setBackupFeedback(this.i18n.t('settings.backup.importError'), 'error');
     } finally { this.busy.set(false); }
   }
 
-  formatDate(date: number) { return new Date(date).toLocaleString('it-IT'); }
+  formatDate(date: number) { return this.i18n.formatDate(date); }
 
   async confirmDataChange(): Promise<void> {
     const data = this.preview();
@@ -137,7 +152,7 @@ export class SettingsPanelComponent {
       if (data) await this.woodpeckerAnalytics.restore(data);
       else await this.woodpeckerAnalytics.eraseDeviceData();
     } catch {
-      this.setBackupFeedback('Operazione non riuscita. Controlla lo spazio e riprova.', 'error');
+      this.setBackupFeedback(this.i18n.t('settings.backup.operationError'), 'error');
       this.busy.set(false);
       this.erase.set(false);
       this.preview.set(null);

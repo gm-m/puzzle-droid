@@ -1,4 +1,5 @@
-import { Component, ElementRef, Input, OnChanges, SimpleChanges, ViewChild, output } from '@angular/core';
+import { Component, ElementRef, Input, OnChanges, SimpleChanges, ViewChild, inject, output } from '@angular/core';
+import { I18nService } from '../../../i18n/i18n.service';
 import { AppIconComponent } from '../app-icon/app-icon';
 
 @Component({
@@ -9,6 +10,7 @@ import { AppIconComponent } from '../app-icon/app-icon';
   styleUrl: './app-dialog.scss',
 })
 export class AppDialogComponent implements OnChanges {
+  protected readonly i18n = inject(I18nService);
   private static nextId = 0;
 
   @Input() open = false;
