@@ -1,6 +1,6 @@
 import { ActivityService } from '../../services/activity.service';
 import { exportDocument } from '../../utils/document-export';
-import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, effect, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Chess } from 'chess.js';
 import type { Move as ChessMove } from 'chess.js';
@@ -57,6 +57,7 @@ import { OnboardingGuideComponent } from '../ui/onboarding-guide/onboarding-guid
 
 import type { Mistake } from '../../services/refutation.service';
 
+import { SharedPgnService } from '../../services/shared-pgn.service';
 import { SparringStateService } from '../../services/sparring-state.service';
 
 import { updatePuzzleStatsOnSuccess, updatePuzzleStatsOnFailure } from '../../utils/woodpecker-srs';
@@ -216,6 +217,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     void this.router.navigate(['/board-editor'], fen ? { state: { editorFen: fen } } : undefined);
   }
   readonly sparring = inject(SparringStateService);
+  private readonly sharedPgn = inject(SharedPgnService);
   readonly mistake = signal<Mistake | null>(null);
   readonly puzzleMessage = signal('');
   readonly currentPgnComment = signal('');
@@ -616,6 +618,15 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
       const timer = setInterval(() => this.updatePuzzleClock(startedAt), 1000);
       onCleanup(() => clearInterval(timer));
+    });
+
+    effect(() => {
+      const text = this.sharedPgn.pending();
+      if (text === null || this.activeView() !== 'analysis') return;
+      untracked(() => {
+        this.sharedPgn.pending.set(null);
+        this.openSharedPgn(text);
+      });
     });
 
     effect(() => {
@@ -1883,6 +1894,21 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.pgnFeedback.set('');
     this.syncGameState();
     this.analyzePosition();
+  }
+
+  private openSharedPgn(text: string): void {
+    const blocks = pgnParser.splitPgnIntoGames(text.slice(Math.max(0, text.search(/^[ \t]*\[\w+\s+"/m))));
+    const game = blocks.length > 0 ? pgnParser.parseSinglePgnGame(blocks[0], 'shared', 0) : null;
+    if (!game || (game.uciMoves.length === 0 && !game.headers?.['FEN'])) {
+      this.showToast(this.i18n.t('ws.shared.invalid'), 'error');
+      return;
+    }
+    this.guessGame.set(null);
+    this.resumePractice();
+    this.recap.set('');
+    this.applyPgn(blocks[0], true);
+    const name = game.white && game.black ? `${game.white} – ${game.black}` : 'PGN';
+    this.showToast(this.i18n.t(blocks.length > 1 ? 'ws.shared.openedFirst' : 'ws.shared.opened', { name, count: blocks.length }), 'success');
   }
 
   applyPgn(rawPgn: string, startAtInitialPosition = false): void {

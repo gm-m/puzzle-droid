@@ -9,6 +9,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { ChessWorkspaceComponent } from './test';
 import type { LibraryGameSelection } from '../library-panel/library-panel';
 import { SettingsService } from '../../services/settings.service';
+import { SharedPgnService } from '../../services/shared-pgn.service';
 import { StockfishService } from '../../services/stockfish.service';
 import { WoodpeckerAnalyticsService } from '../../services/woodpecker-analytics.service';
 import { LibraryStorageService } from '../../services/library-storage.service';
@@ -174,6 +175,44 @@ describe('ChessWorkspaceComponent', () => {
       await Promise.resolve();
       expect(engine.analyze).not.toHaveBeenCalled();
       expect(component.studyThreatStatus()).toBe('idle');
+    });
+  });
+
+  describe('PGN shared by another app', () => {
+    const pgn = '[Event "Live Chess"]\n[Site "Chess.com"]\n[White "Anna"]\n[Black "Bruno"]\n[Result "1-0"]\n[CurrentPosition "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -"]\n[TimeControl "600"]\n\n1. e4 {[%clk 0:09:58]} 1... e5 {[%clk 0:09:55.1]} 2. Nf3 {[%clk 0:09:50]} 1-0';
+    const receive = async (text: string) => {
+      await TestBed.inject(SharedPgnService).receive(text);
+      TestBed.tick();
+    };
+
+    it('should open it from the first move and leave an active puzzle', async () => {
+      component.onLibraryGameSelected({
+        itemId: 'missing', gameId: 'g1', mode: 'puzzle', initialFen: '3k4/8/3K4/8/8/8/8/R7 w - - 0 1', fullUciHistory: ['a1a8'], positions: [],
+      } as unknown as Parameters<typeof component.onLibraryGameSelected>[0]);
+      expect(component.isPuzzleMode()).toBe(true);
+      await receive(`Guarda la partita!\n${pgn}`);
+
+      expect(routerNavigateSpy).toHaveBeenCalledWith(['/analysis']);
+      expect(component.isPuzzleMode()).toBe(false);
+      expect(component.moveHistory()).toEqual(['e2e4', 'e7e5', 'g1f3']);
+      expect(component.moveCursor()).toBe(0);
+      expect(component.toastMessage()).toContain('Anna – Bruno');
+      expect(TestBed.inject(SharedPgnService).pending()).toBeNull();
+    });
+
+    it('should keep the current game when the shared text is only a link', async () => {
+      component.applyPgn(pgn);
+      await receive('https://www.chess.com/game/live/123');
+
+      expect(component.moveHistory().length).toBe(3);
+      expect(component.toastTone()).toBe('error');
+    });
+
+    it('should open the first of several games', async () => {
+      await receive(`${pgn}\n\n${pgn.replace('Anna', 'Carla')}`);
+
+      expect(component.toastMessage()).toContain('prima di 2');
+      expect(component.moveHistory().length).toBe(3);
     });
   });
 

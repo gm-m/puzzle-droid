@@ -7,6 +7,7 @@ import { I18nService } from './i18n/i18n.service';
 import { NativeShellService } from './services/native-shell.service';
 import { NavigationService } from './services/navigation.service';
 import { SettingsService } from './services/settings.service';
+import { SharedPgnService } from './services/shared-pgn.service';
 import { ShellLayoutService } from './services/shell-layout.service';
 
 @Component({
@@ -24,6 +25,7 @@ export class App {
     inject(SettingsService);
     inject(NavigationService);
     inject(NativeShellService).init();
+    inject(SharedPgnService).init();
   }
 
   /** Space pages must leave free below / left of the tab bar (0 when hidden). */
