@@ -17,6 +17,7 @@ import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { read } from 'chessground/fen';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
+import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 import type { BoardShape } from '../../utils/pgn-annotations';
 
@@ -307,15 +308,21 @@ export class ChessBoardComponent implements AfterViewInit, OnChanges {
         ? [{ orig: this.bestMoveArrow.from, dest: this.bestMoveArrow.to, brush: this.arrowColor }]
         : [];
 
-    const studyOverlay = this.studyShapes.map((shape) => ({
+    const studyOverlay: DrawShape[] = this.studyShapes.map((shape) => ({
       orig: shape.orig,
       ...(shape.dest ? { dest: shape.dest } : {}),
       brush: shape.brush,
       ...(shape.lineWidth ? { modifiers: { lineWidth: shape.lineWidth } } : {}),
     }));
 
+    // Without a brush chessground draws the label in the corner of the square, clear of the piece.
+    const labels = this.studyShapes
+      .filter((shape) => shape.label)
+      .map((shape): DrawShape => ({ orig: shape.orig, label: { text: shape.label!, fill: '#1f2328' } }));
+
     return [
       ...studyOverlay,
+      ...labels,
       ...(this.puzzleHintSquare ? [{ orig: this.puzzleHintSquare, brush: 'yellow' as const }] : []),
       ...engineArrows,
     ];

@@ -7,6 +7,7 @@ export interface BoardShape {
   dest?: Key;
   brush: BoardShapeBrush;
   lineWidth?: number;
+  label?: string;
 }
 
 export interface ParsedPgnComment {

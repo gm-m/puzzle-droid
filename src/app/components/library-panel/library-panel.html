@@ -10,15 +10,6 @@
         <button
           type="button"
           class="ui-icon-btn"
-          [attr.aria-label]="settings().darkMode ? i18n.t('library.theme.toLight') : i18n.t('library.theme.toDark')"
-          [title]="settings().darkMode ? i18n.t('library.theme.light') : i18n.t('library.theme.dark')"
-          (click)="toggleTheme()"
-          >
-          <app-icon [name]="settings().darkMode ? 'sun' : 'moon'"></app-icon>
-        </button>
-        <button
-          type="button"
-          class="ui-icon-btn"
           [attr.aria-label]="i18n.t('library.pastePgn.aria')"
           [title]="i18n.t('library.pastePgn.title')"
           (click)="openPastePgn()"

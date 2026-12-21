@@ -17,6 +17,7 @@ export interface KingZoneAnalysis {
 
 export interface PieceFocusAnalysis {
   square: Key;
+  type: PieceSymbol;
   pieceName: string;
   attacks: Key[];
   defends: Key[];
@@ -52,6 +53,15 @@ const PIECE_VALUES: Record<PieceSymbol, number> = {
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 
+/** Material `side` wins by starting the best exchange on `square`; consumes the pieces of `chess`. */
+function exchangeGain(chess: Chess, square: Square, side: Color, targetValue: number): number {
+  const attackers = chess.attackers(square, side).map((from) => ({ from, value: PIECE_VALUES[chess.get(from)!.type] }));
+  if (attackers.length === 0) return 0;
+  const cheapest = attackers.reduce((best, attacker) => (attacker.value < best.value ? attacker : best));
+  chess.remove(cheapest.from);
+  return Math.max(0, targetValue - exchangeGain(chess, square, side === 'w' ? 'b' : 'w', cheapest.value));
+}
+
 export function analyzeVulnerablePieces(fen: string, perspective: 'white' | 'black'): VulnerablePiecesAnalysis {
   const chess = new Chess();
   try {
@@ -74,15 +84,7 @@ export function analyzeVulnerablePieces(fen: string, perspective: 'white' | 'bla
       const attackers = chess.attackers(sq, enemyColor);
       if (attackers.length === 0) continue;
 
-      const defenders = chess.attackers(sq, piece.color);
-      const myValue = PIECE_VALUES[piece.type];
-      const attackedByCheaperPiece = attackers.some((attackerSq) => {
-        const attacker = chess.get(attackerSq);
-        return attacker ? PIECE_VALUES[attacker.type] < myValue : false;
-      });
-
-      const isVulnerable = defenders.length === 0 || attackers.length > defenders.length || attackedByCheaperPiece;
-      if (!isVulnerable) continue;
+      if (exchangeGain(new Chess(fen), sq, enemyColor, PIECE_VALUES[piece.type]) <= 0) continue;
 
       if (piece.color === myColor) {
         ownAtRisk.push(sq as Key);
@@ -228,6 +230,7 @@ export function analyzePieceFocus(fen: string, square: Key): PieceFocusAnalysis 
 
   return {
     square,
+    type: piece.type,
     pieceName,
     attacks,
     defends,

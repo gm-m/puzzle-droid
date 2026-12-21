@@ -828,6 +828,7 @@ button {
 }
 
 .toggle,
+.coach-trigger,
 .quick-menu-trigger {
   justify-self: start;
   border: 1px solid var(--line);
@@ -1063,6 +1064,19 @@ button {
 
 .history-utility-actions {
   grid-template-columns: repeat(2, var(--control-height));
+
+  &.with-coach {
+    grid-template-columns: repeat(3, var(--control-height));
+  }
+}
+
+.coach-tools {
+  margin-bottom: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-md);
 }
 
 .library-game-nav {
@@ -1074,6 +1088,7 @@ button {
 
 .history-nav .history-icon-button,
 .position-action-button,
+.coach-trigger,
 .quick-menu-trigger {
   width: var(--control-height);
   min-width: var(--control-height);
@@ -1090,6 +1105,12 @@ button {
   border: 1px solid var(--primary-border);
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+.coach-trigger.active {
+  border-color: var(--accent);
+  background: var(--primary-soft);
+  color: var(--accent);
 }
 
 .quick-menu-trigger {
@@ -1402,5 +1423,12 @@ button {
   .quick-menu {
     left: 0;
     right: 0;
+  }
+}
+
+@media (max-width: 400px) {
+  .history-nav {
+    --control-height: 40px;
+    gap: var(--space-1);
   }
 }

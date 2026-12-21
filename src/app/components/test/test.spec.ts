@@ -115,6 +115,68 @@ describe('ChessWorkspaceComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  describe('analysis study tools', () => {
+    const fen = 'r4rk1/pp1bnppp/1qn1p3/3pP3/3P4/P2B1N2/1P3PPP/R2Q1RK1 w - - 0 15';
+    const threat = { multipv: 1, depth: 10, score: { type: 'cp' as const, value: -100 }, pv: ['b6b2'] };
+    let engine: { analyze: Mock; stop: Mock };
+
+    beforeEach(() => {
+      engine = TestBed.inject(StockfishService) as unknown as typeof engine;
+      component.applyFen(fen);
+      settingsValue['multiPvArrows'] = true;
+      component.lines.set([{ multipv: 1, depth: 10, score: { type: 'cp', value: 30 }, pv: ['d1d2'] }]);
+    });
+
+    it('should show one tool at a time and hide engine arrows only while a tool is active', () => {
+      component.toggleCoach();
+      expect(component.studyBoardShapes()).toEqual([]);
+      component.selectCoachTool('inactive');
+      expect(component.studyBoardShapes().map((shape) => shape.orig)).toEqual(['d7']);
+      expect(component.studyCoachAnalysis().summary).toContain('Alfiere d7');
+      expect(component.multiPvArrows()).toEqual([]);
+
+      component.selectCoachTool('kingZone');
+      expect(component.studyCoachAnalysis().summary).toContain('Re nero');
+      expect(component.studyCoachAnalysis().summary).not.toContain('Alfiere');
+
+      component.toggleCoach();
+      expect(component.studyBoardShapes()).toEqual([]);
+      expect(component.coachTool()).toBeNull();
+    });
+
+    it('should pause a running analysis for the threat, resume it and refresh the threat after a move', async () => {
+      evaluatePositionSpy.mockResolvedValue(threat);
+      component.toggleCoach();
+      component.isAnalyzing.set(true);
+      engine.analyze.mockClear();
+      component.selectCoachTool('threat');
+      expect(engine.stop).toHaveBeenCalled();
+      expect(engine.analyze).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(engine.analyze).toHaveBeenCalledTimes(1));
+      expect(component.studyThreatShapes()[0]).toMatchObject({ orig: 'b6', dest: 'b2' });
+
+      component.onBoardMove({ from: 'd1', to: 'd2' });
+      expect(component.studyThreatShapes()).toEqual([]);
+      await vi.waitFor(() => expect(component.studyThreatStatus()).toBe('active'));
+      expect(evaluatePositionSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not restart the engine when the threat is interrupted by leaving the analysis', async () => {
+      let resolveThreat!: (line: null) => void;
+      evaluatePositionSpy.mockReturnValue(new Promise((resolve) => { resolveThreat = resolve; }));
+      component.toggleCoach();
+      component.isAnalyzing.set(true);
+      component.selectCoachTool('threat');
+      engine.analyze.mockClear();
+      (component as unknown as { applyViewState(view: string): void }).applyViewState('library');
+      resolveThreat(null);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(engine.analyze).not.toHaveBeenCalled();
+      expect(component.studyThreatStatus()).toBe('idle');
+    });
+  });
+
   it('should render a single analysis panel instance', () => {
     const panels = fixture.nativeElement.querySelectorAll('app-analysis-panel');
 

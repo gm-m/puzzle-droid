@@ -200,3 +200,27 @@ test('keeps the analysis board layout when playing from a position', async ({pag
     }
   }
 });
+
+test('shows the study tools in analysis without horizontal scrolling on a phone', async ({ page }) => {
+  page.setDefaultTimeout(8000);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/analysis');
+  await page.locator('cg-board').waitFor();
+  await page.locator('.onboarding-hint-close').click();
+  const trigger = page.getByRole('button', { name: 'Strumenti di studio' });
+  expect(await page.locator('app-coach-tools').count()).toBe(0);
+  await trigger.click();
+  const status = page.locator('app-coach-tools [role=status]');
+  await page.getByRole('button', { name: 'Inattivi', exact: true }).click();
+  await status.filter({ hasText: 'da sviluppare' }).waitFor();
+  await page.getByRole('button', { name: 'Minaccia', exact: true }).click();
+  await status.filter({ hasText: 'Minaccia se passi' }).waitFor({ timeout: 20000 });
+  expect(await page.getByRole('button', { name: 'Inattivi', exact: true }).getAttribute('aria-pressed')).toBe('false');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  for (const name of ['Focus', 'Apri azioni rapide']) {
+    const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(348);
+  }
+  await trigger.click();
+  await page.locator('app-coach-tools').waitFor({ state: 'detached' });
+});

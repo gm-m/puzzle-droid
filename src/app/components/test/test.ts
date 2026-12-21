@@ -70,6 +70,8 @@ import {
   flipFenForNullMove,
   type ProgressiveHint,
 } from '../../utils/board-coach';
+import { analyzePieceActivity, type PieceActivity } from '../../utils/piece-activity';
+import type { CoachTool } from '../coach-tools/coach-tools';
 import {
   buildVariationPreview,
   collectStudyVariationChips,
@@ -223,7 +225,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly showBestMoveArrow = signal(false);
   readonly bestMoveArrow = signal<{ from: Key; to: Key } | null>(null);
   readonly multiPvArrows = computed<BoardArrow[]>(() => {
-    if (!this.settings().multiPvArrows || this.isEngineHidden() || this.arePuzzlePiecesHidden()) {
+    if (!this.settings().multiPvArrows || this.isEngineHidden() || this.arePuzzlePiecesHidden() || this.activeCoachTool()) {
       return [];
     }
     const seen = new Set<string>();
@@ -260,6 +262,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly studyAwaitingContinue = signal(false);
   readonly studyPendingAutoMovePly = signal<number | null>(null);
   readonly studyShowVulnerable = signal(false);
+  readonly studyShowInactive = signal(false);
   readonly studyShowKingZone = signal(false);
   readonly studyShowPieceFocus = signal(false);
   readonly studySelectedSquare = signal<Key | null>(null);
@@ -274,6 +277,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly studyThreatSummary = signal('');
   readonly studyThreatShapes = signal<BoardShape[]>([]);
   private threatGeneration = 0;
+  readonly coachOpen = signal(false);
+  readonly coachTool = signal<CoachTool | null>(null);
+  private readonly isAnalysisContext = computed(() => !this.isPuzzleMode() || this.isPuzzleSurrendered());
+  /** The single overlay chosen in analysis; puzzles in study mode combine their own toggles instead. */
+  readonly activeCoachTool = computed(() => (this.isAnalysisContext() && this.coachOpen() ? this.coachTool() : null));
 
   readonly studyMainlineNodes = computed<PgnMoveNode[]>(() => {
     const root = this.studyPgnTree();
@@ -297,7 +305,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     return '';
   });
   readonly isStudyCoachAllowed = computed(
-    () => this.isPuzzleMode() && this.isStudyMode() && !this.arePuzzlePiecesHidden() && this.woodpeckerSession() === null,
+    () =>
+      this.isAnalysisContext()
+        ? this.coachOpen()
+        : this.isStudyMode() && !this.arePuzzlePiecesHidden() && this.woodpeckerSession() === null,
   );
   readonly studyWoodpeckerStatsNote = computed(() =>
     this.isPuzzleMode() && this.isStudyMode() && this.woodpeckerSession() !== null
@@ -364,8 +375,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     const orientation = this.boardOrientation();
     const shapes: BoardShape[] = [];
     const parts: string[] = [];
+    const isAnalysis = this.isAnalysisContext();
+    const tool = this.activeCoachTool();
 
-    if (this.studyShowVulnerable()) {
+    if (isAnalysis ? tool === 'vulnerable' : this.studyShowVulnerable()) {
       const vuln = analyzeVulnerablePieces(fen, orientation);
       shapes.push(...vuln.shapes);
       if (vuln.enemyTargets.length > 0 || vuln.ownAtRisk.length > 0) {
@@ -378,7 +391,25 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       }
     }
 
-    if (this.studyShowKingZone()) {
+    if (isAnalysis ? tool === 'inactive' : this.studyShowInactive()) {
+      const activity = analyzePieceActivity(fen, orientation);
+      shapes.push(...activity.shapes);
+      const describe = (key: 'ws.coach.inactive' | 'ws.coach.undeveloped', pieces: PieceActivity[], withScore: boolean) => {
+        for (const color of ['white', 'black'] as const) {
+          const list = pieces
+            .filter((piece) => piece.color === color)
+            .map((piece) => `${this.i18n.t(`board.piece.${piece.type}`)} ${piece.square}${withScore ? ` (${piece.score})` : ''}`);
+          if (list.length > 0) {
+            parts.push(this.i18n.t(key, { side: this.i18n.t(color === 'white' ? 'common.white' : 'common.black'), list: list.join(', ') }));
+          }
+        }
+      };
+      describe('ws.coach.undeveloped', activity.undeveloped, false);
+      describe('ws.coach.inactive', activity.inactive, true);
+      if (activity.undeveloped.length + activity.inactive.length === 0) parts.push(this.i18n.t('ws.coach.noInactive'));
+    }
+
+    if (isAnalysis ? tool === 'kingZone' : this.studyShowKingZone()) {
       const targetKing: 'white' | 'black' = orientation === 'white' ? 'black' : 'white';
       const zone = analyzeKingZone(fen, targetKing);
       shapes.push(...zone.shapes);
@@ -392,14 +423,17 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       }
     }
 
-    if (this.studyShowPieceFocus()) {
+    if (isAnalysis ? tool === 'pieceFocus' : this.studyShowPieceFocus()) {
       const selectedSq = this.studySelectedSquare();
-      if (selectedSq) {
-        const focus = analyzePieceFocus(fen, selectedSq);
-        if (focus) {
-          shapes.push(...focus.shapes);
-          parts.push(focus.summary);
-        }
+      const focus = selectedSq ? analyzePieceFocus(fen, selectedSq) : null;
+      if (focus) {
+        shapes.push(...focus.shapes);
+        const relations: string[] = [];
+        if (focus.attacks.length > 0) relations.push(this.i18n.t('ws.coach.attacks', { list: focus.attacks.join(', ') }));
+        if (focus.defends.length > 0) relations.push(this.i18n.t('ws.coach.defends', { list: focus.defends.join(', ') }));
+        parts.push(
+          `${this.i18n.t(`board.piece.${focus.type}`)} ${focus.square}: ${relations.join(' · ') || this.i18n.t('ws.coach.noRelations')}`,
+        );
       } else {
         parts.push(this.i18n.t('ws.coach.tapPiece'));
       }
@@ -415,7 +449,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (this.arePuzzlePiecesHidden()) {
       return [];
     }
-    const commentShapes = this.showCurrentPgnComment() ? this.parsedPgnComment().shapes : [];
+    const commentShapes = this.showCurrentPgnComment() && !this.activeCoachTool() ? this.parsedPgnComment().shapes : [];
     const hintShapes = this.studyProgressiveHint()?.shapes ?? [];
     const mistakeShapes = this.studyAuthorMistake()?.shapes ?? [];
     return [
@@ -652,6 +686,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.clearToast();
     this.onboarding.cancelTour();
     this.shell.tabBarVisible.set(true);
+    this.threatGeneration += 1;
     this.stockfish.destroy();
   }
 
@@ -891,7 +926,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   onVisibilityChange() {
     if (document.hidden) {
       this.pausePractice();
-      if (!this.isPuzzleMode()) this.stockfish.stop();
+      if (!this.isPuzzleMode()) this.stopEngine();
     } else if (this.activeView() === 'analysis' && !this.isPuzzleMode() && !this.guessGame()) {
       this.analyzePosition();
     }
@@ -1051,7 +1086,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       }
       event.preventDefault();
       if (this.isAnalyzing()) {
-        this.stockfish.stop();
+        this.stopEngine();
         this.isAnalyzing.set(false);
       } else {
         this.analyzePosition();
@@ -1516,7 +1551,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.pgnFeedback.set('');
     this.syncGameState();
     this.setActiveView('analysis');
-    if (selection.guessGame) { this.stockfish.stop(); this.guessGame.set(selection.guessGame); return; }
+    if (selection.guessGame) { this.stopEngine(); this.guessGame.set(selection.guessGame); return; }
     this.analyzePosition();
 
     if (selection.mode === 'puzzle') {
@@ -1942,6 +1977,16 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
+    this.studySelectedSquare.set(null);
+    this.clearStudyThreat();
+    if (this.activeCoachTool() === 'threat') {
+      void this.showThreatThenAnalyze();
+      return;
+    }
+    this.startEngineAnalysis();
+  }
+
+  private startEngineAnalysis(): void {
     const hasStarted = this.stockfish.analyze(this.chess.fen(), {
       depth: this.depth(),
       multiPv: this.multiPv(),
@@ -2459,6 +2504,28 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.studyShowVulnerable.update((v) => !v);
   }
 
+  toggleStudyInactive(): void {
+    if (!this.isStudyCoachAllowed()) return;
+    this.studyShowInactive.update((v) => !v);
+  }
+
+  toggleCoach(): void {
+    this.selectCoachTool(null);
+    this.coachOpen.update((open) => !open);
+  }
+
+  selectCoachTool(tool: CoachTool | null): void {
+    const interruptedAnalysis = this.studyThreatStatus() === 'loading' && this.isAnalyzing();
+    this.clearStudyThreat();
+    this.studySelectedSquare.set(null);
+    this.coachTool.set(tool);
+    if (this.activeCoachTool() === 'threat') {
+      void this.showThreatThenAnalyze();
+    } else if (interruptedAnalysis) {
+      this.startEngineAnalysis();
+    }
+  }
+
   toggleStudyKingZone(): void {
     if (!this.isStudyCoachAllowed()) return;
     this.studyShowKingZone.update((v) => !v);
@@ -2473,7 +2540,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   onBoardSquareSelected(square: Key | null): void {
-    if (!this.isStudyCoachAllowed() || !this.studyShowPieceFocus()) {
+    const isFocusOn = this.isAnalysisContext() ? this.coachTool() === 'pieceFocus' : this.studyShowPieceFocus();
+    if (!this.isStudyCoachAllowed() || !isFocusOn) {
       return;
     }
     this.studySelectedSquare.set(square);
@@ -2486,6 +2554,26 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
 
+    await this.computeThreat();
+  }
+
+  /** The threat probe would be refused while the main search runs, so it goes first and the search follows. */
+  private async showThreatThenAnalyze(): Promise<void> {
+    const resumeAnalysis = this.isAnalyzing();
+    if (resumeAnalysis) this.stockfish.stop();
+    if ((await this.computeThreat()) && resumeAnalysis) this.startEngineAnalysis();
+  }
+
+  private stopEngine(): void {
+    if (this.studyThreatStatus() === 'loading') {
+      this.clearStudyThreat();
+      this.coachTool.set(null);
+    }
+    this.stockfish.stop();
+  }
+
+  /** Resolves false when the position or the tool changed while the threat was being computed. */
+  private async computeThreat(): Promise<boolean> {
     const fen = this.currentFen();
     const cursor = this.moveCursor();
     const nullFen = flipFenForNullMove(fen);
@@ -2493,7 +2581,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.studyThreatStatus.set('unavailable');
       this.studyThreatSummary.set(this.i18n.t('ws.threat.unavailable'));
       this.studyThreatShapes.set([]);
-      return;
+      return true;
     }
 
     const token = ++this.threatGeneration;
@@ -2508,7 +2596,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.moveCursor() !== cursor ||
       !this.isStudyCoachAllowed()
     ) {
-      return;
+      return false;
     }
 
     const threatUci = line?.pv?.[0] ?? '';
@@ -2517,7 +2605,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.studyThreatStatus.set('unavailable');
       this.studyThreatSummary.set(this.i18n.t('ws.threat.engineMissing'));
       this.studyThreatShapes.set([]);
-      return;
+      return true;
     }
 
     const san = this.toSanHistory(nullFen, [threatUci])[0] ?? threatUci;
@@ -2525,6 +2613,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.studyThreatStatus.set('active');
     this.studyThreatShapes.set([{ orig: parsed.from, dest: parsed.to, brush: 'red', lineWidth: 10 }]);
     this.studyThreatSummary.set(this.i18n.t('ws.threat.ifPass', { san, score: scoreText }));
+    return true;
   }
 
   onStudyReferenceHover(shapes: BoardShape[]): void {
@@ -3975,7 +4064,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       }
       setTimeout(() => this.observeBoardSize());
     } else {
-      this.stockfish.stop();
+      this.stopEngine();
     }
   }
 

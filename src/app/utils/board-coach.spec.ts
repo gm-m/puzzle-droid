@@ -31,11 +31,21 @@ describe('board-coach', () => {
   });
 
   it('does not flag evenly defended pieces of equal value', () => {
-    // White rook on e4 defended by Re1; black rook on e8 defended by Kf8
-    const fen = '4rk2/8/8/8/4R3/8/8/4R1K1 w - - 0 1';
+    // White rook on e4 defended by the f3 pawn; black rook on e8 defended by Ra8
+    const fen = 'r3r1k1/8/8/8/4R3/5P2/8/6K1 w - - 0 1';
     const result = analyzeVulnerablePieces(fen, 'white');
     expect(result.ownAtRisk).toEqual([]);
     expect(result.enemyTargets).toEqual([]);
+  });
+
+  it('does not flag a pawn-protected pawn attacked by queen and rook', () => {
+    const result = analyzeVulnerablePieces('6k1/8/4p3/3p4/8/8/3Q4/3R2K1 w - - 0 1', 'white');
+    expect(result.enemyTargets).toEqual([]);
+  });
+
+  it('counts x-ray attackers behind the first one', () => {
+    const result = analyzeVulnerablePieces('3r2k1/8/8/3n4/8/8/3R4/3R2K1 w - - 0 1', 'white');
+    expect(result.enemyTargets).toEqual(['d5']);
   });
 
   it('analyzes opponent king controlled and escape squares including x-rays', () => {

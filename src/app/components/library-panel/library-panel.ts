@@ -12,7 +12,6 @@ import { EmptyStateComponent } from '../ui/empty-state/empty-state';
 import { LoadingIndicatorComponent } from '../ui/loading-indicator/loading-indicator';
 import { OnboardingGuideComponent, type OnboardingAction } from '../ui/onboarding-guide/onboarding-guide';
 import { StatusBadgeComponent, type StatusBadgeTone } from '../ui/status-badge/status-badge';
-import { SettingsService } from '../../services/settings.service';
 import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { LibraryPuzzleOptionsService, type PuzzleItemOptions } from '../../services/library-puzzle-options.service';
 import { NormalPuzzleProgressService } from '../../services/normal-puzzle-progress.service';
@@ -165,10 +164,8 @@ export class LibraryPanelComponent {
   @Output() readonly woodpeckerTargetDaysChanged = new EventEmitter<LibraryWoodpeckerTargetDaysChange>();
   @Output() readonly puzzlePlayerColorChanged = new EventEmitter<LibraryPuzzlePlayerColorChange>();
 
-  private readonly settingsService = inject(SettingsService);
   protected readonly i18n = inject(I18nService);
   private readonly haptics = inject(HapticsService);
-  protected readonly settings = this.settingsService.settings;
 
   @Input() activeTab: LibraryViewTab = 'pgn';
   @Output() readonly activeTabChange = new EventEmitter<LibraryViewTab>();
@@ -254,11 +251,6 @@ export class LibraryPanelComponent {
   setActiveTab(tab: LibraryViewTab): void {
     this.activeTab = tab;
     this.activeTabChange.emit(tab);
-    this.haptics.tap();
-  }
-
-  toggleTheme(): void {
-    this.settingsService.updateSettings({ darkMode: !this.settings().darkMode });
     this.haptics.tap();
   }
 

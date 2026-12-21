@@ -302,7 +302,6 @@
       @if (studyMode && hideEngine) {
         <app-study-guide-card
           [fen]="fen"
-          [orientation]="boardOrientation"
           [commentText]="showPgnComment ? pgnComment : ''"
           [commentTokens]="showPgnComment ? studyCommentTokens : []"
           [commentStage]="studyCommentStage"
@@ -314,6 +313,7 @@
           [completed]="puzzleCompleted"
           [canGoNextGame]="canGoNextGame"
           [showVulnerable]="studyShowVulnerable"
+          [showInactive]="studyShowInactive"
           [showKingZone]="studyShowKingZone"
           [showPieceFocus]="studyShowPieceFocus"
           [coachSummary]="studyCoachSummary"
@@ -329,6 +329,7 @@
           (continueRequested)="studyContinueRequested.emit()"
           (nextPuzzleRequested)="nextGame.emit()"
           (toggleVulnerable)="studyToggleVulnerable.emit()"
+          (toggleInactive)="studyToggleInactive.emit()"
           (toggleKingZone)="studyToggleKingZone.emit()"
           (togglePieceFocus)="studyTogglePieceFocus.emit()"
           (toggleThreat)="studyToggleThreat.emit()"
@@ -420,6 +421,15 @@
       }
       @if (showMoveArea) {
         <div class="history-nav-shell" data-tour="puzzle-nav">
+          @if (coachOpen && !hideEngine) {
+            <app-coach-tools
+              class="coach-tools"
+              [id]="instanceId + '-coach-tools'"
+              [active]="coachTool"
+              [summary]="coachSummary"
+              (toolSelected)="coachToolSelected.emit($event)"
+            />
+          }
           <div class="history-nav">
             <!-- <div class="history-nav-context" *ngIf="moves.length > 0">
             <span class="history-nav-kicker">Navigazione</span>
@@ -445,7 +455,21 @@
               <app-icon name="last"></app-icon>
             </button>
           </div>
-          <div class="history-utility-actions" role="group" [attr.aria-label]="i18n.t('analysis.actions.aria')">
+          <div class="history-utility-actions" [class.with-coach]="!hideEngine" role="group" [attr.aria-label]="i18n.t('analysis.actions.aria')">
+            @if (!hideEngine) {
+              <button
+                type="button"
+                class="coach-trigger"
+                [class.active]="coachOpen"
+                [title]="i18n.t('coach.toggle')"
+                [attr.aria-label]="i18n.t('coach.toggle')"
+                [attr.aria-expanded]="coachOpen"
+                [attr.aria-controls]="instanceId + '-coach-tools'"
+                (click)="coachToggled.emit()"
+                >
+                <app-icon name="eye"></app-icon>
+              </button>
+            }
             <button
               type="button"
               class="position-action-button"

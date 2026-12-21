@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { I18nService, type TranslationKey } from '../../i18n/i18n.service';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
-import { MaterialBarComponent } from '../ui/material-bar/material-bar';
 import type { BoardShape } from '../../utils/pgn-annotations';
 import type { ProgressiveHint } from '../../utils/board-coach';
+import { computeMaterial } from '../../utils/material';
 import type {
   CommentToken,
   StudyAuthorMistake,
@@ -23,7 +23,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, TranslationKey> =
 @Component({
   selector: 'app-study-guide-card',
   standalone: true,
-  imports: [AppIconComponent, MaterialBarComponent],
+  imports: [AppIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     :host {
@@ -121,12 +121,13 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, TranslationKey> =
       flex-shrink: 0;
     }
     .study-material {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 3px;
-      padding: 6px 8px;
-      border-radius: 10px;
-      background: var(--surface-2n);
+      margin: 0;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+    .study-material strong {
+      color: var(--ink);
+      font-family: var(--font-mono);
     }
     .study-comment {
       margin: 0;
@@ -545,10 +546,7 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, TranslationKey> =
         </div>
       }
 
-      <div class="study-material" [attr.aria-label]="i18n.t('study.materialAria')">
-        <app-material-bar [fen]="fen()" [color]="topColor()" [showLabel]="true" />
-        <app-material-bar [fen]="fen()" [color]="bottomColor()" [showLabel]="true" />
-      </div>
+      <p class="study-material">{{ i18n.t('study.material') }} <strong>{{ materialLabel() }}</strong></p>
 
       @if (coachDisabledReason()) {
         <p class="coach-summary" role="note">{{ coachDisabledReason() }}</p>
@@ -563,6 +561,15 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, TranslationKey> =
             (click)="toggleVulnerable.emit()"
           >
             {{ i18n.t('study.vulnerable') }}
+          </button>
+          <button
+            type="button"
+            class="coach-chip"
+            [class.active]="showInactive()"
+            [attr.aria-pressed]="showInactive()"
+            (click)="toggleInactive.emit()"
+          >
+            {{ i18n.t('study.inactive') }}
           </button>
           <button
             type="button"
@@ -635,7 +642,6 @@ const STAGE_LABELS: Record<Exclude<StudyCommentStage, 'none'>, TranslationKey> =
 export class StudyGuideCardComponent {
   protected readonly i18n = inject(I18nService);
   readonly fen = input.required<string>();
-  readonly orientation = input<'white' | 'black'>('white');
   readonly commentText = input('');
   readonly commentTokens = input<CommentToken[]>([]);
   readonly commentStage = input<StudyCommentStage>('none');
@@ -647,6 +653,7 @@ export class StudyGuideCardComponent {
   readonly completed = input(false);
   readonly canGoNextGame = input(false);
   readonly showVulnerable = input(false);
+  readonly showInactive = input(false);
   readonly showKingZone = input(false);
   readonly showPieceFocus = input(false);
   readonly coachSummary = input('');
@@ -663,6 +670,7 @@ export class StudyGuideCardComponent {
   readonly continueRequested = output<void>();
   readonly nextPuzzleRequested = output<void>();
   readonly toggleVulnerable = output<void>();
+  readonly toggleInactive = output<void>();
   readonly toggleKingZone = output<void>();
   readonly togglePieceFocus = output<void>();
   readonly toggleThreat = output<void>();
@@ -679,8 +687,12 @@ export class StudyGuideCardComponent {
     const stage = this.commentStage();
     return stage === 'none' ? '' : this.i18n.t(STAGE_LABELS[stage]);
   });
-  readonly topColor = computed<'white' | 'black'>(() => (this.orientation() === 'white' ? 'black' : 'white'));
-  readonly bottomColor = computed<'white' | 'black'>(() => this.orientation());
+  readonly materialLabel = computed(() => {
+    const { white, black } = computeMaterial(this.fen());
+    if (white.advantage > 0) return `${this.i18n.t('common.white')} +${white.advantage}`;
+    if (black.advantage > 0) return `${this.i18n.t('common.black')} +${black.advantage}`;
+    return this.i18n.t('study.materialEven');
+  });
 
   constructor() {
     effect(() => {

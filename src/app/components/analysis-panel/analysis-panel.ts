@@ -3,6 +3,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import type { EngineLine, EngineScore } from '../../models/engine.models';
 import type { PuzzlePlayerColor } from '../../models/library.models';
 import type { AnalysisVariationChoice } from '../../utils/analysis-tree';
+import { CoachToolsComponent, type CoachTool } from '../coach-tools/coach-tools';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
@@ -48,7 +49,7 @@ interface MoveRow {
 
 @Component({
   selector: 'app-analysis-panel',
-  imports: [RefutationStripComponent, StudyGuideCardComponent, AppIconComponent, AppBottomSheetComponent, AppDialogComponent],
+  imports: [CoachToolsComponent, RefutationStripComponent, StudyGuideCardComponent, AppIconComponent, AppBottomSheetComponent, AppDialogComponent],
   templateUrl: './analysis-panel.html',
   styleUrl: './analysis-panel.scss',
 })
@@ -101,6 +102,7 @@ export class AnalysisPanelComponent {
   @Input() studyShowThemes = true;
   @Input() studyAwaitingContinue = false;
   @Input() studyShowVulnerable = false;
+  @Input() studyShowInactive = false;
   @Input() studyShowKingZone = false;
   @Input() studyShowPieceFocus = false;
   @Input() studyCoachSummary = '';
@@ -112,6 +114,9 @@ export class AnalysisPanelComponent {
   @Input() studyThreatSummary = '';
   @Input() studyCoachDisabledReason = '';
   @Input() studyWoodpeckerStatsNote = '';
+  @Input() coachOpen = false;
+  @Input() coachTool: CoachTool | null = null;
+  @Input() coachSummary = '';
   @Input() fenFeedback = '';
   @Input() pgnFeedback = '';
   @Input() hideEngine = false;
@@ -176,6 +181,9 @@ export class AnalysisPanelComponent {
   @Output() readonly puzzlePlayerColorChanged = new EventEmitter<PuzzlePlayerColor>();
   @Output() readonly studyContinueRequested = new EventEmitter<void>();
   @Output() readonly studyToggleVulnerable = new EventEmitter<void>();
+  @Output() readonly coachToggled = new EventEmitter<void>();
+  @Output() readonly coachToolSelected = new EventEmitter<CoachTool | null>();
+  @Output() readonly studyToggleInactive = new EventEmitter<void>();
   @Output() readonly studyToggleKingZone = new EventEmitter<void>();
   @Output() readonly studyTogglePieceFocus = new EventEmitter<void>();
   @Output() readonly studyToggleThreat = new EventEmitter<void>();
