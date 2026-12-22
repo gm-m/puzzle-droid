@@ -50,11 +50,15 @@
             <div class="pv-list-header">
               <div class="header-left">
                 <h2>{{ i18n.t('analysis.engineLines') }}</h2>
-                <span class="engine-state" [class.analyzing]="isAnalyzing" aria-live="polite" aria-atomic="true">
-                  @if (isAnalyzing) {
-                    <span class="engine-spinner" aria-hidden="true"></span>
-                  }
-                  {{ isAnalyzing ? i18n.t('analysis.state.analyzing') : i18n.t('analysis.state.ready') }}
+                <span
+                  class="engine-state"
+                  [class.analyzing]="isAnalyzing"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  [title]="isAnalyzing ? i18n.t('analysis.state.analyzing') : i18n.t('analysis.state.ready')"
+                >
+                  <span class="sr-only">{{ isAnalyzing ? i18n.t('analysis.state.analyzing') : i18n.t('analysis.state.ready') }}</span>
                 </span>
                 @if (lines.length > 0) {
                   <button
@@ -119,23 +123,6 @@
             (closed)="closeEngineSettings()"
           >
             <div [id]="instanceId + '-engine-settings'" class="engine-settings">
-              <dl class="engine-stats">
-                <div>
-                  <dt>{{ i18n.t('analysis.stat.bestMove') }}</dt>
-                  <dd>{{ bestMove }}</dd>
-                </div>
-                <div>
-                  <dt>{{ i18n.t('analysis.stat.eval') }}</dt>
-                  <dd>{{ evalLabel }}</dd>
-                </div>
-                <div>
-                  <dt>{{ i18n.t('analysis.stat.status') }}</dt>
-                  <dd class="engine-settings-status" [class.analyzing]="isAnalyzing" aria-live="polite">
-                    {{ isAnalyzing ? i18n.t('analysis.state.analyzing') : i18n.t('analysis.state.ready') }}
-                  </dd>
-                </div>
-              </dl>
-
               <fieldset class="engine-config">
                 <legend>{{ i18n.t('analysis.config.legend') }}</legend>
                 <label>
@@ -154,10 +141,6 @@
 
               <section class="engine-position" [attr.aria-labelledby]="instanceId + '-engine-position'">
                 <h3 [id]="instanceId + '-engine-position'">{{ i18n.t('analysis.position.title') }}</h3>
-                <div class="current-fen">
-                  <span>{{ i18n.t('analysis.position.currentFen') }}</span>
-                  <code>{{ fen }}</code>
-                </div>
                 <form class="position-form fen-form" (submit)="onFenSubmit($event, fenInput.value)">
                   <label>
                     {{ i18n.t('analysis.position.fenLabel') }}

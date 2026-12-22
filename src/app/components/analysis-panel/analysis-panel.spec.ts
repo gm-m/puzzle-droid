@@ -97,6 +97,36 @@ describe('AnalysisPanelComponent', () => {
     expect(component.evalGuessToggled.emit).toHaveBeenCalledWith(true);
   });
 
+  it('should keep the engine state visually compact while preserving accessible text', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const state = compiled.querySelector<HTMLElement>('.engine-state')!;
+
+    expect(state.querySelector('.engine-spinner')).toBeNull();
+    expect(state.querySelector('.sr-only')?.textContent?.trim()).toBe('Pronto');
+    expect(state.classList.contains('analyzing')).toBe(false);
+
+    fixture.componentRef.setInput('isAnalyzing', true);
+    fixture.detectChanges();
+
+    expect(state.classList.contains('analyzing')).toBe(true);
+    expect(state.querySelector('.sr-only')?.textContent?.trim()).toBe('Analisi in corso');
+    expect(state.querySelector('.engine-spinner')).toBeNull();
+  });
+
+  it('should make collapsed engine lines horizontally scrollable', () => {
+    fixture.componentRef.setInput('lines', [
+      {
+        line: { multipv: 1, depth: 12, score: { type: 'cp', value: 35 }, pv: ['e2e4'] },
+        sanMoves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6'],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const moves = compiled.querySelector<HTMLElement>('.line-moves')!;
+    expect(getComputedStyle(moves).overflowX).toBe('auto');
+  });
+
   it('should group copy and export actions compactly in the quick menu', async () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
