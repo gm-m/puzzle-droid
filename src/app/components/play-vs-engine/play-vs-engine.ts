@@ -321,30 +321,36 @@ export function eloTierKey(elo: number | null): TranslationKey {
               @if (quickMenuOpen()) {
                 <section class="quick-menu">
                   <p class="quick-menu-title">{{ i18n.t('analysis.quick.title') }}</p>
-                  <label class="quick-option">
-                    <input type="checkbox" [(ngModel)]="showEval" (change)="quickMenuOpen.set(false)" />
-                    {{ i18n.t('pve.showEval') }}
-                  </label>
-                  <button type="button" class="quick-action" (click)="rotateBoard()">
-                    <app-icon name="rotate"></app-icon>
-                    {{ i18n.t('analysis.quick.rotate', { side: boardOrientation() === 'white' ? i18n.t('analysis.quick.whiteBottom') : i18n.t('analysis.quick.blackBottom') }) }}
-                  </button>
-                  <button type="button" class="quick-action" (click)="analysis()">
-                    <app-icon name="chart"></app-icon>
-                    {{ i18n.t('pve.analyzeGame') }}
-                  </button>
-                  <button type="button" class="quick-action" (click)="copyPgn(); quickMenuOpen.set(false)">
-                    <app-icon name="copy"></app-icon>
-                    {{ i18n.t('analysis.quick.copyPgn') }}
-                  </button>
-                  <button type="button" class="quick-action" (click)="downloadPgn(); quickMenuOpen.set(false)">
-                    <app-icon name="books"></app-icon>
-                    {{ i18n.t('pve.exportPgn') }}
-                  </button>
-                  <button type="button" class="quick-action" (click)="openSettings()">
-                    <app-icon name="settings"></app-icon>
-                    {{ i18n.t('pve.newGame') }}
-                  </button>
+                  <div class="quick-action-grid">
+                    <button type="button" class="quick-action" (click)="rotateBoard()">
+                      <app-icon name="rotate"></app-icon>
+                      {{ i18n.t('review.rotateBoard') }}
+                    </button>
+                    <button type="button" class="quick-action" (click)="analysis()">
+                      <app-icon name="chart"></app-icon>
+                      {{ i18n.t('analysis.analyze') }}
+                    </button>
+                    <button type="button" class="quick-action" (click)="openSettings()">
+                      <app-icon name="settings"></app-icon>
+                      {{ i18n.t('nav.settings') }}
+                    </button>
+                  </div>
+                  <div class="quick-options">
+                    <label class="quick-option">
+                      <input type="checkbox" [(ngModel)]="showEval" (change)="quickMenuOpen.set(false)" />
+                      {{ i18n.t('pve.showEval') }}
+                    </label>
+                  </div>
+                  <div class="quick-copy-grid">
+                    <button type="button" class="quick-action" [attr.aria-label]="i18n.t('analysis.quick.copyPgn')" (click)="copyPgn(); quickMenuOpen.set(false)">
+                      <app-icon name="copy"></app-icon>
+                      PGN
+                    </button>
+                    <button type="button" class="quick-action" [attr.aria-label]="i18n.t('pve.exportPgn')" (click)="downloadPgn(); quickMenuOpen.set(false)">
+                      <app-icon name="books"></app-icon>
+                      .pgn
+                    </button>
+                  </div>
                 </section>
               }
             </div>

@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 export type AppIconName =
-  | 'menu'
   | 'settings'
   | 'chevron-up'
   | 'chevron-down'
@@ -33,8 +32,6 @@ export type AppIconName =
   | 'plus'
   | 'chevron-right'
   | 'chevron-left'
-  | 'sun'
-  | 'moon'
   | 'edit'
   | 'check'
   | 'alert'

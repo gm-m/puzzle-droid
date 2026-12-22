@@ -72,16 +72,6 @@
               <div class="header-right">
                 <button
                   type="button"
-                  class="eval-guess-trigger"
-                  [attr.aria-label]="i18n.t('evalGuess.openAria')"
-                  [title]="i18n.t('evalGuess.openAria')"
-                  (click)="evalGuessToggled.emit(true)"
-                >
-                  <app-icon name="chart"></app-icon>
-                  <span>{{ i18n.t('evalGuess.openBtn') }}</span>
-                </button>
-                <button
-                  type="button"
                   class="engine-cog"
                   [attr.aria-label]="i18n.t('analysis.openSettings')"
                   aria-haspopup="dialog"
@@ -527,24 +517,39 @@
         @if (isQuickMenuOpen) {
           <section [id]="instanceId + '-quick-menu'" class="quick-menu">
             <p class="quick-menu-title">{{ i18n.t('analysis.quick.title') }}</p>
-            @if (!hideEngine) {
-              <button type="button" class="quick-action" (click)="evalGuessToggled.emit(!evalGuessOpen); isQuickMenuOpen = false">
-                <app-icon name="chart"></app-icon>
-                {{ i18n.t('evalGuess.title') }}
+            <div class="quick-action-grid">
+              @if (!hideEngine) {
+                <button type="button" class="quick-action eval-guess-quick-action" (click)="evalGuessToggled.emit(!evalGuessOpen); isQuickMenuOpen = false">
+                  <app-icon name="chart"></app-icon>
+                  {{ i18n.t('evalGuess.openBtn') }}
+                </button>
+              }
+              @if (moves.length) {
+                <button type="button" class="quick-action" (click)="gameReview.emit()">
+                  <app-icon name="list"></app-icon>
+                  {{ i18n.t('analysis.quick.review') }}
+                </button>
+              }
+              <button type="button" class="quick-action" (click)="playPosition.emit()">
+                <app-icon name="play"></app-icon>
+                {{ i18n.t('library.bookmarks.playFromHere') }}
               </button>
-            }
-            @if (moves.length) { <button class="quick-action" (click)="gameReview.emit()">{{ i18n.t('analysis.quick.review') }}</button> }
-            <button class="quick-action" (click)="playPosition.emit()">{{ i18n.t('analysis.quick.playFrom') }}</button>
-            <button type="button" class="quick-action" (click)="boardEditorRequested.emit()">
-              <app-icon name="board"></app-icon>
-              {{ i18n.t('analysis.quick.boardEditor') }}
-            </button>
-            <label class="quick-option" [class.disabled]="hideEngine">
-              <input
-                type="checkbox"
-                [checked]="showBestMoveArrow"
-                [disabled]="hideEngine"
-                (change)="onBestMoveArrowChange($event)"
+              <button type="button" class="quick-action" (click)="boardEditorRequested.emit()">
+                <app-icon name="board"></app-icon>
+                {{ i18n.t('analysis.quick.boardEditor') }}
+              </button>
+              <button type="button" class="quick-action" (click)="onRotateBoardFromQuickMenu()">
+                <app-icon name="rotate"></app-icon>
+                {{ i18n.t('review.rotateBoard') }}
+              </button>
+            </div>
+            <div class="quick-options">
+              <label class="quick-option" [class.disabled]="hideEngine">
+                <input
+                  type="checkbox"
+                  [checked]="showBestMoveArrow"
+                  [disabled]="hideEngine"
+                  (change)="onBestMoveArrowChange($event)"
                 />
                 {{ i18n.t('analysis.quick.multiPv') }}
               </label>
@@ -552,22 +557,21 @@
                 <input type="checkbox" [checked]="!showEvalBar" (change)="onHideEvalBarChange($event)" />
                 {{ i18n.t('analysis.quick.hideEvalBar') }}
               </label>
-              <button type="button" class="quick-action" (click)="copyFenRequested.emit()">
+            </div>
+            <div class="quick-copy-grid">
+              <button type="button" class="quick-action" [attr.aria-label]="i18n.t('analysis.quick.copyFen')" (click)="copyFenRequested.emit()">
                 <app-icon name="copy"></app-icon>
-                {{ i18n.t('analysis.quick.copyFen') }}
+                FEN
               </button>
-              <button type="button" class="quick-action" (click)="copyPgnRequested.emit()">
+              <button type="button" class="quick-action" [attr.aria-label]="i18n.t('analysis.quick.copyPgn')" (click)="copyPgnRequested.emit()">
                 <app-icon name="copy"></app-icon>
-                {{ i18n.t('analysis.quick.copyPgn') }}
+                PGN
               </button>
-              <button type="button" class="quick-action" (click)="exportPgnRequested.emit()">
+              <button type="button" class="quick-action" [attr.aria-label]="i18n.t('analysis.quick.exportPgn')" (click)="exportPgnRequested.emit()">
                 <app-icon name="books"></app-icon>
-                {{ i18n.t('analysis.quick.exportPgn') }}
+                .pgn
               </button>
-              <button type="button" class="quick-action" (click)="onRotateBoardFromQuickMenu()">
-                <app-icon name="rotate"></app-icon>
-                {{ i18n.t('analysis.quick.rotate', { side: boardOrientation === 'white' ? i18n.t('analysis.quick.whiteBottom') : i18n.t('analysis.quick.blackBottom') }) }}
-              </button>
+            </div>
               @if (showPuzzlePlayerColor) {
                 <label class="puzzle-player-color">
                   <span>

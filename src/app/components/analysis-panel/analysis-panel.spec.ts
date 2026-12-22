@@ -81,6 +81,32 @@ describe('AnalysisPanelComponent', () => {
     expect(compiled.querySelector('.quick-menu')).toBeNull();
   });
 
+  it('should offer evaluation estimation only from the quick menu', async () => {
+    vi.spyOn(component.evalGuessToggled, 'emit').mockImplementation(() => {});
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.eval-guess-trigger')).toBeNull();
+
+    compiled.querySelector<HTMLButtonElement>('.quick-menu-trigger')?.click();
+    await fixture.whenStable();
+
+    const estimateAction = compiled.querySelector<HTMLButtonElement>('.eval-guess-quick-action');
+    expect(estimateAction).not.toBeNull();
+    estimateAction?.click();
+
+    expect(component.evalGuessToggled.emit).toHaveBeenCalledWith(true);
+  });
+
+  it('should group copy and export actions compactly in the quick menu', async () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    compiled.querySelector<HTMLButtonElement>('.quick-menu-trigger')?.click();
+    await fixture.whenStable();
+
+    const labels = Array.from(compiled.querySelectorAll('.quick-copy-grid .quick-action')).map((el) => el.textContent?.trim());
+    expect(labels).toEqual(['FEN', 'PGN', '.pgn']);
+  });
+
   it('should keep focus in the engine settings and restore it when the sheet closes', async () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.engine-settings')).toBeNull();
