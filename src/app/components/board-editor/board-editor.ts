@@ -329,7 +329,7 @@ export class BoardEditorComponent {
           name,
           file,
           rank,
-          light: (fileNum + rank) % 2 === 1,
+          light: (fileNum + rank) % 2 === 0,
           piece: current.get(name),
           showRank: fIdx === 0,
           showFile: rIdx === 7,
