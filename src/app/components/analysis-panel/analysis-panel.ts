@@ -4,6 +4,7 @@ import type { EngineLine, EngineScore } from '../../models/engine.models';
 import type { PuzzlePlayerColor } from '../../models/library.models';
 import type { AnalysisVariationChoice } from '../../utils/analysis-tree';
 import { CoachToolsComponent, type CoachTool } from '../coach-tools/coach-tools';
+import { EvalGuessCardComponent } from '../eval-guess-card/eval-guess-card';
 import { AppIconComponent } from '../ui/app-icon/app-icon';
 import { AppBottomSheetComponent } from '../ui/app-bottom-sheet/app-bottom-sheet';
 import { AppDialogComponent } from '../ui/app-dialog/app-dialog';
@@ -49,7 +50,7 @@ interface MoveRow {
 
 @Component({
   selector: 'app-analysis-panel',
-  imports: [CoachToolsComponent, RefutationStripComponent, StudyGuideCardComponent, AppIconComponent, AppBottomSheetComponent, AppDialogComponent],
+  imports: [CoachToolsComponent, EvalGuessCardComponent, RefutationStripComponent, StudyGuideCardComponent, AppIconComponent, AppBottomSheetComponent, AppDialogComponent],
   templateUrl: './analysis-panel.html',
   styleUrl: './analysis-panel.scss',
 })
@@ -117,6 +118,11 @@ export class AnalysisPanelComponent {
   @Input() coachOpen = false;
   @Input() coachTool: CoachTool | null = null;
   @Input() coachSummary = '';
+  @Input() coachKingTarget: 'white' | 'black' = 'black';
+  @Input() evalGuessOpen = false;
+  @Input() evalGuessLines: EngineLine[] = [];
+  @Input() evalGuessPvSan: string[] = [];
+  @Input() evalGuessLoading = false;
   @Input() fenFeedback = '';
   @Input() pgnFeedback = '';
   @Input() hideEngine = false;
@@ -183,6 +189,11 @@ export class AnalysisPanelComponent {
   @Output() readonly studyToggleVulnerable = new EventEmitter<void>();
   @Output() readonly coachToggled = new EventEmitter<void>();
   @Output() readonly coachToolSelected = new EventEmitter<CoachTool | null>();
+  @Output() readonly coachKingTargetChanged = new EventEmitter<'white' | 'black'>();
+  @Output() readonly evalGuessToggled = new EventEmitter<boolean>();
+  @Output() readonly evalGuessRevealedChange = new EventEmitter<boolean>();
+  @Output() readonly evalGuessPvSelected = new EventEmitter<number>();
+  @Output() readonly evalGuessGameRequested = new EventEmitter<void>();
   @Output() readonly studyToggleInactive = new EventEmitter<void>();
   @Output() readonly studyToggleKingZone = new EventEmitter<void>();
   @Output() readonly studyTogglePieceFocus = new EventEmitter<void>();

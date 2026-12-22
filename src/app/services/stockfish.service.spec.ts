@@ -69,6 +69,24 @@ describe('StockfishService', () => {
     expect(await best).toBe('e7e5');
   });
 
+  it('applies explicit UCI_Elo for ratings >= 1320 and disables UCI_LimitStrength below 1320', async () => {
+    const strong = service.findBestMove(blackToMoveFen, { skillLevel: 20, elo: 2450, moveTimeMs: 800 });
+    receive('readyok');
+    expect(posted).toContain('setoption name UCI_LimitStrength value true');
+    expect(posted).toContain('setoption name UCI_Elo value 2450');
+    receive('bestmove c7c5');
+    expect(await strong).toBe('c7c5');
+
+    posted.length = 0;
+    const beginner = service.findBestMove(blackToMoveFen, { skillLevel: 0, elo: 800, depth: 2, moveTimeMs: 80 });
+    receive('readyok');
+    expect(posted).toContain('setoption name UCI_LimitStrength value false');
+    expect(posted).toContain('setoption name Skill Level value 0');
+    expect(posted).toContain('go depth 2 movetime 80');
+    receive('bestmove e7e5');
+    expect(await beginner).toBe('e7e5');
+  });
+
   it('aborts a pending batch without starting another position', async () => {
     const controller = new AbortController();
     const progress = vi.fn();

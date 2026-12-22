@@ -1208,10 +1208,35 @@ button {
   }
 }
 
-.header-left {
+.header-left,
+.header-right {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
+}
+
+.eval-guess-trigger {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--primary-border);
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--primary-soft) 70%, var(--accent) 18%);
+    box-shadow: none;
+  }
+
+  app-icon {
+    font-size: 14px;
+  }
 }
 
 .expand-toggle {

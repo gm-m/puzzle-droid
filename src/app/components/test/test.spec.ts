@@ -29,6 +29,7 @@ describe('ChessWorkspaceComponent', () => {
   let setEngineListener: Mock<StockfishService['setListener']>;
   let evaluateMovesSpy: Mock<StockfishService['evaluateMoves']>;
   let evaluatePositionSpy: Mock<StockfishService['evaluatePosition']>;
+  let evaluatePositionMultiPvSpy: Mock<StockfishService['evaluatePositionMultiPv']>;
   let recordAttempt: Mock<WoodpeckerAnalyticsService['recordAttempt']>;
   let settingsValue: Record<string, unknown>;
 
@@ -39,7 +40,8 @@ describe('ChessWorkspaceComponent', () => {
     setEngineListener = vi.fn<StockfishService['setListener']>();
     evaluateMovesSpy = vi.fn<StockfishService['evaluateMoves']>().mockResolvedValue(null);
     evaluatePositionSpy = vi.fn<StockfishService['evaluatePosition']>().mockResolvedValue(null);
-    const stockfishMock: Pick<StockfishService, 'setListener' | 'init' | 'analyze' | 'stop' | 'destroy' | 'evaluateMoves' | 'evaluatePosition'> = {
+    evaluatePositionMultiPvSpy = vi.fn<StockfishService['evaluatePositionMultiPv']>().mockResolvedValue(null);
+    const stockfishMock: Pick<StockfishService, 'setListener' | 'init' | 'analyze' | 'stop' | 'destroy' | 'evaluateMoves' | 'evaluatePosition' | 'evaluatePositionMultiPv'> = {
       setListener: setEngineListener,
       init: vi.fn().mockName('init'),
       analyze: vi.fn().mockName('analyze').mockReturnValue(true),
@@ -47,6 +49,7 @@ describe('ChessWorkspaceComponent', () => {
       destroy: vi.fn().mockName('destroy'),
       evaluateMoves: evaluateMovesSpy,
       evaluatePosition: evaluatePositionSpy,
+      evaluatePositionMultiPv: evaluatePositionMultiPvSpy,
     };
 
     settingsValue = {
@@ -143,6 +146,41 @@ describe('ChessWorkspaceComponent', () => {
       component.toggleCoach();
       expect(component.studyBoardShapes()).toEqual([]);
       expect(component.coachTool()).toBeNull();
+    });
+
+    it('supports pawn structure, king target switching, and eval-guess anti-spoiler mode', async () => {
+      component.toggleCoach();
+      component.selectCoachTool('structure');
+      expect(component.studyCoachAnalysis().summary.length).toBeGreaterThan(0);
+
+      component.selectCoachTool('kingZone');
+      expect(component.studyCoachAnalysis().summary).toContain('Re nero');
+      component.coachKingTargetOverride.set('white');
+      expect(component.studyCoachAnalysis().summary).toContain('Re bianco');
+
+      evaluatePositionMultiPvSpy.mockResolvedValueOnce([
+        { multipv: 1, depth: 14, score: { type: 'cp', value: 185 }, pv: ['d1d2'] },
+        { multipv: 2, depth: 14, score: { type: 'cp', value: 15 }, pv: ['a1b1'] },
+      ]);
+      component.toggleEvalGuess(true);
+      expect(component.isEvalGuessSpoilersHidden()).toBe(true);
+      expect(component.multiPvArrows()).toEqual([]);
+      await vi.waitFor(() => expect(component.evalGuessLines().length).toBe(2));
+      expect(evaluatePositionMultiPvSpy).toHaveBeenCalled();
+
+      component.onEvalGuessRevealedChange(true);
+      expect(component.isEvalGuessSpoilersHidden()).toBe(false);
+      expect(component.primaryScore()).toEqual({ type: 'cp', value: 185 });
+
+      component.toggleEvalGuess(false);
+      expect(component.evalGuessOpen()).toBe(false);
+
+      component.applyPgn('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6');
+      component.startEvalGuessGameSession();
+      expect(component.guessEvalGame()?.uciMoves.length).toBe(6);
+      component.endGuessEval(2);
+      expect(component.guessEvalGame()).toBeNull();
+      expect(component.moveCursor()).toBe(2);
     });
 
     it('should pause a running analysis for the threat, resume it and refresh the threat after a move', async () => {

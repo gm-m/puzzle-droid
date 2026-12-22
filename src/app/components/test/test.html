@@ -75,7 +75,7 @@
     </header>
   }
 
-  @if (activeView() === 'analysis' && !isPuzzleMode() && !guessGame()) {
+  @if (activeView() === 'analysis' && !isPuzzleMode() && !guessGame() && !guessEvalGame()) {
     <header class="app-topbar"
       [attr.inert]="isWorkspaceOverlayOpen() ? '' : null"
       [attr.aria-hidden]="isWorkspaceOverlayOpen() ? 'true' : null">
@@ -123,6 +123,8 @@
     (touchstart)="onContentTouchStart($event)" (touchend)="onContentTouchEnd($event)" (touchcancel)="onContentTouchCancel()">
     @if (activeView() === 'analysis' && guessGame(); as game) {
       @defer (when game) { <app-guess-the-move [game]="game" (closed)="endGuess($event)"/> }
+    } @else if (activeView() === 'analysis' && guessEvalGame(); as evalGame) {
+      @defer (when evalGame) { <app-guess-the-eval [game]="evalGame" (closed)="endGuessEval($event)"/> }
     } @else if (activeView() === 'analysis') {
       <section class="poc-shell">
         <app-analysis-panel
@@ -197,9 +199,19 @@
           [studyWoodpeckerStatsNote]="studyWoodpeckerStatsNote()"
           [coachOpen]="coachOpen()"
           [coachTool]="coachTool()"
-          [coachSummary]="studyThreatSummary() || studyCoachAnalysis().summary"
+          [coachSummary]="assistedSummary() || studyThreatSummary() || studyCoachAnalysis().summary"
+          [coachKingTarget]="effectiveCoachKingTarget()"
+          [evalGuessOpen]="evalGuessOpen()"
+          [evalGuessLines]="evalGuessLines()"
+          [evalGuessPvSan]="evalGuessPvSan()"
+          [evalGuessLoading]="evalGuessLoading()"
           (coachToggled)="toggleCoach()"
           (coachToolSelected)="selectCoachTool($event)"
+          (coachKingTargetChanged)="coachKingTargetOverride.set($event)"
+          (evalGuessToggled)="toggleEvalGuess($event)"
+          (evalGuessRevealedChange)="onEvalGuessRevealedChange($event)"
+          (evalGuessPvSelected)="onEvalGuessPvSelected($event)"
+          (evalGuessGameRequested)="startEvalGuessGameSession()"
           [showEngineArea]="true"
           [showMoveArea]="true"
           (analyze)="analyzePosition()"
@@ -254,7 +266,7 @@
         </app-analysis-panel>
         <section class="board-section" [class.reserve-eval-space]="isPuzzleMode() && showEvalBar() && isEngineHidden()">
           <div class="board-stage" data-tour="puzzle-board">
-            <app-eval-bar [score]="primaryScore()" [hidden]="!showEvalBar() || isEngineHidden()"></app-eval-bar>
+            <app-eval-bar [score]="primaryScore()" [hidden]="!showEvalBar() || isEngineHidden() || isEvalGuessSpoilersHidden()"></app-eval-bar>
             <app-chess-board
               #boardHostRef
               class="board-host"
@@ -262,7 +274,7 @@
               [turnColor]="turnColor()"
               [legalDests]="studyVariationPreview() ? emptyLegalDests : legalDests()"
               [orientation]="boardOrientation()"
-              [bestMoveArrow]="arePuzzlePiecesHidden() || activeCoachTool() || !settings().multiPvArrows ? null : bestMoveArrow()"
+              [bestMoveArrow]="arePuzzlePiecesHidden() || activeCoachTool() || isEvalGuessSpoilersHidden() || !settings().multiPvArrows ? null : bestMoveArrow()"
               [multiPvArrows]="multiPvArrows()"
               [studyShapes]="studyBoardShapes()"
               [drawableEnabled]="settings().manualDrawing"

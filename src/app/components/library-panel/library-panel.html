@@ -431,46 +431,21 @@
                             <div class="game-list">
                               @for (entry of visibleGameEntries(item); track trackByGameEntry($index, entry)) {
                                 <div class="game-row ui-card">
-                                  <div class="game-row-main">
-                                    <span class="game-n" aria-hidden="true">{{ entry.index + 1 }}</span>
-                                    <button type="button" class="game-open" (click)="onGameClick(item, entry.game, entry.index)">
-                                      <strong>{{ gameRowTitle(entry) }}</strong>
-                                      <small>{{ gameRowSub(entry) }}</small>
-                                    </button>
-                                    @if (item.mode === 'puzzle') {
-                                      <div class="game-side">
-                                        @if (puzzleStatusBadge(item.id, entry.index, entry.game.id); as badge) {
-                                          <app-status-badge [tone]="badge.tone">{{ badge.label }}</app-status-badge>
-                                        }
-                                        <button type="button" class="play-as"
-                                          [attr.aria-label]="i18n.t('library.games.playAsAria', { index: entry.index + 1, color: playAsLabel(entry.game.id) })"
-                                          (click)="cyclePuzzlePlayerColor(entry.game.id)">
-                                          <em>{{ i18n.t('library.games.playAs') }}</em>
-                                          <b>{{ playAsLabel(entry.game.id) }}</b>
-                                        </button>
-                                      </div>
+                                  <span class="game-n" aria-hidden="true">{{ entry.index + 1 }}</span>
+                                  <button type="button" class="game-open" (click)="onGameClick(item, entry.game, entry.index)">
+                                    <strong>{{ gameRowTitle(entry) }}</strong>
+                                    <small>{{ gameRowSub(entry) }}</small>
+                                  </button>
+                                  @if (item.mode === 'puzzle') {
+                                    @if (puzzleStatusBadge(item.id, entry.index, entry.game.id); as badge) {
+                                      <app-status-badge [tone]="badge.tone">{{ badge.label }}</app-status-badge>
                                     }
-                                  </div>
-                                  @if (item.mode === 'view' || entry.game.headers?.['FEN']) {
-                                    <div class="game-quick-actions">
-                                      @if (item.mode === 'view') {
-                                        <button type="button" class="game-chip" (click)="onGameClick(item, entry.game, entry.index, true)">
-                                          <app-icon name="hint"></app-icon>
-                                          {{ i18n.t('library.games.guessMove') }}
-                                        </button>
-                                        <button type="button" class="game-chip" (click)="reviewRequested.emit({id:item.id,index:entry.index})">
-                                          <app-icon name="chart"></app-icon>
-                                          {{ i18n.t('library.games.reviewGame') }}
-                                        </button>
-                                      }
-                                      @if (entry.game.headers?.['FEN']) {
-                                        <button type="button" class="game-chip" (click)="playPosition.emit({fen: entry.game.initialFen, result: entry.game.result, title: gameRowTitle(entry)})">
-                                          <app-icon name="bolt"></app-icon>
-                                          {{ i18n.t('library.games.endgameTrainer') }}
-                                        </button>
-                                      }
-                                    </div>
                                   }
+                                  <button type="button" class="game-more"
+                                    [attr.aria-label]="i18n.t('library.games.moreAria', { title: gameRowTitle(entry) })"
+                                    (click)="openGameSheet(item, entry)">
+                                    <app-icon name="more"></app-icon>
+                                  </button>
                                 </div>
                               }
                               @if (filteredGameEntries(item).length === 0) {
@@ -644,6 +619,73 @@
                                             <button type="button" class="sheet-option" (click)="openSheetItemDashboard()">{{ i18n.t('library.hero.woodpeckerStats') }}</button>
                                             @if (canRemoveItem()) {
                                               <button type="button" class="sheet-option danger" (click)="removeSheetItem()">{{ i18n.t('library.sheet.deleteFile') }}</button>
+                                            }
+                                          }
+
+                                          <!-- Azioni partita -->
+                                          @if (activeSheet() === 'game') {
+                                            @if (sheetGame(); as sg) {
+                                              <p class="sheet-hint">{{ gameRowSub(sg.entry) }}</p>
+                                              @if (sg.item.mode === 'puzzle') {
+                                                <div class="sheet-play-as">
+                                                  <span class="ui-kicker">{{ i18n.t('analysis.quick.playAs') }}</span>
+                                                  <div class="ui-seg" role="group"
+                                                    [attr.aria-label]="i18n.t('library.games.playAsAria', { index: sg.entry.index + 1, color: playAsLabel(sg.entry.game.id) })">
+                                                    @for (color of puzzleColorOptions; track color) {
+                                                      <button type="button"
+                                                        [class.active]="puzzlePlayerColor(sg.entry.game.id) === color"
+                                                        [attr.aria-pressed]="puzzlePlayerColor(sg.entry.game.id) === color"
+                                                        (click)="setPuzzlePlayerColor(sg.entry.game.id, color)">
+                                                        {{ puzzleColorLabel(color) }}
+                                                      </button>
+                                                    }
+                                                  </div>
+                                                </div>
+                                              }
+                                              <button type="button" class="sheet-action" (click)="runSheetGameAction('open')">
+                                                <span class="sheet-action-icon" aria-hidden="true"><app-icon name="play"></app-icon></span>
+                                                <span class="sheet-action-copy">
+                                                  <strong>{{ sg.item.mode === 'puzzle' ? i18n.t('library.games.openPuzzle') : i18n.t('library.games.openGame') }}</strong>
+                                                  <small>{{ sg.item.mode === 'puzzle' ? i18n.t('library.games.openPuzzleSub') : i18n.t('library.games.openGameSub') }}</small>
+                                                </span>
+                                                <app-icon name="chevron-right" class="sheet-action-trail"></app-icon>
+                                              </button>
+                                              @if (sg.item.mode === 'view') {
+                                                <button type="button" class="sheet-action" (click)="runSheetGameAction('guess-move')">
+                                                  <span class="sheet-action-icon" aria-hidden="true"><app-icon name="hint"></app-icon></span>
+                                                  <span class="sheet-action-copy">
+                                                    <strong>{{ i18n.t('library.games.guessMove') }}</strong>
+                                                    <small>{{ i18n.t('library.games.guessMoveSub') }}</small>
+                                                  </span>
+                                                  <app-icon name="chevron-right" class="sheet-action-trail"></app-icon>
+                                                </button>
+                                                <button type="button" class="sheet-action" (click)="runSheetGameAction('guess-eval')">
+                                                  <span class="sheet-action-icon" aria-hidden="true"><app-icon name="eye"></app-icon></span>
+                                                  <span class="sheet-action-copy">
+                                                    <strong>{{ i18n.t('library.games.guessEval') }}</strong>
+                                                    <small>{{ i18n.t('library.games.guessEvalSub') }}</small>
+                                                  </span>
+                                                  <app-icon name="chevron-right" class="sheet-action-trail"></app-icon>
+                                                </button>
+                                                <button type="button" class="sheet-action" (click)="runSheetGameAction('review')">
+                                                  <span class="sheet-action-icon" aria-hidden="true"><app-icon name="chart"></app-icon></span>
+                                                  <span class="sheet-action-copy">
+                                                    <strong>{{ i18n.t('library.games.reviewGame') }}</strong>
+                                                    <small>{{ i18n.t('library.games.reviewGameSub') }}</small>
+                                                  </span>
+                                                  <app-icon name="chevron-right" class="sheet-action-trail"></app-icon>
+                                                </button>
+                                              }
+                                              @if (sg.entry.game.headers?.['FEN']) {
+                                                <button type="button" class="sheet-action" (click)="runSheetGameAction('endgame')">
+                                                  <span class="sheet-action-icon" aria-hidden="true"><app-icon name="bolt"></app-icon></span>
+                                                  <span class="sheet-action-copy">
+                                                    <strong>{{ i18n.t('library.games.endgameTrainer') }}</strong>
+                                                    <small>{{ i18n.t('library.games.endgameTrainerSub') }}</small>
+                                                  </span>
+                                                  <app-icon name="chevron-right" class="sheet-action-trail"></app-icon>
+                                                </button>
+                                              }
                                             }
                                           }
 

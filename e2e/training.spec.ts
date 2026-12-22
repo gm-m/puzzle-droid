@@ -83,6 +83,7 @@ test('studies a sideline, repeats it and persists its coverage', async ({page}) 
 
 test('scores a guess with future PGN comments hidden', async ({page}) => {
   await openCollection(page,'[Event "Studio"]\n\n1.e4 {Controlla il centro} e5 2.Nf3 *');
+  await page.locator('.game-more').click();
   await page.getByRole('button',{name:'Indovina la mossa'}).click();
   await page.getByRole('button',{name:'Inizia',exact:true}).click();
   expect(await page.getByText('Controlla il centro',{exact:true}).count()).toBe(0);
@@ -96,6 +97,7 @@ test('scores a guess with future PGN comments hidden', async ({page}) => {
 
 test('runs a review with the real worker, extracts a blunder and restores the cache', async ({page}) => {
   await openCollection(page,'[Event "Matto mancato"]\n[FEN "6k1/1p3ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"]\n\n1.Ra6 bxa6 *');
+  await page.locator('.game-more').click();
   await page.getByRole('button',{name:'Analizza partita'}).click();
   await page.getByRole('button',{name:'Analizza partita'}).click();
   await page.getByText('Analisi salvata sul dispositivo.').waitFor();

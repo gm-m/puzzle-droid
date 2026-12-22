@@ -14,6 +14,7 @@ interface PendingAnalyze {
   depth: number;
   multiPv: number;
   skillLevel: number;
+  elo?: number;
   searchMoves?: string[];
   moveTimeMs?: number;
   priority?: number;
@@ -97,9 +98,13 @@ export class StockfishService {
     return this.probe({ fen, depth, skillLevel: 20, multiPv: 1 }).then(lines => lines?.[0] ?? null);
   }
 
-  async findBestMove(fen: string, options: { skillLevel: number; depth?: number; moveTimeMs?: number }): Promise<string | null> {
+  evaluatePositionMultiPv(fen: string, depth: number, multiPv = 2): Promise<EngineLine[] | null> {
+    return this.probe({ fen, depth, skillLevel: 20, multiPv: this.clamp(multiPv, 1, 5) });
+  }
+
+  async findBestMove(fen: string, options: { skillLevel: number; elo?: number; depth?: number; moveTimeMs?: number }): Promise<string | null> {
     let move: string | null = null;
-    await this.probe({ fen, depth: options.depth ?? 30, multiPv: 1, skillLevel: options.skillLevel,
+    await this.probe({ fen, depth: options.depth ?? 30, multiPv: 1, skillLevel: options.skillLevel, elo: options.elo,
       moveTimeMs: options.moveTimeMs, onBestMove: uci => { move = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci) ? uci : null; } });
     return move;
   }
@@ -225,17 +230,18 @@ export class StockfishService {
       return;
     }
 
-    const { fen, depth, multiPv, skillLevel, searchMoves, resolve, moveTimeMs, onBestMove } = this.pendingAnalyze;
+    const { fen, depth, multiPv, skillLevel, elo, searchMoves, resolve, moveTimeMs, onBestMove } = this.pendingAnalyze;
     this.pendingAnalyze = null;
     this.whitePerspectiveFactor = this.getWhitePerspectiveFactor(fen);
     this.activeProbe = resolve ?? null;
     this.onBestMove = onBestMove;
     this.isSearchRunning = true;
 
-    // LimitStrength overrides Skill Level. Use Elo only for the two rated presets in sparring.
-    const elo = moveTimeMs && skillLevel === 8 ? 1500 : moveTimeMs && skillLevel === 15 ? 2000 : null;
-    this.engine.postMessage('setoption name UCI_LimitStrength value ' + (elo !== null));
-    if (elo !== null) this.engine.postMessage('setoption name UCI_Elo value ' + elo);
+    // LimitStrength overrides Skill Level. Stockfish UCI_Elo supports 1320–3190.
+    const legacyElo = moveTimeMs && skillLevel === 8 ? 1500 : moveTimeMs && skillLevel === 15 ? 2000 : null;
+    const resolvedElo = elo !== undefined ? (elo >= 1320 ? this.clamp(elo, 1320, 3190) : null) : legacyElo;
+    this.engine.postMessage('setoption name UCI_LimitStrength value ' + (resolvedElo !== null));
+    if (resolvedElo !== null) this.engine.postMessage('setoption name UCI_Elo value ' + resolvedElo);
     this.engine.postMessage(`setoption name MultiPV value ${this.clamp(multiPv, 1, 5)}`);
     this.engine.postMessage(`setoption name Skill Level value ${this.clamp(skillLevel, 0, 20)}`);
     this.engine.postMessage(`position fen ${fen}`);

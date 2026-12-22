@@ -509,6 +509,91 @@ describe('LibraryPanelComponent', () => {
         vi.useRealTimers();
       }
     });
+
+    it('opens secondary game actions from the overflow sheet instead of rendering chips inline', () => {
+      const pgn = '[Event "Finale 1"]\n[FEN "6k1/1p3ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"]\n\n1. Ra6 bxa6 *\n\n[Event "Normale"]\n\n1. e4 e5 *';
+      const item = { id: 'view-pgn', name: 'Studio.pgn', pgn, mode: 'view' as const, games: pgnParser.parsePgnGames(pgn, 'view-pgn') };
+      const gameSelected = vi.spyOn(component.gameSelected, 'emit').mockImplementation(() => {});
+      const reviewRequested = vi.spyOn(component.reviewRequested, 'emit').mockImplementation(() => {});
+      const playPosition = vi.spyOn(component.playPosition, 'emit').mockImplementation(() => {});
+
+      fixture.componentRef.setInput('items', [item]);
+      fixture.componentRef.setInput('openedItemId', item.id);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.game-quick-actions')).toBeNull();
+      const moreButtons = root.querySelectorAll<HTMLButtonElement>('.game-more');
+      expect(moreButtons).toHaveLength(2);
+
+      const clickSheetAction = (title: string) => {
+        const btn = Array.from(root.querySelectorAll<HTMLButtonElement>('.sheet-action'))
+          .find(button => button.querySelector('strong')?.textContent?.trim() === title);
+        expect(btn).toBeTruthy();
+        btn!.click();
+        fixture.detectChanges();
+      };
+
+      moreButtons[0].click();
+      fixture.detectChanges();
+      expect(root.querySelector('[role="dialog"] h2')?.textContent?.trim()).toBe('Partita 1');
+      expect(Array.from(root.querySelectorAll('.sheet-action strong'), el => el.textContent?.trim())).toEqual([
+        'Apri partita',
+        'Indovina la mossa',
+        'Stima la partita',
+        'Analizza partita',
+        'Palestra finali',
+      ]);
+
+      clickSheetAction('Indovina la mossa');
+      expect(gameSelected).toHaveBeenLastCalledWith(expect.objectContaining({ itemId: 'view-pgn', guessGame: item.games[0] }));
+      expect(root.querySelector('[role="dialog"]')).toBeNull();
+
+      moreButtons[0].click();
+      fixture.detectChanges();
+      clickSheetAction('Stima la partita');
+      expect(gameSelected).toHaveBeenLastCalledWith(expect.objectContaining({ itemId: 'view-pgn', guessEvalGame: item.games[0] }));
+
+      moreButtons[0].click();
+      fixture.detectChanges();
+      clickSheetAction('Analizza partita');
+      expect(reviewRequested).toHaveBeenCalledWith({ id: 'view-pgn', index: 0 });
+
+      moreButtons[0].click();
+      fixture.detectChanges();
+      clickSheetAction('Palestra finali');
+      expect(playPosition).toHaveBeenCalledWith({
+        fen: item.games[0].initialFen,
+        result: item.games[0].result,
+        title: 'Partita 1',
+      });
+
+      const puzzleColorChanged = vi.spyOn(component.puzzlePlayerColorChanged, 'emit').mockImplementation(() => {});
+      fixture.componentRef.setInput('items', [{ ...item, mode: 'puzzle' }]);
+      fixture.detectChanges();
+      expect(root.querySelector('.play-as')).toBeNull();
+      const puzzleMoreButtons = root.querySelectorAll<HTMLButtonElement>('.game-more');
+      expect(puzzleMoreButtons).toHaveLength(2);
+      puzzleMoreButtons[0].click();
+      fixture.detectChanges();
+      expect(Array.from(root.querySelectorAll('.sheet-action strong'), el => el.textContent?.trim())).toEqual([
+        'Apri puzzle',
+        'Palestra finali',
+      ]);
+      const blackButton = Array.from(root.querySelectorAll<HTMLButtonElement>('.sheet-play-as .ui-seg button'))
+        .find(button => button.textContent?.trim() === 'Nero');
+      expect(blackButton).toBeTruthy();
+      blackButton!.click();
+      expect(puzzleColorChanged).toHaveBeenCalledWith({ gameId: item.games[0].id, color: 'black' });
+
+      component.closeSheet();
+      fixture.detectChanges();
+      puzzleMoreButtons[1].click();
+      fixture.detectChanges();
+      expect(Array.from(root.querySelectorAll('.sheet-action strong'), el => el.textContent?.trim())).toEqual([
+        'Apri puzzle',
+      ]);
+    });
   });
 
   describe('puzzle options', () => {

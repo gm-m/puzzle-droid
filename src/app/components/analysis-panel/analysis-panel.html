@@ -31,6 +31,21 @@
       }
       @if (showEngineArea) {
         @if (!hideEngine) {
+          @if (evalGuessOpen) {
+            @defer (when evalGuessOpen) {
+              <app-eval-guess-card
+                [fen]="fen"
+                [engineLines]="evalGuessLines"
+                [pvSanMoves]="evalGuessPvSan"
+                [loading]="evalGuessLoading"
+                [canStartGameSession]="moves.length >= 2"
+                (revealedChange)="evalGuessRevealedChange.emit($event)"
+                (pvMoveSelected)="evalGuessPvSelected.emit($event)"
+                (startGameSession)="evalGuessGameRequested.emit()"
+                (closed)="evalGuessToggled.emit(false)"
+              />
+            }
+          } @else {
           <section class="pv-list">
             <div class="pv-list-header">
               <div class="header-left">
@@ -54,15 +69,27 @@
                   </button>
                 }
               </div>
-              <button
-                type="button"
-                class="engine-cog"
-                [attr.aria-label]="i18n.t('analysis.openSettings')"
-                aria-haspopup="dialog"
-                (click)="toggleEngineSettings()"
+              <div class="header-right">
+                <button
+                  type="button"
+                  class="eval-guess-trigger"
+                  [attr.aria-label]="i18n.t('evalGuess.openAria')"
+                  [title]="i18n.t('evalGuess.openAria')"
+                  (click)="evalGuessToggled.emit(true)"
                 >
-                <app-icon name="settings"></app-icon>
-              </button>
+                  <app-icon name="chart"></app-icon>
+                  <span>{{ i18n.t('evalGuess.openBtn') }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="engine-cog"
+                  [attr.aria-label]="i18n.t('analysis.openSettings')"
+                  aria-haspopup="dialog"
+                  (click)="toggleEngineSettings()"
+                  >
+                  <app-icon name="settings"></app-icon>
+                </button>
+              </div>
             </div>
             <div class="engine-overview">
               <span><strong>{{ evalLabel }}</strong> {{ i18n.t('analysis.evalLabel') }}</span>
@@ -93,6 +120,7 @@
               </ol>
             }
           </section>
+          }
           <app-bottom-sheet
             class="engine-sheet"
             [open]="isEngineSettingsOpen"
@@ -300,46 +328,48 @@
   @if (showMoveArea) {
     <section class="analysis-moves-region">
       @if (studyMode && hideEngine) {
-        <app-study-guide-card
-          [fen]="fen"
-          [commentText]="showPgnComment ? pgnComment : ''"
-          [commentTokens]="showPgnComment ? studyCommentTokens : []"
-          [commentStage]="studyCommentStage"
-          [nagSymbol]="studyNagSymbol"
-          [hasBoardAnnotations]="studyHasBoardAnnotations"
-          [themes]="studyThemes"
-          [showThemes]="studyShowThemes"
-          [awaitingContinue]="studyAwaitingContinue"
-          [completed]="puzzleCompleted"
-          [canGoNextGame]="canGoNextGame"
-          [showVulnerable]="studyShowVulnerable"
-          [showInactive]="studyShowInactive"
-          [showKingZone]="studyShowKingZone"
-          [showPieceFocus]="studyShowPieceFocus"
-          [coachSummary]="studyCoachSummary"
-          [authorMistake]="studyAuthorMistake"
-          [variationChips]="studyVariationChips"
-          [variationPreview]="studyVariationPreview"
-          [progressiveHint]="studyProgressiveHint"
-          [canRequestHint]="showPuzzleHint"
-          [threatStatus]="studyThreatStatus"
-          [threatSummary]="studyThreatSummary"
-          [coachDisabledReason]="studyCoachDisabledReason"
-          [woodpeckerStatsNote]="studyWoodpeckerStatsNote"
-          (continueRequested)="studyContinueRequested.emit()"
-          (nextPuzzleRequested)="nextGame.emit()"
-          (toggleVulnerable)="studyToggleVulnerable.emit()"
-          (toggleInactive)="studyToggleInactive.emit()"
-          (toggleKingZone)="studyToggleKingZone.emit()"
-          (togglePieceFocus)="studyTogglePieceFocus.emit()"
-          (toggleThreat)="studyToggleThreat.emit()"
-          (toggleThemes)="studyToggleThemes.emit()"
-          (hintRequested)="hintPuzzleMove.emit()"
-          (referenceHover)="studyReferenceHover.emit($event)"
-          (openVariation)="studyOpenVariation.emit($event)"
-          (stepVariation)="studyStepVariation.emit($event)"
-          (closeVariation)="studyCloseVariation.emit()"
-        />
+        @defer (when studyMode && hideEngine) {
+          <app-study-guide-card
+            [fen]="fen"
+            [commentText]="showPgnComment ? pgnComment : ''"
+            [commentTokens]="showPgnComment ? studyCommentTokens : []"
+            [commentStage]="studyCommentStage"
+            [nagSymbol]="studyNagSymbol"
+            [hasBoardAnnotations]="studyHasBoardAnnotations"
+            [themes]="studyThemes"
+            [showThemes]="studyShowThemes"
+            [awaitingContinue]="studyAwaitingContinue"
+            [completed]="puzzleCompleted"
+            [canGoNextGame]="canGoNextGame"
+            [showVulnerable]="studyShowVulnerable"
+            [showInactive]="studyShowInactive"
+            [showKingZone]="studyShowKingZone"
+            [showPieceFocus]="studyShowPieceFocus"
+            [coachSummary]="studyCoachSummary"
+            [authorMistake]="studyAuthorMistake"
+            [variationChips]="studyVariationChips"
+            [variationPreview]="studyVariationPreview"
+            [progressiveHint]="studyProgressiveHint"
+            [canRequestHint]="showPuzzleHint"
+            [threatStatus]="studyThreatStatus"
+            [threatSummary]="studyThreatSummary"
+            [coachDisabledReason]="studyCoachDisabledReason"
+            [woodpeckerStatsNote]="studyWoodpeckerStatsNote"
+            (continueRequested)="studyContinueRequested.emit()"
+            (nextPuzzleRequested)="nextGame.emit()"
+            (toggleVulnerable)="studyToggleVulnerable.emit()"
+            (toggleInactive)="studyToggleInactive.emit()"
+            (toggleKingZone)="studyToggleKingZone.emit()"
+            (togglePieceFocus)="studyTogglePieceFocus.emit()"
+            (toggleThreat)="studyToggleThreat.emit()"
+            (toggleThemes)="studyToggleThemes.emit()"
+            (hintRequested)="hintPuzzleMove.emit()"
+            (referenceHover)="studyReferenceHover.emit($event)"
+            (openVariation)="studyOpenVariation.emit($event)"
+            (stepVariation)="studyStepVariation.emit($event)"
+            (closeVariation)="studyCloseVariation.emit()"
+          />
+        }
       }
       @if (hideEngine && mistake && mistake.fen === fen && (puzzleMessage.includes('sbagliata') || puzzleMessage.toLowerCase().includes('wrong'))) {
         <app-refutation-strip [mistake]="mistake" (visibility)="refutationVisibility.emit($event)" />
@@ -422,13 +452,17 @@
       @if (showMoveArea) {
         <div class="history-nav-shell" data-tour="puzzle-nav">
           @if (coachOpen && !hideEngine) {
-            <app-coach-tools
-              class="coach-tools"
-              [id]="instanceId + '-coach-tools'"
-              [active]="coachTool"
-              [summary]="coachSummary"
-              (toolSelected)="coachToolSelected.emit($event)"
-            />
+            @defer (when coachOpen && !hideEngine) {
+              <app-coach-tools
+                class="coach-tools"
+                [id]="instanceId + '-coach-tools'"
+                [active]="coachTool"
+                [summary]="coachSummary"
+                [kingTarget]="coachKingTarget"
+                (toolSelected)="coachToolSelected.emit($event)"
+                (kingTargetChanged)="coachKingTargetChanged.emit($event)"
+              />
+            }
           }
           <div class="history-nav">
             <!-- <div class="history-nav-context" *ngIf="moves.length > 0">
@@ -493,6 +527,12 @@
         @if (isQuickMenuOpen) {
           <section [id]="instanceId + '-quick-menu'" class="quick-menu">
             <p class="quick-menu-title">{{ i18n.t('analysis.quick.title') }}</p>
+            @if (!hideEngine) {
+              <button type="button" class="quick-action" (click)="evalGuessToggled.emit(!evalGuessOpen); isQuickMenuOpen = false">
+                <app-icon name="chart"></app-icon>
+                {{ i18n.t('evalGuess.title') }}
+              </button>
+            }
             @if (moves.length) { <button class="quick-action" (click)="gameReview.emit()">{{ i18n.t('analysis.quick.review') }}</button> }
             <button class="quick-action" (click)="playPosition.emit()">{{ i18n.t('analysis.quick.playFrom') }}</button>
             <button type="button" class="quick-action" (click)="boardEditorRequested.emit()">

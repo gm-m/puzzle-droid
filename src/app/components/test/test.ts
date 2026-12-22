@@ -64,14 +64,15 @@ import { updatePuzzleStatsOnSuccess, updatePuzzleStatsOnFailure } from '../../ut
 import { tacticalThemes } from '../../utils/tactical-themes';
 import { parsePgnComment, type BoardShape } from '../../utils/pgn-annotations';
 import {
-  analyzeKingZone,
-  analyzePieceFocus,
-  analyzeVulnerablePieces,
+  analyzeCoachLocal,
+  buildAssistedLineResult,
+  buildInCheckThreat,
   buildProgressiveHint,
+  buildThreatLineResult,
   flipFenForNullMove,
+  formatCoachScore,
   type ProgressiveHint,
 } from '../../utils/board-coach';
-import { analyzePieceActivity, type PieceActivity } from '../../utils/piece-activity';
 import type { CoachTool } from '../coach-tools/coach-tools';
 import {
   buildVariationPreview,
@@ -90,6 +91,7 @@ import { woodpeckerKey } from '../../utils/woodpecker-key';
 import { DailyReviewService } from '../../services/daily-review.service';
 
 import { GuessTheMoveComponent } from '../guess-the-move/guess-the-move';
+import { GuessTheEvalComponent } from '../guess-the-eval/guess-the-eval';
 
 interface LibraryGameListEntry {
   id: string;
@@ -134,7 +136,7 @@ const WORKSPACE_ONBOARDING_HINTS: Record<OnboardingHintId, WorkspaceOnboardingHi
 
 @Component({
   selector: 'app-chess-workspace',
-  imports: [GuessTheMoveComponent, ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppDialogComponent, AppIconComponent, AppToastComponent, OnboardingGuideComponent],
+  imports: [GuessTheMoveComponent, GuessTheEvalComponent, ChessBoardComponent, EvalBarComponent, AnalysisPanelComponent, LibraryPanelComponent, SettingsPanelComponent, AppDialogComponent, AppIconComponent, AppToastComponent, OnboardingGuideComponent],
   templateUrl: './test.html',
   styleUrl: './test.scss',
 })
@@ -209,7 +211,68 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     await this.router.navigate(['/game-review', id, 0], {state:{reviewPgn:pgn}});
   }
   readonly guessGame = signal<PgnLibraryGame | null>(null);
+  readonly guessEvalGame = signal<PgnLibraryGame | null>(null);
   endGuess(ply: number) { this.guessGame.set(null); this.onMoveJumpRequested(ply); this.analyzePosition(); }
+  endGuessEval(ply: number) { this.guessEvalGame.set(null); this.onMoveJumpRequested(ply); this.analyzePosition(); }
+  startEvalGuessGameSession(): void {
+    const uciMoves = [...this.moveHistory()];
+    if (uciMoves.length < 2) {
+      return;
+    }
+    const sel = this.currentLibrarySelection;
+    let game: PgnLibraryGame;
+    if (sel && sel.positions.length > 1) {
+      const item = this.findLibraryItemById(sel.itemId);
+      const found = item?.games.find((g) => g.id === sel.gameId);
+      game = found ?? {
+        id: sel.gameId,
+        white: sel.gameTitle,
+        initialFen: sel.initialFen,
+        uciMoves: sel.fullUciHistory,
+        positions: sel.positions,
+      };
+    } else {
+      const board = new Chess(this.historyInitialFen);
+      const positions: PgnLibraryGame['positions'] = [{
+        id: 'p-0',
+        ply: 0,
+        moveNumber: Number(this.historyInitialFen.split(' ')[5]) || 1,
+        turn: board.turn() === 'w' ? 'white' : 'black',
+        san: '',
+        label: 'Start',
+        fen: board.fen(),
+      }];
+      for (let i = 0; i < uciMoves.length; i += 1) {
+        const uci = uciMoves[i];
+        const moveNumber = Number(board.fen().split(' ')[5]) || Math.floor(i / 2) + 1;
+        const turnBefore = board.turn();
+        const moved = board.move({
+          from: uci.slice(0, 2),
+          to: uci.slice(2, 4),
+          promotion: uci.length > 4 ? uci[4] : undefined,
+        });
+        if (!moved) break;
+        positions.push({
+          id: `p-${i + 1}`,
+          ply: i + 1,
+          moveNumber,
+          turn: board.turn() === 'w' ? 'white' : 'black',
+          san: moved.san,
+          label: `${moveNumber}${turnBefore === 'w' ? '.' : '...'} ${moved.san}`,
+          fen: board.fen(),
+        });
+      }
+      game = {
+        id: 'analysis-current',
+        initialFen: this.historyInitialFen,
+        uciMoves,
+        positions,
+      };
+    }
+    this.toggleEvalGuess(false);
+    this.stopEngine();
+    this.guessEvalGame.set(game);
+  }
   readonly daily = inject(DailyReviewService);
   startDailyReview() { void this.router.navigate(['/daily-review']); }
   openRush() { void this.router.navigate(['/rush']); }
@@ -227,7 +290,13 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   readonly showBestMoveArrow = signal(false);
   readonly bestMoveArrow = signal<{ from: Key; to: Key } | null>(null);
   readonly multiPvArrows = computed<BoardArrow[]>(() => {
-    if (!this.settings().multiPvArrows || this.isEngineHidden() || this.arePuzzlePiecesHidden() || this.activeCoachTool()) {
+    if (
+      !this.settings().multiPvArrows ||
+      this.isEngineHidden() ||
+      this.arePuzzlePiecesHidden() ||
+      this.activeCoachTool() ||
+      this.isEvalGuessSpoilersHidden()
+    ) {
       return [];
     }
     const seen = new Set<string>();
@@ -281,6 +350,24 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   private threatGeneration = 0;
   readonly coachOpen = signal(false);
   readonly coachTool = signal<CoachTool | null>(null);
+  readonly coachKingTargetOverride = signal<'white' | 'black' | null>(null);
+  readonly effectiveCoachKingTarget = computed<'white' | 'black'>(
+    () => this.coachKingTargetOverride() ?? (this.boardOrientation() === 'white' ? 'black' : 'white'),
+  );
+  readonly assistedShapes = signal<BoardShape[]>([]);
+  readonly assistedSummary = signal('');
+  private assistedGeneration = 0;
+  readonly evalGuessOpen = signal(false);
+  readonly evalGuessRevealed = signal(false);
+  readonly evalGuessLines = signal<EngineLine[]>([]);
+  readonly evalGuessLoading = signal(false);
+  private evalGuessGeneration = 0;
+  readonly isEvalGuessSpoilersHidden = computed(() => this.evalGuessOpen() && !this.evalGuessRevealed());
+  readonly evalGuessPvSan = computed<string[]>(() => {
+    const first = this.evalGuessLines()[0];
+    if (!first?.pv?.length) return [];
+    return this.toSanHistory(this.currentFen(), first.pv.slice(0, 5));
+  });
   private readonly isAnalysisContext = computed(() => !this.isPuzzleMode() || this.isPuzzleSurrendered());
   /** The single overlay chosen in analysis; puzzles in study mode combine their own toggles instead. */
   readonly activeCoachTool = computed(() => (this.isAnalysisContext() && this.coachOpen() ? this.coachTool() : null));
@@ -373,75 +460,22 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (!this.isStudyCoachAllowed()) {
       return { shapes: [], summary: '' };
     }
-    const fen = this.currentFen();
     const orientation = this.boardOrientation();
-    const shapes: BoardShape[] = [];
-    const parts: string[] = [];
     const isAnalysis = this.isAnalysisContext();
     const tool = this.activeCoachTool();
-
-    if (isAnalysis ? tool === 'vulnerable' : this.studyShowVulnerable()) {
-      const vuln = analyzeVulnerablePieces(fen, orientation);
-      shapes.push(...vuln.shapes);
-      if (vuln.enemyTargets.length > 0 || vuln.ownAtRisk.length > 0) {
-        const sub: string[] = [];
-        if (vuln.enemyTargets.length > 0) sub.push(this.i18n.t('ws.coach.targets', { list: vuln.enemyTargets.join(', ') }));
-        if (vuln.ownAtRisk.length > 0) sub.push(this.i18n.t('ws.coach.atRisk', { list: vuln.ownAtRisk.join(', ') }));
-        parts.push(sub.join(' · '));
-      } else {
-        parts.push(this.i18n.t('ws.coach.noExposed'));
-      }
-    }
-
-    if (isAnalysis ? tool === 'inactive' : this.studyShowInactive()) {
-      const activity = analyzePieceActivity(fen, orientation);
-      shapes.push(...activity.shapes);
-      const describe = (key: 'ws.coach.inactive' | 'ws.coach.undeveloped', pieces: PieceActivity[], withScore: boolean) => {
-        for (const color of ['white', 'black'] as const) {
-          const list = pieces
-            .filter((piece) => piece.color === color)
-            .map((piece) => `${this.i18n.t(`board.piece.${piece.type}`)} ${piece.square}${withScore ? ` (${piece.score})` : ''}`);
-          if (list.length > 0) {
-            parts.push(this.i18n.t(key, { side: this.i18n.t(color === 'white' ? 'common.white' : 'common.black'), list: list.join(', ') }));
-          }
-        }
-      };
-      describe('ws.coach.undeveloped', activity.undeveloped, false);
-      describe('ws.coach.inactive', activity.inactive, true);
-      if (activity.undeveloped.length + activity.inactive.length === 0) parts.push(this.i18n.t('ws.coach.noInactive'));
-    }
-
-    if (isAnalysis ? tool === 'kingZone' : this.studyShowKingZone()) {
-      const targetKing: 'white' | 'black' = orientation === 'white' ? 'black' : 'white';
-      const zone = analyzeKingZone(fen, targetKing);
-      shapes.push(...zone.shapes);
-      if (zone.kingSquare) {
-        const kingName = this.i18n.t(targetKing === 'white' ? 'ws.coach.whiteKing' : 'ws.coach.blackKing');
-        const escapeText =
-          zone.escapeSquares.length > 0
-            ? this.i18n.t('ws.coach.escapeSquares', { count: zone.escapeSquares.length, squares: zone.escapeSquares.join(', ') })
-            : this.i18n.t('ws.coach.noEscape');
-        parts.push(`${kingName} (${zone.kingSquare}): ${this.i18n.t('ws.coach.controlled', { count: zone.controlledSquares.length })} · ${escapeText}`);
-      }
-    }
-
-    if (isAnalysis ? tool === 'pieceFocus' : this.studyShowPieceFocus()) {
-      const selectedSq = this.studySelectedSquare();
-      const focus = selectedSq ? analyzePieceFocus(fen, selectedSq) : null;
-      if (focus) {
-        shapes.push(...focus.shapes);
-        const relations: string[] = [];
-        if (focus.attacks.length > 0) relations.push(this.i18n.t('ws.coach.attacks', { list: focus.attacks.join(', ') }));
-        if (focus.defends.length > 0) relations.push(this.i18n.t('ws.coach.defends', { list: focus.defends.join(', ') }));
-        parts.push(
-          `${this.i18n.t(`board.piece.${focus.type}`)} ${focus.square}: ${relations.join(' · ') || this.i18n.t('ws.coach.noRelations')}`,
-        );
-      } else {
-        parts.push(this.i18n.t('ws.coach.tapPiece'));
-      }
-    }
-
-    return { shapes, summary: parts.join(' | ') };
+    return analyzeCoachLocal({
+      fen: this.currentFen(),
+      orientation,
+      showVulnerable: isAnalysis ? tool === 'vulnerable' : this.studyShowVulnerable(),
+      showInactive: isAnalysis ? tool === 'inactive' : this.studyShowInactive(),
+      showKingZone: isAnalysis ? tool === 'kingZone' : this.studyShowKingZone(),
+      targetKing: isAnalysis ? this.effectiveCoachKingTarget() : orientation === 'white' ? 'black' : 'white',
+      showPieceFocus: isAnalysis ? tool === 'pieceFocus' : this.studyShowPieceFocus(),
+      selectedSquare: this.studySelectedSquare(),
+      showStructure: isAnalysis && tool === 'structure',
+      showAssistedPrompt: isAnalysis && tool === 'assisted',
+      t: (key, params) => this.i18n.t(key, params),
+    });
   });
   readonly studyBoardShapes = computed<BoardShape[]>(() => {
     const preview = this.studyVariationPreview();
@@ -457,6 +491,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     return [
       ...commentShapes,
       ...this.studyCoachAnalysis().shapes,
+      ...this.assistedShapes(),
       ...mistakeShapes,
       ...hintShapes,
       ...this.studyThreatShapes(),
@@ -698,6 +733,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.onboarding.cancelTour();
     this.shell.tabBarVisible.set(true);
     this.threatGeneration += 1;
+    this.assistedGeneration += 1;
+    this.evalGuessGeneration += 1;
     this.stockfish.destroy();
   }
 
@@ -882,6 +919,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return this.i18n.t('ws.puzzle.title');
     }
 
+    if (this.isEvalGuessSpoilersHidden()) {
+      return this.i18n.t('evalGuess.topStatus');
+    }
+
     if (this.isAnalyzing()) {
       // return `Engine ON · d${this.depth()} · Analisi`;
       return this.i18n.t('ws.engine.active');
@@ -938,7 +979,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     if (document.hidden) {
       this.pausePractice();
       if (!this.isPuzzleMode()) this.stopEngine();
-    } else if (this.activeView() === 'analysis' && !this.isPuzzleMode() && !this.guessGame()) {
+    } else if (this.activeView() === 'analysis' && !this.isPuzzleMode() && !this.guessGame() && !this.guessEvalGame()) {
       this.analyzePosition();
     }
   }
@@ -1021,7 +1062,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
   @HostListener('window:keydown', ['$event'])
   onWindowKeyDown(event: KeyboardEvent): void {
-    if (this.refutationStartedAt !== null || this.guessGame() || this.libraryGameDetails() !== null) {
+    if (this.refutationStartedAt !== null || this.guessGame() || this.guessEvalGame() || this.libraryGameDetails() !== null) {
       return;
     }
 
@@ -1411,6 +1452,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
     this.guessGame.set(null);
+    this.guessEvalGame.set(null);
     this.mistake.set(null);
     try {
       this.chess.load(selection.initialFen);
@@ -1563,6 +1605,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.syncGameState();
     this.setActiveView('analysis');
     if (selection.guessGame) { this.stopEngine(); this.guessGame.set(selection.guessGame); return; }
+    if (selection.guessEvalGame) { this.stopEngine(); this.guessEvalGame.set(selection.guessEvalGame); return; }
     this.analyzePosition();
 
     if (selection.mode === 'puzzle') {
@@ -1904,6 +1947,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return;
     }
     this.guessGame.set(null);
+    this.guessEvalGame.set(null);
     this.resumePractice();
     this.recap.set('');
     this.applyPgn(blocks[0], true);
@@ -1998,6 +2042,8 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     this.evalLabel.set('-');
 
     if (this.isPuzzleActive()) {
+      this.evalGuessOpen.set(false);
+      this.evalGuessRevealed.set(false);
       this.stockfish.stop();
       this.isAnalyzing.set(false);
       return;
@@ -2005,11 +2051,68 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.studySelectedSquare.set(null);
     this.clearStudyThreat();
+    this.clearAssistedAnalysis();
+    if (this.evalGuessOpen()) {
+      this.isAnalyzing.set(false);
+      this.evalGuessRevealed.set(false);
+      void this.runEvalGuessProbe(this.currentFen());
+      return;
+    }
     if (this.activeCoachTool() === 'threat') {
       void this.showThreatThenAnalyze();
       return;
     }
     this.startEngineAnalysis();
+  }
+
+  toggleEvalGuess(open: boolean): void {
+    this.evalGuessOpen.set(open);
+    this.evalGuessRevealed.set(false);
+    this.evalGuessLines.set([]);
+    this.evalGuessLoading.set(false);
+    this.evalGuessGeneration += 1;
+    if (open) {
+      this.stopEngine();
+      this.isAnalyzing.set(false);
+      this.bestMoveArrow.set(null);
+      this.primaryScore.set(null);
+      void this.runEvalGuessProbe(this.currentFen());
+    } else {
+      this.analyzePosition();
+    }
+  }
+
+  onEvalGuessRevealedChange(revealed: boolean): void {
+    this.evalGuessRevealed.set(revealed);
+    if (revealed) {
+      const first = this.evalGuessLines()[0];
+      if (first) {
+        this.primaryScore.set(first.score);
+      }
+    } else {
+      this.primaryScore.set(null);
+    }
+  }
+
+  onEvalGuessPvSelected(moveIndex: number): void {
+    const line = this.evalGuessLines()[0];
+    if (!line) return;
+    this.onLineSelected({ line, moveIndex });
+  }
+
+  private async runEvalGuessProbe(fen: string): Promise<void> {
+    const token = ++this.evalGuessGeneration;
+    this.evalGuessLines.set([]);
+    this.evalGuessLoading.set(true);
+    const lines = await this.stockfish.evaluatePositionMultiPv(fen, Math.max(12, Math.min(16, this.depth())), 2);
+    if (token !== this.evalGuessGeneration || this.currentFen() !== fen || !this.evalGuessOpen()) {
+      return;
+    }
+    this.evalGuessLoading.set(false);
+    this.evalGuessLines.set(lines ?? []);
+    if (this.evalGuessRevealed() && lines?.[0]) {
+      this.primaryScore.set(lines[0].score);
+    }
   }
 
   private startEngineAnalysis(): void {
@@ -2543,7 +2646,11 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   selectCoachTool(tool: CoachTool | null): void {
     const interruptedAnalysis = this.studyThreatStatus() === 'loading' && this.isAnalyzing();
     this.clearStudyThreat();
+    this.clearAssistedAnalysis();
     this.studySelectedSquare.set(null);
+    if (tool !== 'kingZone') {
+      this.coachKingTargetOverride.set(null);
+    }
     this.coachTool.set(tool);
     if (this.activeCoachTool() === 'threat') {
       void this.showThreatThenAnalyze();
@@ -2566,11 +2673,95 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   onBoardSquareSelected(square: Key | null): void {
+    if (!this.isStudyCoachAllowed()) {
+      return;
+    }
+    if (this.isAnalysisContext() && this.activeCoachTool() === 'assisted') {
+      if (!square) {
+        this.clearAssistedAnalysis();
+        return;
+      }
+      void this.computeAssistedMoves(square);
+      return;
+    }
     const isFocusOn = this.isAnalysisContext() ? this.coachTool() === 'pieceFocus' : this.studyShowPieceFocus();
-    if (!this.isStudyCoachAllowed() || !isFocusOn) {
+    if (!isFocusOn) {
       return;
     }
     this.studySelectedSquare.set(square);
+  }
+
+  private clearAssistedAnalysis(): void {
+    this.assistedGeneration += 1;
+    this.assistedShapes.set([]);
+    this.assistedSummary.set('');
+  }
+
+  private async computeAssistedMoves(square: Key): Promise<void> {
+    const fen = this.currentFen();
+    const cursor = this.moveCursor();
+    const chess = new Chess();
+    try {
+      chess.load(fen);
+    } catch {
+      return;
+    }
+    const piece = chess.get(square as never);
+    if (!piece || piece.color !== chess.turn()) {
+      this.clearAssistedAnalysis();
+      return;
+    }
+    const pieceLabel = this.i18n.t(`board.piece.${piece.type}`);
+    const verboseMoves = chess.moves({ square: square as never, verbose: true });
+    // Collapse underpromotions to queen promotion so each destination square is evaluated once.
+    const ucisByDest = new Map<Key, { uci: string; san: string }>();
+    for (const move of verboseMoves) {
+      const dest = move.to as Key;
+      if (move.promotion && move.promotion !== 'q') continue;
+      if (!ucisByDest.has(dest)) {
+        ucisByDest.set(dest, { uci: `${move.from}${move.to}${move.promotion ?? ''}`, san: move.san });
+      }
+    }
+    if (ucisByDest.size === 0) {
+      this.assistedShapes.set([{ orig: square, brush: 'yellow' }]);
+      this.assistedSummary.set(this.i18n.t('ws.coach.assistedNoMoves', { piece: pieceLabel, square }));
+      return;
+    }
+
+    const token = ++this.assistedGeneration;
+    this.assistedShapes.set([{ orig: square, brush: 'yellow' }]);
+    this.assistedSummary.set(this.i18n.t('ws.coach.assistedCalc', { piece: pieceLabel, square }));
+
+    const resumeAnalysis = this.isAnalyzing();
+    if (resumeAnalysis) this.stockfish.stop();
+
+    const ucis = [...ucisByDest.values()].map((entry) => entry.uci);
+    const lines = await this.stockfish.evaluateMoves(fen, ucis, 10);
+    if (
+      token !== this.assistedGeneration ||
+      this.currentFen() !== fen ||
+      this.moveCursor() !== cursor ||
+      this.activeCoachTool() !== 'assisted'
+    ) {
+      return;
+    }
+    if (resumeAnalysis && !this.evalGuessOpen()) {
+      this.startEngineAnalysis();
+    }
+    if (!lines || lines.length === 0) {
+      this.assistedSummary.set(this.i18n.t('ws.threat.engineMissing'));
+      return;
+    }
+
+    const result = buildAssistedLineResult(square, pieceLabel, chess.turn() === 'w', ucisByDest, lines, (k, p) =>
+      this.i18n.t(k, p),
+    );
+    if (!result) {
+      this.clearAssistedAnalysis();
+      return;
+    }
+    this.assistedShapes.set(result.shapes);
+    this.assistedSummary.set(result.summary);
   }
 
   async toggleStudyThreat(): Promise<void> {
@@ -2595,6 +2786,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       this.clearStudyThreat();
       this.coachTool.set(null);
     }
+    this.clearAssistedAnalysis();
     this.stockfish.stop();
   }
 
@@ -2602,15 +2794,18 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   private async computeThreat(): Promise<boolean> {
     const fen = this.currentFen();
     const cursor = this.moveCursor();
+    const t = (k: Parameters<I18nService['t']>[0], p?: Record<string, string | number>) => this.i18n.t(k, p);
     const nullFen = flipFenForNullMove(fen);
     if (!nullFen) {
-      this.studyThreatStatus.set('unavailable');
-      this.studyThreatSummary.set(this.i18n.t('ws.threat.unavailable'));
-      this.studyThreatShapes.set([]);
+      const fallback = buildInCheckThreat(fen, t);
+      this.studyThreatStatus.set(fallback.status);
+      this.studyThreatSummary.set(fallback.summary);
+      this.studyThreatShapes.set(fallback.shapes);
       return true;
     }
 
     const token = ++this.threatGeneration;
+    const baselineScore = this.primaryScore();
     this.studyThreatStatus.set('loading');
     this.studyThreatSummary.set(this.i18n.t('ws.threat.calculating'));
     this.studyThreatShapes.set([]);
@@ -2625,20 +2820,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       return false;
     }
 
-    const threatUci = line?.pv?.[0] ?? '';
-    const parsed = this.parseUciMove(threatUci);
-    if (!line || !parsed) {
-      this.studyThreatStatus.set('unavailable');
-      this.studyThreatSummary.set(this.i18n.t('ws.threat.engineMissing'));
-      this.studyThreatShapes.set([]);
-      return true;
-    }
-
-    const san = this.toSanHistory(nullFen, [threatUci])[0] ?? threatUci;
-    const scoreText = this.formatScore(line.score);
-    this.studyThreatStatus.set('active');
-    this.studyThreatShapes.set([{ orig: parsed.from, dest: parsed.to, brush: 'red', lineWidth: 10 }]);
-    this.studyThreatSummary.set(this.i18n.t('ws.threat.ifPass', { san, score: scoreText }));
+    const result = buildThreatLineResult(nullFen, line, baselineScore, t);
+    this.studyThreatStatus.set(result.status);
+    this.studyThreatShapes.set(result.shapes);
+    this.studyThreatSummary.set(result.summary);
     return true;
   }
 
@@ -4014,7 +4199,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private canHandleLibrarySwipe(): boolean {
-    return !this.guessGame() && this.activeView() === 'analysis' && this.currentLibrarySelection !== null && !this.isWorkspaceOverlayOpen();
+    return !this.guessGame() && !this.guessEvalGame() && this.activeView() === 'analysis' && this.currentLibrarySelection !== null && !this.isWorkspaceOverlayOpen();
   }
 
   private syncOpenedLibraryItemFromQuery(rawItemId: string | null): void {
@@ -4064,7 +4249,10 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   private applyViewState(view: AppView): void {
-    if (view !== 'analysis') this.guessGame.set(null);
+    if (view !== 'analysis') {
+      this.guessGame.set(null);
+      this.guessEvalGame.set(null);
+    }
     const entering = view === 'analysis' && this.activeView() !== view;
     const leavingPuzzle = this.activeView() === 'analysis' && view !== 'analysis' && this.isPuzzleMode();
     this.activeView.set(view);
@@ -4183,7 +4371,7 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     this.primaryScore.set(firstLine.score);
-    this.evalLabel.set(this.formatScore(firstLine.score));
+    this.evalLabel.set(formatCoachScore(firstLine.score));
   }
 
   private refreshBestMoveArrow(): void {
@@ -4341,15 +4529,6 @@ export class ChessWorkspaceComponent implements OnInit, AfterViewInit, OnDestroy
       selection.positions[cursor]?.ply === cursor ? selection.positions[cursor] : selection.positions.find((position) => position.ply === cursor);
     const nextComment = currentPosition?.comment?.trim() ?? '';
     this.currentPgnComment.set(nextComment);
-  }
-
-  private formatScore(score: EngineScore): string {
-    if (score.type === 'mate') {
-      return `M${score.value}`;
-    }
-
-    const pawns = score.value / 100;
-    return `${pawns >= 0 ? '+' : ''}${pawns.toFixed(2)}`;
   }
 
   private clamp(value: number, min: number, max: number): number {

@@ -48,6 +48,39 @@ describe('board-coach', () => {
     expect(result.enemyTargets).toEqual(['d5']);
   });
 
+  it('detects pinned defenders and unattacked loose pieces', () => {
+    // White rook on e3 is pinned to Ke1 by black rook on e8, so White knight on d3 is undefended against Rd8!
+    const pinnedFen = '3rr1k1/8/8/8/8/3NR3/8/4K3 w - - 0 1';
+    const pinnedResult = analyzeVulnerablePieces(pinnedFen, 'white');
+    expect(pinnedResult.ownAtRisk).toContain('d3');
+
+    // Unattacked loose bishop on c4
+    const looseFen = '6k1/8/8/8/2B5/8/8/6K1 w - - 0 1';
+    const looseResult = analyzeVulnerablePieces(looseFen, 'white');
+    expect(looseResult.undefendedOwn).toEqual(['c4']);
+    expect(looseResult.looseShapes).toEqual([{ orig: 'c4', brush: 'blue' }]);
+  });
+
+  it('analyzes incoming attackers/defenders and x-rays in piece focus', () => {
+    // White bishop on b2 x-rays black queen on g7 through a knight on e5; rook on b1 defends b2
+    const fen = '6k1/6q1/8/4n3/8/8/1B6/1R4K1 w - - 0 1';
+    const focus = analyzePieceFocus(fen, 'b2');
+    expect(focus?.defendedBy).toContain('b1');
+    expect(focus?.xrays).toContain('g7');
+  });
+
+  it('reports king pawn shield, open files and zone attackers', () => {
+    // Black king on g8 with intact f7/g7/h7 shield vs missing g-pawn
+    const intact = analyzeKingZone('6k1/5ppp/8/8/8/8/8/6K1 w - - 0 1', 'black');
+    expect(intact.pawnShield).toBe('intact');
+    expect(intact.openFiles).toEqual([]);
+
+    const exposed = analyzeKingZone('6k1/5p1p/8/8/8/8/6R1/6K1 w - - 0 1', 'black');
+    expect(exposed.pawnShield).toBe('weakened');
+    expect(exposed.openFiles).toEqual(['g']);
+    expect(exposed.attackersCount).toBeGreaterThanOrEqual(1);
+  });
+
   it('analyzes opponent king controlled and escape squares including x-rays', () => {
     // Mate in 1 position from finali-vol-1: 3k4/8/3K4/8/8/8/8/R7 w - - 0 1
     // Black king on d8: c7, d7, e7 controlled by Kd6; c8 and e8 are escape squares.

@@ -4,6 +4,8 @@ export interface SparringConfig {
   playerColor: 'white' | 'black';
   skillLevel: number;
   moveTimeMs: number;
+  elo?: number;
+  depth?: number;
   goal: SparringGoal;
   title?: string;
   returnUrl?: string;

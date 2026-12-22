@@ -4,18 +4,23 @@ import type { BoardShape } from './pgn-annotations';
 
 type ActivePiece = Exclude<PieceSymbol, 'p' | 'k'>;
 
+export type InactivityReason = 'closedFile' | 'blockedByPawns' | 'lowMobility' | 'undeveloped';
+
 export interface PieceActivity {
   square: Key;
   type: ActivePiece;
   color: 'white' | 'black';
   /** 0 (stuck) to 100 (fully active), relative to what the piece type can reach. */
   score: number;
+  reason?: InactivityReason;
 }
 
 export interface PieceActivityAnalysis {
   pieces: PieceActivity[];
   inactive: PieceActivity[];
   undeveloped: PieceActivity[];
+  whiteAvg: number;
+  blackAvg: number;
   shapes: BoardShape[];
 }
 
@@ -30,20 +35,29 @@ const OPENING_MOVES = 10;
 const OPENING_PIECES = 11;
 const ALL_PIECES = 14;
 
+function squareColorParity(sq: Square): number {
+  return (sq.charCodeAt(0) - 97 + Number(sq[1])) % 2;
+}
+
 export function analyzePieceActivity(fen: string, perspective: 'white' | 'black'): PieceActivityAnalysis {
   const chess = new Chess();
   try {
     chess.load(fen);
   } catch {
-    return { pieces: [], inactive: [], undeveloped: [], shapes: [] };
+    return { pieces: [], inactive: [], undeveloped: [], whiteAvg: 0, blackAvg: 0, shapes: [] };
   }
 
   const board = chess.board().flat().filter((piece) => piece !== null);
   const officers = board.filter((piece) => piece.type !== 'p' && piece.type !== 'k');
   const isOpening = Number(fen.trim().split(/\s+/)[5] ?? 1) <= OPENING_MOVES && officers.length >= OPENING_PIECES;
-  const pawnFiles = (color: Color) =>
-    new Set(board.filter((piece) => piece.type === 'p' && piece.color === color).map((piece) => piece.square[0]));
-  const files = { w: pawnFiles('w'), b: pawnFiles('b') };
+  const pawnsByColor = {
+    w: board.filter((piece) => piece.type === 'p' && piece.color === 'w'),
+    b: board.filter((piece) => piece.type === 'p' && piece.color === 'b'),
+  };
+  const files = {
+    w: new Set(pawnsByColor.w.map((piece) => piece.square[0])),
+    b: new Set(pawnsByColor.b.map((piece) => piece.square[0])),
+  };
   const attacks = {
     w: new Map(SQUARES.map((square) => [square, chess.attackers(square, 'w')])),
     b: new Map(SQUARES.map((square) => [square, chess.attackers(square, 'b')])),
@@ -63,17 +77,31 @@ export function analyzePieceActivity(fen: string, perspective: 'white' | 'black'
     const isConnected = attacks[color].get(square)!.some((defender) => ['r', 'q'].includes(chess.get(defender)!.type));
     const controlled = [square, ...reached.filter((target) => chess.get(target)?.color !== color)];
     const placement = type === 'r' && isConnected ? 1 : piecePlacement(square, type as ActivePiece, color, controlled, files);
+    const score = Math.round(70 * mobility + 30 * placement);
+
+    let reason: InactivityReason = 'lowMobility';
+    if (type === 'r' && files[color].has(square[0])) {
+      reason = 'closedFile';
+    } else if (type === 'b') {
+      const bishopParity = squareColorParity(square);
+      const sameColorPawns = pawnsByColor[color].filter((p) => squareColorParity(p.square) === bishopParity).length;
+      if (sameColorPawns >= 3) reason = 'blockedByPawns';
+    }
+
     return {
       square: square as Key,
       type: type as ActivePiece,
       color: color === 'w' ? 'white' : 'black',
-      score: Math.round(70 * mobility + 30 * placement),
+      score,
+      reason,
     };
   });
 
   // Early on, a low score only means the piece has not been developed yet.
   const undeveloped = isOpening
-    ? pieces.filter((piece) => HOME_SQUARES[piece.color === 'white' ? 'w' : 'b'].includes(piece.square) && (piece.type === 'n' || piece.type === 'b'))
+    ? pieces
+        .filter((piece) => HOME_SQUARES[piece.color === 'white' ? 'w' : 'b'].includes(piece.square) && (piece.type === 'n' || piece.type === 'b'))
+        .map((piece) => ({ ...piece, reason: 'undeveloped' as const }))
     : [];
   const candidates = isOpening ? [] : pieces.filter((piece) => piece.score <= INACTIVE_MAX_SCORE);
   const inactive = (['white', 'black'] as const).flatMap((color) =>
@@ -83,15 +111,29 @@ export function analyzePieceActivity(fen: string, perspective: 'white' | 'black'
       .slice(0, MAX_INACTIVE_PER_SIDE),
   );
 
+  const avgFor = (color: 'white' | 'black') => {
+    const group = pieces.filter((p) => p.color === color);
+    return group.length ? Math.round(group.reduce((sum, p) => sum + p.score, 0) / group.length) : 0;
+  };
+
+  const shapes: BoardShape[] = isOpening
+    ? undeveloped.map((piece) => ({
+        orig: piece.square,
+        brush: piece.color === perspective ? 'yellow' : 'blue',
+      }))
+    : inactive.map((piece) => ({
+        orig: piece.square,
+        brush: piece.color === perspective ? 'yellow' : 'blue',
+        label: String(piece.score),
+      }));
+
   return {
     pieces,
     inactive,
     undeveloped,
-    shapes: inactive.map((piece) => ({
-      orig: piece.square,
-      brush: piece.color === perspective ? 'yellow' : 'blue',
-      label: String(piece.score),
-    })),
+    whiteAvg: avgFor('white'),
+    blackAvg: avgFor('black'),
+    shapes,
   };
 }
 

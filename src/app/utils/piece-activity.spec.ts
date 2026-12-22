@@ -17,10 +17,18 @@ describe('analyzePieceActivity', () => {
     expect(result.shapes[0].brush).toBe('yellow');
   });
 
-  it('lists opening pieces as undeveloped instead of inactive', () => {
+  it('lists opening pieces as undeveloped instead of inactive and highlights them on the board', () => {
     const result = analyzePieceActivity('rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2', 'white');
     expect(result.inactive).toEqual([]);
     expect(squares(result.undeveloped)).toEqual(['b1', 'b8', 'c1', 'c8', 'f1', 'f8', 'g8']);
+    expect(result.shapes.length).toBe(result.undeveloped.length);
+  });
+
+  it('computes side average activity and inactivity reasons', () => {
+    const result = analyzePieceActivity('r4rk1/pp1bnppp/1qn1p3/3pP3/3P4/P2B1N2/1P3PPP/R2Q1RK1 w - - 0 15', 'white');
+    expect(result.whiteAvg).toBeGreaterThan(0);
+    expect(result.blackAvg).toBeGreaterThan(0);
+    expect(result.inactive[0].reason).toBe('blockedByPawns');
   });
 
   it('reports at most two pieces per side and tolerates an invalid FEN', () => {

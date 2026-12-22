@@ -28,6 +28,7 @@ export interface LibraryModeChange {
 
 export interface LibraryGameSelection {
   guessGame?: PgnLibraryGame;
+  guessEvalGame?: PgnLibraryGame;
   itemId: string;
   gameId: string;
   gameTitle: string;
@@ -106,7 +107,7 @@ interface LibraryFilteredGameEntry {
 
 type BookmarkSortOption = 'newest' | 'oldest' | 'title';
 type CollectionSortOption = 'recent' | 'name' | 'size';
-type LibrarySheet = 'sort' | 'filters' | 'options' | 'file' | 'repertoire' | 'training';
+type LibrarySheet = 'sort' | 'filters' | 'options' | 'file' | 'game' | 'repertoire' | 'training';
 
 const COMPACT_LAYOUT_QUERY = '(max-width: 767px)';
 const GAME_LIST_PAGE_SIZE = 100;
@@ -171,6 +172,7 @@ export class LibraryPanelComponent {
   @Output() readonly activeTabChange = new EventEmitter<LibraryViewTab>();
   readonly activeSheet = signal<LibrarySheet | null>(null);
   readonly sheetItem = signal<PgnLibraryItem | null>(null);
+  readonly sheetGame = signal<{ item: PgnLibraryItem; entry: LibraryFilteredGameEntry } | null>(null);
   woodpeckerSessionPendingDelete: PgnLibraryItem | null = null;
   editingBookmarkId: string | null = null;
   isBookmarkCreateOpen = false;
@@ -296,9 +298,16 @@ export class LibraryPanelComponent {
     this.activeSheet.set(sheet);
   }
 
+  openGameSheet(item: PgnLibraryItem, entry: LibraryFilteredGameEntry): void {
+    this.haptics.tap();
+    this.sheetGame.set({ item, entry });
+    this.openSheet('game');
+  }
+
   closeSheet(): void {
     this.activeSheet.set(null);
     this.sheetItem.set(null);
+    this.sheetGame.set(null);
   }
 
   collectionTitle(name: string): string {
@@ -317,10 +326,38 @@ export class LibraryPanelComponent {
         return this.i18n.t('library.detail.puzzleOptions');
       case 'file':
         return this.collectionTitle(this.sheetItem()?.name ?? 'File');
+      case 'game': {
+        const current = this.sheetGame();
+        return current ? this.gameRowTitle(current.entry) : '';
+      }
       case 'repertoire':
         return this.i18n.t('library.sheet.titleRepertoire');
       default:
         return '';
+    }
+  }
+
+  runSheetGameAction(action: 'open' | 'guess-move' | 'guess-eval' | 'review' | 'endgame'): void {
+    const current = this.sheetGame();
+    if (!current) return;
+    const { item, entry } = current;
+    this.closeSheet();
+    if (action === 'open') {
+      this.onGameClick(item, entry.game, entry.index);
+    } else if (action === 'guess-move') {
+      this.onGameClick(item, entry.game, entry.index, true);
+    } else if (action === 'guess-eval') {
+      this.onGameClick(item, entry.game, entry.index, false, true);
+    } else if (action === 'review') {
+      this.haptics.tap();
+      this.reviewRequested.emit({ id: item.id, index: entry.index });
+    } else if (action === 'endgame') {
+      this.haptics.tap();
+      this.playPosition.emit({
+        fen: entry.game.initialFen,
+        result: entry.game.result,
+        title: this.gameRowTitle(entry),
+      });
     }
   }
 
@@ -549,8 +586,9 @@ export class LibraryPanelComponent {
     return parts.join(' · ');
   }
 
-  playAsLabel(gameId: string): string {
-    const color = this.puzzlePlayerColor(gameId);
+  readonly puzzleColorOptions: readonly PuzzlePlayerColor[] = ['auto', 'white', 'black'];
+
+  puzzleColorLabel(color: PuzzlePlayerColor): string {
     return color === 'white'
       ? this.i18n.t('common.white')
       : color === 'black'
@@ -558,12 +596,20 @@ export class LibraryPanelComponent {
         : this.i18n.t('analysis.quick.auto');
   }
 
+  playAsLabel(gameId: string): string {
+    return this.puzzleColorLabel(this.puzzlePlayerColor(gameId));
+  }
+
+  setPuzzlePlayerColor(gameId: string, color: PuzzlePlayerColor): void {
+    if (this.puzzlePlayerColor(gameId) === color) return;
+    this.haptics.tap();
+    this.puzzlePlayerColorChanged.emit({ gameId, color });
+  }
+
   /** Cycles Auto → Bianco → Nero → Auto, as in the prototype's "GIOCA CON" button. */
   cyclePuzzlePlayerColor(gameId: string): void {
-    const order: PuzzlePlayerColor[] = ['auto', 'white', 'black'];
-    const next = order[(order.indexOf(this.puzzlePlayerColor(gameId)) + 1) % order.length];
-    this.haptics.tap();
-    this.puzzlePlayerColorChanged.emit({ gameId, color: next });
+    const next = this.puzzleColorOptions[(this.puzzleColorOptions.indexOf(this.puzzlePlayerColor(gameId)) + 1) % this.puzzleColorOptions.length];
+    this.setPuzzlePlayerColor(gameId, next);
   }
 
   ctaLabel(item: PgnLibraryItem): string {
@@ -1051,11 +1097,12 @@ export class LibraryPanelComponent {
     });
   }
 
-  onGameClick(item: PgnLibraryItem, game: PgnLibraryGame, gameIndex: number, guess = false): void {
+  onGameClick(item: PgnLibraryItem, game: PgnLibraryGame, gameIndex: number, guess = false, guessEval = false): void {
     const batchConfig = this.buildBatchConfig(item);
 
     this.gameSelected.emit({
       guessGame: guess ? game : undefined,
+      guessEvalGame: guessEval ? game : undefined,
       itemId: item.id,
       gameId: game.id,
       gameTitle: this.gameTitle(gameIndex, item),
